@@ -53,9 +53,13 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
 function startWorld(seed: string): void {
   state = undefined;
   ($('#seed-input') as HTMLInputElement).value = seed;
-  const url = new URL(location.href);
-  url.searchParams.set('seed', seed);
-  history.replaceState(null, '', url);
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set('seed', seed);
+    history.replaceState(null, '', url);
+  } catch {
+    // Em alguns visualizadores (ex.: página incorporada) a URL não pode ser alterada.
+  }
   send({ type: 'init', seed });
 }
 
@@ -282,4 +286,12 @@ function randomSeed(): string {
   return String(Math.floor(Math.random() * 1e6));
 }
 
-startWorld(new URL(location.href).searchParams.get('seed') ?? randomSeed());
+function initialSeed(): string {
+  try {
+    return new URL(location.href).searchParams.get('seed') ?? randomSeed();
+  } catch {
+    return randomSeed();
+  }
+}
+
+startWorld(initialSeed());
