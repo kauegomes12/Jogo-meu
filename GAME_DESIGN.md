@@ -34,7 +34,7 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 
 ## Roteiro de fatias
 
-- [ ] **1. Mundo e primeiro vilarejo.** Mundo procedural grande (recursos no terreno); um vilarejo com ~100 civis; ~20 profissões, ~35 itens, ~22 traços em JSON; economia genérica de receitas com armazém comunitário e metas de estoque; perícia, desgaste de ferramentas, estações, fome, frio, roubo e morte; tempo real com pausa e 1x/2x/5x; mapa com zoom, painel do civil, painel de economia, log; realocar profissão; simulação headless.
+- [x] **1. Mundo e primeiro vilarejo.** Mundo procedural grande (recursos no terreno); um vilarejo com ~100 civis; ~20 profissões, ~35 itens, ~22 traços em JSON; economia genérica de receitas com armazém comunitário e metas de estoque; perícia, desgaste de ferramentas, estações, fome, frio, roubo e morte; tempo real com pausa e 1x/2x/5x; mapa com zoom, painel do civil, painel de economia, log; realocar profissão; simulação headless.
 - [ ] **2. Vários vilarejos.** 4 a 6 vilarejos em geografias diferentes, rios, carroceiros, comércio por troca entre armazéns, migração, rotas.
 - [ ] **3. Laços e famílias.** Opinião e memória ("ele me roubou"), amizade, rivalidade, traição em cascata, casamentos, nascimentos, envelhecimento. Replay exportável.
 - [ ] **4. Construção e crescimento.** NPCs constroem casas e oficinas, colonos fundam vilarejos, aldeia → vila → cidade por limites definidos em dados: **cidades emergem**.
@@ -44,6 +44,15 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - [ ] **8. Invenção e eras.** NPCs inventores destravam receitas novas; a indústria chega e, com ela, o plástico.
 - [ ] **9. Jogar como alguém.** De plebeu a governante.
 - [ ] **Futuro.** Novas espécies e civilizações.
+
+## Decisões tomadas na Fatia 1
+
+- **Tempo:** 1 dia = 12 s em 1x, estação = 10 dias (2 min), ano = 8 min. Em 10 minutos o jogador vê um ano inteiro.
+- **Bico:** quem fica sem trabalho no próprio ofício só ajuda em coleta (campo, floresta, mina) ou no ofício da paixão. Assim comida e lenha se ajustam sozinhas no inverno, mas as cadeias especializadas (vidro, óculos, ferro) dependem do jogador.
+- **Mão de obra disputada:** a produção por pessoa foi calibrada para que ~100 pessoas mal deem conta; tirar um grupo de ofício derruba cadeias inteiras (sem lenhador não há pão).
+- **Comida de emergência:** em desespero, come-se grão e caça crus (rendem pouco). Evita o absurdo de morrer de fome com o celeiro cheio quando faltam moleiros.
+- **Crises só quando são reais:** "passando fome", "trancado em casa" e "sem cerveja" só aparecem no log quando não há o recurso no vilarejo.
+- **Abstração aceita:** a cinza das lareiras volta ao armazém quando alguém leva lenha para casa.
 
 ## Decisões adiadas de propósito
 
