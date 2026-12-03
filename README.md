@@ -7,8 +7,8 @@ Jogo de estratégia e simulação no navegador: um vilarejo de 100 pessoas, cada
 Precisa do [Node.js](https://nodejs.org) 20 ou mais novo.
 
 ```bash
-git clone https://github.com/kauegomes12/jogo-meu.git
-cd jogo-meu
+git clone https://github.com/kauegomes12/Jogo-meu.git
+cd Jogo-meu
 npm install
 npm run dev
 ```
