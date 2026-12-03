@@ -4,51 +4,52 @@
 
 ## Fantasia e pilares
 
-Você observa e conduz uma sociedade que **se conta sozinha**. As histórias não são roteirizadas: nascem de pessoas imperfeitas tentando sobreviver e prosperar.
+Você observa e conduz uma sociedade que **se conta sozinha**, num mundo grande onde vilarejos nascem, crescem e um dia viram cidades. As histórias não são roteirizadas: nascem de pessoas imperfeitas tentando sobreviver e prosperar.
 
-1. **Pessoas, não números.** Todo número da economia é a soma de decisões individuais. A comida acabou porque *alguém* a escondeu, *alguém* não trabalhou, *alguém* comeu demais.
-2. **Defeitos têm dentes.** Ninguém é perfeito, e os defeitos pesam de verdade. Uma sociedade funcional é uma conquista, não o padrão.
-3. **Causa legível.** O jogador sempre consegue descobrir *por que* algo aconteceu ("Rui roubou de Marta porque estava há 2 dias sem comer e sabia que ela guardava comida em casa").
-4. **Influência indireta.** O jogador mexe nas condições (quem faz o quê, regras, políticas) e as pessoas decidem como reagir, cada uma do seu jeito. Controle direto de uma pessoa só no futuro modo "jogar como alguém".
+1. **Pessoas, não números.** Todo número da economia é a soma de decisões individuais.
+2. **Tudo é feito por alguém.** Cada pão, machado, sabão ou óculos foi produzido por um NPC, a partir de insumos produzidos por outros NPCs. As cadeias de produção se cruzam, e os subprodutos de uma alimentam outra (a cinza da lareira vira vidro e sabão).
+3. **A geografia move a economia.** Os recursos estão em lugares concretos do mapa. Distância custa trabalho; mais adiante, regiões diferentes dão comércio, especialização e cidades.
+4. **Defeitos têm dentes, e traços criam demanda.** O míope precisa de óculos, o maníaco por limpeza de sabão, o alcoólatra de cerveja. Uma sociedade funcional é uma conquista, não o padrão.
+5. **Causa legível.** O jogador sempre consegue descobrir *por que* algo aconteceu ("os míopes estão sem óculos porque o único vidreiro é maníaco por limpeza e não sai de casa sem sabão").
+6. **Influência indireta.** O jogador mexe nas condições (quem faz o quê; mais tarde, regras e políticas) e as pessoas reagem cada uma do seu jeito. Uma ordem ruim pode ser recusada.
+
+**Filtro de conteúdo:** um item só entra no jogo se alguém precisa dele **e** se a falta dele gera uma história visível.
 
 ## Loop central
 
 **Observar → Antecipar → Intervir → A sociedade reage → Ler a história → repetir.**
 
-- *Observar:* mapa, recursos, estação, pessoas e o log de eventos.
-- *Antecipar:* a pressão vem do calendário (o inverno chega) e das pessoas (o ganancioso está acumulando).
-- *Intervir:* realocar trabalho; mais tarde, políticas, leis, punições, alianças.
-- *Reagir:* cada civil interpreta a intervenção pela própria personalidade. Ninguém obedece como peça de xadrez.
-- *Ler:* o log conta o que aconteceu e por quê, e isso alimenta a próxima decisão.
-
-A tensão básica é **escassez sazonal × pessoas imperfeitas**. O inverno cria a crise e os defeitos decidem como a sociedade lida com ela.
+A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeitas**. O inverno cria a crise, as cadeias decidem o que falta e os defeitos decidem como a sociedade reage. A população nunca basta para todas as profissões, e escolher onde especializar é a decisão central.
 
 ## Os primeiros 5 minutos (experiência-alvo da Fatia 1)
 
 | Tempo | O que acontece |
 |---|---|
-| 0:00 | O jogo abre **pausado**: um vilarejo de ~50 pessoas, campos, floresta, armazém e casas. Barra do topo com comida, madeira, estação e "dias até o inverno". |
-| 0:30 | O jogador clica em pessoas: *"Bento, lenhador; trabalhador e honesto; **glutão**. Paixão: agricultura. Com fome."* Cada uma é uma pequena promessa de problema. |
-| 1:00 | Despausa em 2x. Gente indo para o campo e para a floresta; o log mostra pequenas coisas. |
-| 2:30 | O log destaca: *"Marta levou 12 de comida do armazém para casa (gananciosa)."* O jogador percebe um padrão. |
-| 4:00 | Outono: a projeção mostra que a comida não chega até o fim do inverno. O jogador tira lenhadores da floresta e põe no campo, mas aí falta madeira para aquecer as casas. **Primeira decisão de verdade: comida × calor.** Quem foi tirado da sua paixão rende menos. |
-| 5:00 | O inverno começa. A tensão está montada; as consequências virão sozinhas. |
+| 0:00 | Jogo **pausado**. Um mundo gerado por seed (rios, florestas, colinas) e um vilarejo de ~100 pessoas num vale. Barra do topo: data, estação, comida, combustível. |
+| 0:30 | O jogador clica em pessoas: *"Bento, ferreiro (paixão: carpintaria). Trabalhador, honesto. **Alcoólatra**. Míope, sem óculos."* |
+| 1:00 | Despausa em 2x. Lenhadores vão à floresta, mineradores às colinas, o padeiro busca farinha no armazém. |
+| 2:30 | No painel de economia: *"Óculos: falta vidro. O vidreiro está em casa, sem sabão."* O jogador segue a cadeia até a causa. |
+| 4:00 | Outono: a meta de comida para o inverno não vai ser atingida. Mover gente para o campo tira gente do carvão, e sem carvão não há ferro nem ferramentas. **Primeira decisão de verdade.** |
+| 5:00 | O inverno começa. As consequências virão sozinhas. |
 
 ## Roteiro de fatias
 
-Cada fatia termina jogável, testada e com commit. A ordem pode mudar conforme o que aprendermos.
-
-- [ ] **1. Vilarejo vivo.** Civis com profissão, paixão, traços e defeito (JSON); comida e madeira; estações; fome, frio, roubo e morte; tempo real com pausa e velocidades; mapa, painel do civil, log; realocar profissão como única alavanca do jogador; simulação headless.
-- [ ] **2. Laços e memória.** Opinião entre pessoas (esparsa), memória de eventos ("ele me roubou"), amizade, rivalidade, famílias, nascimentos. Primeiras cascatas: roubo → rancor → vingança. Exportar e importar replay (seed + comandos).
-- [ ] **3. Autoridade e regras.** Um líder ou conselho, legitimidade, primeiras políticas (racionamento, punição de roubo, divisão do trabalho) e reação das pessoas conforme a personalidade. Save/load.
-- [ ] **4. Economia de vilarejo.** Mais recursos e ofícios, construções, ferramentas, trocas entre famílias, desigualdade.
-- [ ] **5. Vizinhos e cultura.** Várias aldeias com culturas em JSON, comércio, mapa regional, primeiras relações entre comunidades.
-- [ ] **6. Geopolítica e diplomacia.** Reinos, personagens com ambição, alianças, reivindicações, traição política; guerra como consequência, não como foco.
-- [ ] **7. Jogar como alguém.** Escolher qualquer pessoa, de plebeu a governante, e viver por ela.
-- [ ] **Futuro.** Surgimento de novas espécies e civilizações.
+- [ ] **1. Mundo e primeiro vilarejo.** Mundo procedural grande (recursos no terreno); um vilarejo com ~100 civis; ~20 profissões, ~35 itens, ~22 traços em JSON; economia genérica de receitas com armazém comunitário e metas de estoque; perícia, desgaste de ferramentas, estações, fome, frio, roubo e morte; tempo real com pausa e 1x/2x/5x; mapa com zoom, painel do civil, painel de economia, log; realocar profissão; simulação headless.
+- [ ] **2. Vários vilarejos.** 4 a 6 vilarejos em geografias diferentes, rios, carroceiros, comércio por troca entre armazéns, migração, rotas.
+- [ ] **3. Laços e famílias.** Opinião e memória ("ele me roubou"), amizade, rivalidade, traição em cascata, casamentos, nascimentos, envelhecimento. Replay exportável.
+- [ ] **4. Construção e crescimento.** NPCs constroem casas e oficinas, colonos fundam vilarejos, aldeia → vila → cidade por limites definidos em dados: **cidades emergem**.
+- [ ] **5. Autoridade e regras.** Líderes, legitimidade, políticas (racionamento, punição de roubo) e reação conforme a personalidade. Save/load.
+- [ ] **6. Economia monetária e mercado.** Dinheiro, preços e salários sobre o mesmo sistema de receitas.
+- [ ] **7. Culturas e geopolítica.** Culturas que divergem, reinos, diplomacia, guerra como consequência.
+- [ ] **8. Invenção e eras.** NPCs inventores destravam receitas novas; a indústria chega e, com ela, o plástico.
+- [ ] **9. Jogar como alguém.** De plebeu a governante.
+- [ ] **Futuro.** Novas espécies e civilizações.
 
 ## Decisões adiadas de propósito
 
-- **Framework de UI (React/Preact):** adiado até os painéis ficarem complexos (provavelmente Fatia 3).
-- **ECS / otimização para milhares de civis:** adiado até medirmos lentidão de verdade.
-- **Pathfinding com obstáculos:** a Fatia 1 usa movimento em linha reta.
+- **Dinheiro e mercado:** a Fatia 1 usa um armazém comunitário com metas calculadas pelas necessidades (Fatia 6).
+- **Mapa em duas escalas** (mapa-múndi + local): descartado. Mapa único de 512×512 tiles (~100 m cada) até a geopolítica pedir uma camada maior.
+- **Nível de detalhe na simulação** (detalhar só onde o jogador olha): adiado até medirmos lentidão real.
+- **Pathfinding:** a Fatia 1 usa linha reta e só escolhe locais de trabalho alcançáveis sem cruzar água; A* entra na Fatia 2.
+- **Construção:** as casas e oficinas iniciais já existem; tudo que é consumido ou se desgasta é produzido.
+- **Framework de UI, ECS:** só quando uma fatia provar a necessidade.

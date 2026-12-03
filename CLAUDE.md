@@ -44,22 +44,39 @@ Jogo de estratégia/simulação em tempo real, com pausa e controle de velocidad
 
 4. **Estado é dado puro.** O estado do mundo é serializável (sem classes com comportamento, sem closures). Isso dá snapshot para a UI, hash para testes e, no futuro, save/load. Sistemas são funções aplicadas em ordem fixa a cada tick.
 
-5. **Data-driven.** Traços, defeitos, profissões, recursos, políticas, culturas e balanceamento ficam em `data/*.json`.
+5. **Economia genérica de receitas.** Todo bem é produzido por um NPC a partir de uma receita (`data/receitas.json`): entradas → saídas, numa profissão, num local do terreno ou numa oficina. O armazém comunitário tem metas de estoque calculadas a partir das necessidades das pessoas; o déficit de um produto vira demanda pelos seus insumos (demanda derivada). O carregador recusa itens que ninguém produz.
+
+6. **Data-driven.** Traços, defeitos, profissões, recursos, políticas, culturas e balanceamento ficam em `data/*.json`.
    - O **código define o vocabulário** (tipos de efeito, ações possíveis); os **dados fazem as combinações**. Um defeito novo que usa efeitos existentes é só uma entrada de JSON. Um tipo de efeito novo é código uma vez, reutilizável por qualquer traço depois.
    - Todo JSON é validado ao carregar (schema + referências cruzadas, ex.: profissão citada por um traço existe), com erro claro. Um teste carrega todos os dados.
 
-6. **Histórias legíveis.** O motor emite eventos estruturados (tick, tipo, atores, causa). Sempre que um civil faz algo notável, o evento registra o porquê. O texto é montado na UI a partir de modelos, não no motor.
+7. **Histórias legíveis.** O motor emite eventos estruturados (tick, tipo, atores, causa). Sempre que um civil faz algo notável, o evento registra o porquê. O texto é montado na UI a partir de modelos, não no motor.
 
-7. **O mais simples possível que escale.** Nada de abstração "para o futuro" que a fatia atual não usa. Sem ECS, sem plugin system, sem camada genérica até que a fatia atual precise. Quando uma decisão for adiada de propósito, registre-a em `GAME_DESIGN.md`.
+8. **O mais simples possível que escale.** Nada de abstração "para o futuro" que a fatia atual não usa. Sem ECS, sem plugin system, sem camada genérica até que a fatia atual precise. Quando uma decisão for adiada de propósito, registre-a em `GAME_DESIGN.md`.
 
-## Estrutura de pastas (alvo)
+## Comandos
 
 ```
-data/          JSON do jogo (traços, defeitos, profissões, balanceamento, nomes)
-src/engine/    motor puro (estado, RNG, sistemas, carga/validação de dados)
+npm install                                   # dependências
+npm run dev                                   # jogo no navegador (Vite)
+npm test                                      # todos os testes (inclui determinismo, arquitetura e balanceamento)
+npm run typecheck                             # TS do projeto + TS do motor sem DOM
+npm run sim -- --seed 42 --minutos 10         # simulação headless com log (--nivel 1..3)
+npm run sim -- --seeds 1-10 --minutos 10 --resumo   # resumo de várias seeds (balanceamento)
+npm run build                                 # build de produção
+```
+
+## Estrutura de pastas
+
+```
+data/          JSON do jogo: mundo, config (balanceamento), itens, profissões, receitas,
+               necessidades, traços, nomes, textos (modelos do log)
+src/engine/    motor puro: rng, noise, world (terreno), init (fundação), sim (tick),
+               needs, ai (utilidade), exec (tarefas), economy (metas e receitas), data/ (schemas)
+src/text/      formatação de textos do log (pura; usada pela UI e pelas ferramentas)
 src/worker/    laço de tempo + mensagens UI <-> motor
 src/ui/        DOM + Canvas
-tools/         utilitários de linha de comando (ex.: simulação headless)
+tools/         simulação headless (`npm run sim`)
 ```
 
 Testes ficam ao lado do código (`*.test.ts`).

@@ -1,0 +1,145 @@
+/**
+ * Ponto de entrada do motor. Uma simulação = (seed, dados, estado). `step` avança um tick fixo.
+ * Mesma seed + mesmos comandos nos mesmos ticks => mesmo estado (ver hashState).
+ */
+import { decide } from './ai';
+import { coldNow, dayOf, isNight, seasonOf } from './calendar';
+import { createContext, refusingTrait, type Ctx } from './context';
+import { defaultGameData } from './data/bundle';
+import type { GameData } from './data/load';
+import { CAT_FOOD, CAT_FUEL, recomputeTargets } from './economy';
+import { emit } from './events';
+import { executeTask } from './exec';
+import { createInitialState } from './init';
+import { afraidToGoOut, burnHouseFuel, rollImpulses, updateNeeds } from './needs';
+import { foodValue, fuelValue, get } from './stock';
+import type { Civ, Command, SimState } from './types';
+import { generateWorld, type World } from './world';
+
+export interface Simulation {
+  state: SimState;
+  ctx: Ctx;
+}
+
+export function createSimulation(seed: string, data: GameData = defaultGameData()): Simulation {
+  const world = generateWorld(seed, data.mundo);
+  const state = createInitialState(seed, data, world);
+  const ctx = createContext(state, data, world);
+  for (const s of state.settlements) recomputeTargets(state, ctx, s);
+  return { state, ctx };
+}
+
+/** Recria o contexto para um estado existente (ex.: snapshot carregado). */
+export function attach(state: SimState, data: GameData = defaultGameData(), world?: World): Simulation {
+  const w = world ?? generateWorld(state.seed, data.mundo);
+  return { state, ctx: createContext(state, data, w) };
+}
+
+export function applyCommand(sim: Simulation, cmd: Command): void {
+  const { state, ctx } = sim;
+  state.commandLog.push({ tick: state.tick, cmd });
+  switch (cmd.type) {
+    case 'setProfession': {
+      const civ = ctx.civById.get(cmd.civ);
+      if (!civ || !civ.alive || !ctx.data.profissao.has(cmd.profession) || civ.profession === cmd.profession) return;
+      const trait = refusingTrait(ctx, civ, cmd.profession);
+      if (trait) {
+        emit(state, 'recusa', [civ.id], { profissao: cmd.profession, traco: trait });
+        return;
+      }
+      civ.profession = cmd.profession;
+      if (civ.task?.action === 'trabalhar' || civ.task?.action === 'bico') civ.task = null;
+      emit(state, 'mudou_profissao', [civ.id], { profissao: cmd.profession });
+      return;
+    }
+  }
+}
+
+function shouldInterrupt(sim: Simulation, civ: Civ): boolean {
+  const t = civ.task;
+  if (!t) return false;
+  const { data } = sim.ctx;
+  const crit = (n: string) => data.necessidade.get(n)?.critico ?? 0;
+  const F = civ.needs.fome ?? 1;
+  if (F < 0.3 && t.action !== 'comer' && t.action !== 'roubar') {
+    const s = sim.state.settlements.find((x) => x.id === civ.settlement)!;
+    if (foodValue(civ.stash, data) > 0 || foodValue(s.stock, data) > 0) return true;
+  }
+  const C = civ.needs.calor ?? 1;
+  if (C < crit('calor') && coldNow(sim.state.tick, data.config) > 0 &&
+      !['aquecer', 'abastecer_casa', 'dormir', 'comer'].includes(t.action)) return true;
+  if ((civ.needs.energia ?? 1) < 0.03 && t.action !== 'dormir') return true;
+  const B = civ.needs.bebida;
+  if (B !== undefined && B < crit('bebida') && t.action !== 'beber' && t.action !== 'bebedeira') {
+    const s = sim.state.settlements.find((x) => x.id === civ.settlement)!;
+    if (get(civ.stash, 'cerveja') > 0 || get(s.stock, 'cerveja') > 0) return true;
+  }
+  if (t.action === 'ocioso' && isNight(sim.state.tick, data.config)) return true;
+  // Quem tem medo de sair (ex.: sente-se sujo) corre para casa.
+  if (afraidToGoOut(sim.ctx, civ) && !['lavar', 'ficar_em_casa', 'comer', 'dormir', 'aquecer'].includes(t.action)) return true;
+  return false;
+}
+
+/** Anuncia faltas no armazém de coisas que o vilarejo precisa. */
+function checkShortages(sim: Simulation): void {
+  const { state, ctx } = sim;
+  const gap = ctx.data.config.tempo.ticksPorDia * 2;
+  for (const s of state.settlements) {
+    const announce = (key: string, type: string, item: string) => {
+      const last = s.lastShortageEvent[key];
+      if (last !== undefined && state.tick - last < gap) return;
+      s.lastShortageEvent[key] = state.tick;
+      emit(state, type, [], { item });
+    };
+    if (foodValue(s.stock, ctx.data) <= 0 && (s.targets[CAT_FOOD] ?? 0) > 0) announce(CAT_FOOD, 'falta_critica', 'comida');
+    if (fuelValue(s.stock, ctx.data) <= 0 && coldNow(state.tick, ctx.data.config) > 0) announce(CAT_FUEL, 'falta_critica', 'lenha');
+    for (const it of ctx.data.itens) {
+      if (it.categoria === 'comida' || it.categoria === 'combustivel' || it.categoria === 'bruto' || it.categoria === 'insumo') continue;
+      if (get(s.stock, it.id) <= 0 && (s.targets[it.id] ?? 0) > ctx.data.config.economia.reservaDuraveis) {
+        announce(it.id, 'falta', it.id);
+      }
+    }
+  }
+}
+
+export function step(sim: Simulation, commands: readonly Command[] = []): void {
+  const { state, ctx } = sim;
+  const cfg = ctx.data.config;
+  for (const cmd of commands) applyCommand(sim, cmd);
+
+  const tpd = cfg.tempo.ticksPorDia;
+  if (state.tick > 0 && state.tick % tpd === 0 && dayOf(state.tick, cfg) % cfg.tempo.diasPorEstacao === 0) {
+    emit(state, 'estacao', [], { estacao: seasonOf(state.tick, cfg) });
+  }
+  if (state.tick % cfg.economia.ticksEntreMetas === 0) {
+    for (const s of state.settlements) recomputeTargets(state, ctx, s);
+    checkShortages(sim);
+  }
+  burnHouseFuel(state, ctx);
+
+  for (const civ of state.civs) {
+    if (!civ.alive) continue;
+    updateNeeds(state, ctx, civ);
+    if (!civ.alive) continue;
+    rollImpulses(state, ctx, civ);
+    if (shouldInterrupt(sim, civ)) civ.task = null;
+    if (!civ.task) civ.task = decide(state, ctx, civ);
+    executeTask(state, ctx, civ);
+  }
+  state.tick++;
+}
+
+export function runTicks(sim: Simulation, n: number): void {
+  for (let i = 0; i < n; i++) step(sim);
+}
+
+/** Hash FNV-1a do estado serializado: dois estados iguais têm o mesmo hash. */
+export function hashState(state: SimState): string {
+  const str = JSON.stringify(state);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}

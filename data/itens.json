@@ -1,0 +1,33 @@
+[
+  { "id": "trigo", "nome": "Trigo", "categoria": "bruto" },
+  { "id": "cevada", "nome": "Cevada", "categoria": "bruto" },
+  { "id": "la", "nome": "Lã", "categoria": "bruto" },
+  { "id": "caca", "nome": "Caça", "categoria": "bruto" },
+  { "id": "minerio", "nome": "Minério de ferro", "categoria": "bruto" },
+  { "id": "areia", "nome": "Areia", "categoria": "bruto" },
+  { "id": "tora", "nome": "Tora de madeira", "categoria": "combustivel", "combustivel": 1 },
+  { "id": "carvao", "nome": "Carvão", "categoria": "combustivel", "combustivel": 2 },
+
+  { "id": "farinha", "nome": "Farinha", "categoria": "insumo" },
+  { "id": "tabua", "nome": "Tábua", "categoria": "insumo" },
+  { "id": "ferro", "nome": "Ferro", "categoria": "insumo" },
+  { "id": "vidro", "nome": "Vidro", "categoria": "insumo" },
+  { "id": "gordura", "nome": "Gordura", "categoria": "insumo" },
+  { "id": "cinza", "nome": "Cinza", "categoria": "insumo" },
+  { "id": "tecido", "nome": "Tecido", "categoria": "insumo" },
+  { "id": "cabo", "nome": "Cabo de madeira", "categoria": "insumo" },
+  { "id": "armacao", "nome": "Armação de óculos", "categoria": "insumo" },
+
+  { "id": "pao", "nome": "Pão", "categoria": "comida", "nutricao": 0.5 },
+  { "id": "carne", "nome": "Carne", "categoria": "comida", "nutricao": 0.5 },
+  { "id": "cerveja", "nome": "Cerveja", "categoria": "bebida" },
+  { "id": "sabao", "nome": "Sabão", "categoria": "higiene" },
+
+  { "id": "roupa", "nome": "Roupa de lã", "categoria": "vestuario", "durabilidade": 40, "desgaste": "dia" },
+  { "id": "oculos", "nome": "Óculos", "categoria": "acessorio", "durabilidade": 80, "desgaste": "dia" },
+  { "id": "machado", "nome": "Machado", "categoria": "ferramenta", "durabilidade": 120, "desgaste": "uso" },
+  { "id": "foice", "nome": "Foice", "categoria": "ferramenta", "durabilidade": 120, "desgaste": "uso" },
+  { "id": "picareta", "nome": "Picareta", "categoria": "ferramenta", "durabilidade": 100, "desgaste": "uso" },
+  { "id": "martelo", "nome": "Martelo", "categoria": "ferramenta", "durabilidade": 150, "desgaste": "uso" },
+  { "id": "faca", "nome": "Faca", "categoria": "ferramenta", "durabilidade": 120, "desgaste": "uso" }
+]

@@ -1,0 +1,22 @@
+[
+  { "id": "agricultor", "nome": "Agricultor", "cor": "#e3c34d", "tags": ["coleta", "campo"], "ferramenta": "foice", "local": "planicie" },
+  { "id": "pastor", "nome": "Pastor", "cor": "#f2efe6", "tags": ["coleta", "campo"], "local": "campo" },
+  { "id": "cacador", "nome": "Caçador", "cor": "#8a5a2b", "tags": ["coleta", "sujo"], "ferramenta": "faca", "local": "floresta" },
+  { "id": "lenhador", "nome": "Lenhador", "cor": "#3f7d3a", "tags": ["coleta", "pesado"], "ferramenta": "machado", "local": "floresta" },
+  { "id": "minerador", "nome": "Minerador", "cor": "#7a7a85", "tags": ["coleta", "sujo", "ar_ruim", "pesado"], "ferramenta": "picareta", "local": "minerio" },
+  { "id": "areeiro", "nome": "Areeiro", "cor": "#e8d9a8", "tags": ["coleta", "pesado"], "local": "areia" },
+  { "id": "carvoeiro", "nome": "Carvoeiro", "cor": "#2b2b2b", "tags": ["sujo", "ar_ruim"] },
+  { "id": "moleiro", "nome": "Moleiro", "cor": "#d9cfb8", "tags": [] },
+  { "id": "padeiro", "nome": "Padeiro", "cor": "#c98a3c", "tags": [] },
+  { "id": "acougueiro", "nome": "Açougueiro", "cor": "#a8323e", "tags": ["sujo"], "ferramenta": "faca" },
+  { "id": "cervejeiro", "nome": "Cervejeiro", "cor": "#b5751c", "tags": [] },
+  { "id": "serrador", "nome": "Serrador", "cor": "#9c6b3f", "tags": ["pesado"], "ferramenta": "machado" },
+  { "id": "carpinteiro", "nome": "Carpinteiro", "cor": "#b98a5a", "tags": ["fino"], "ferramenta": "martelo" },
+  { "id": "fundidor", "nome": "Fundidor", "cor": "#d2542c", "tags": ["sujo", "ar_ruim", "pesado"] },
+  { "id": "ferreiro", "nome": "Ferreiro", "cor": "#5a6270", "tags": ["pesado"], "ferramenta": "martelo" },
+  { "id": "vidreiro", "nome": "Vidreiro", "cor": "#6fc3d6", "tags": ["fino", "ar_ruim"] },
+  { "id": "oculista", "nome": "Oculista", "cor": "#4a7fd6", "tags": ["fino"] },
+  { "id": "saboeiro", "nome": "Saboeiro", "cor": "#c7a6e0", "tags": [] },
+  { "id": "tecelao", "nome": "Tecelão", "cor": "#d67fb0", "tags": ["fino"] },
+  { "id": "alfaiate", "nome": "Alfaiate", "cor": "#9b4fb3", "tags": ["fino"] }
+]

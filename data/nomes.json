@@ -1,0 +1,14 @@
+{
+  "masculinos": ["Bento", "Rui", "Tomé", "Álvaro", "Gonçalo", "Martim", "Afonso", "Duarte", "Fernão", "Vasco",
+    "Nuno", "Lourenço", "Diogo", "Estêvão", "Gaspar", "Inácio", "Jerónimo", "Lucas", "Mateus", "Pedro",
+    "Simão", "Tiago", "Vicente", "Baltasar", "Caetano", "Damião", "Elias", "Fabrício", "Gil", "Henrique",
+    "João", "Manuel", "Sebastião", "Teodoro", "Abel", "Brás", "Custódio", "Domingos", "Joaquim", "Silvestre"],
+  "femininos": ["Marta", "Inês", "Beatriz", "Leonor", "Catarina", "Isabel", "Joana", "Margarida", "Teresa", "Brites",
+    "Constança", "Filipa", "Guiomar", "Helena", "Luzia", "Madalena", "Mécia", "Rosa", "Sancha", "Violante",
+    "Aurora", "Benedita", "Clara", "Dulce", "Eulália", "Francisca", "Graça", "Iria", "Júlia", "Lúcia",
+    "Maria", "Natália", "Olívia", "Paula", "Quitéria", "Rita", "Sofia", "Tomásia", "Úrsula", "Vitória"],
+  "sobrenomes": ["Almeida", "Barros", "Carvalho", "Dias", "Esteves", "Ferreira", "Gomes", "Henriques", "Lopes", "Machado",
+    "Nogueira", "Oliveira", "Pereira", "Queirós", "Ribeiro", "Sardinha", "Teixeira", "Valente", "Xavier", "Moura",
+    "Pinto", "Rocha", "Serra", "Matos", "Fontes", "Brandão", "Cunha", "Lobo", "Mendes", "Vieira"],
+  "vilarejos": ["Vale do Junco", "Pedra Alta", "Ribeira Funda", "Moinhos Velhos", "Santa Eira", "Fonte Fria"]
+}

@@ -1,0 +1,23 @@
+{
+  "largura": 512,
+  "altura": 512,
+  "escalaElevacao": 110,
+  "oitavasElevacao": 5,
+  "escalaUmidade": 70,
+  "oitavasUmidade": 4,
+  "escalaMinerio": 9,
+  "nivelMar": 0.33,
+  "larguraPraia": 0.02,
+  "colina": 0.68,
+  "montanha": 0.82,
+  "umidadeFloresta": 0.56,
+  "umidadePlanicie": 0.4,
+  "limiarMinerio": 0.55,
+  "vilarejo": {
+    "margemBorda": 40,
+    "raioNucleo": 6,
+    "raioCampos": 14,
+    "raioRecursos": 32,
+    "sitiosPorLocal": 40
+  }
+}

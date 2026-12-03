@@ -1,0 +1,139 @@
+/**
+ * Contexto de execução: dados, terreno e caches derivados do estado.
+ * Nada aqui é estado do jogo; tudo pode ser reconstruído a partir de (seed, dados, estado).
+ */
+import type { Acao } from './data/schema';
+import type { GameData } from './data/load';
+import type { Building, Civ, SimState } from './types';
+import type { World } from './world';
+
+/** Modificadores agregados dos traços de um civil. */
+export interface Mods {
+  prod: number;
+  prodByTag: { tags: string[]; valor: number }[];
+  decay: Record<string, number>;
+  consume: Record<string, number>;
+  extraNeeds: string[];
+  weight: Partial<Record<Acao, number>>;
+  refuse: string[];
+  avoidOut: { need: string; below: number }[];
+  requires: { item: string; multSem: number }[];
+  health: number;
+  speed: number;
+  learn: number;
+  wear: number;
+  waste: number;
+  pantryDays: number;
+  hoardItems: number;
+  durability: number;
+  impulses: { acao: Acao; porDia: number }[];
+}
+
+export interface Ctx {
+  data: GameData;
+  world: World;
+  civById: Map<number, Civ>;
+  buildingById: Map<number, Building>;
+  mods: Map<number, Mods>;
+}
+
+export function computeMods(traits: string[], data: GameData): Mods {
+  const m: Mods = {
+    prod: 1, prodByTag: [], decay: {}, consume: {}, extraNeeds: [], weight: {}, refuse: [], avoidOut: [],
+    requires: [], health: 1, speed: 1, learn: 1, wear: 1, waste: 0,
+    pantryDays: data.config.economia.despensaDias, hoardItems: 0, durability: 1, impulses: [],
+  };
+  for (const tid of traits) {
+    const t = data.traco.get(tid);
+    if (!t) continue;
+    for (const e of t.efeitos) {
+      switch (e.tipo) {
+        case 'multProducao':
+          if (e.tags && e.tags.length > 0) m.prodByTag.push({ tags: e.tags, valor: e.valor });
+          else m.prod *= e.valor;
+          break;
+        case 'multDecaimento':
+          m.decay[e.necessidade] = (m.decay[e.necessidade] ?? 1) * e.valor;
+          break;
+        case 'multConsumo':
+          m.consume[e.necessidade] = (m.consume[e.necessidade] ?? 1) * e.valor;
+          break;
+        case 'necessidadeExtra':
+          if (!m.extraNeeds.includes(e.necessidade)) m.extraNeeds.push(e.necessidade);
+          break;
+        case 'pesoAcao':
+          m.weight[e.acao] = (m.weight[e.acao] ?? 1) * e.valor;
+          break;
+        case 'recusaTrabalho':
+          for (const tag of e.tags) if (!m.refuse.includes(tag)) m.refuse.push(tag);
+          break;
+        case 'evitaSair':
+          m.avoidOut.push({ need: e.necessidade, below: e.abaixoDe });
+          break;
+        case 'requerItem':
+          m.requires.push({ item: e.item, multSem: e.multSem });
+          break;
+        case 'multSaude':
+          m.health *= e.valor;
+          break;
+        case 'multVelocidade':
+          m.speed *= e.valor;
+          break;
+        case 'multAprendizado':
+          m.learn *= e.valor;
+          break;
+        case 'multDesgaste':
+          m.wear *= e.valor;
+          break;
+        case 'desperdicio':
+          m.waste = 1 - (1 - m.waste) * (1 - e.valor);
+          break;
+        case 'despensa':
+          m.pantryDays = Math.max(m.pantryDays, e.dias);
+          break;
+        case 'acumulaItens':
+          m.hoardItems = Math.max(m.hoardItems, e.quantidade);
+          break;
+        case 'multDurabilidadeProduto':
+          m.durability *= e.valor;
+          break;
+        case 'impulso':
+          m.impulses.push({ acao: e.acao, porDia: e.porDia });
+          break;
+      }
+    }
+  }
+  return m;
+}
+
+export function createContext(state: SimState, data: GameData, world: World): Ctx {
+  const ctx: Ctx = { data, world, civById: new Map(), buildingById: new Map(), mods: new Map() };
+  for (const c of state.civs) {
+    ctx.civById.set(c.id, c);
+    ctx.mods.set(c.id, computeMods(c.traits, data));
+  }
+  for (const b of state.buildings) ctx.buildingById.set(b.id, b);
+  return ctx;
+}
+
+export function modsOf(ctx: Ctx, civ: Civ): Mods {
+  return ctx.mods.get(civ.id)!;
+}
+
+export function weightOf(m: Mods, a: Acao): number {
+  return m.weight[a] ?? 1;
+}
+
+/** O civil recusa esta profissão? Devolve o traço responsável, ou undefined. */
+export function refusingTrait(ctx: Ctx, civ: Civ, profession: string): string | undefined {
+  const p = ctx.data.profissao.get(profession);
+  if (!p) return undefined;
+  for (const tid of civ.traits) {
+    const t = ctx.data.traco.get(tid);
+    if (!t) continue;
+    for (const e of t.efeitos) {
+      if (e.tipo === 'recusaTrabalho' && e.tags.some((tag) => p.tags.includes(tag))) return tid;
+    }
+  }
+  return undefined;
+}

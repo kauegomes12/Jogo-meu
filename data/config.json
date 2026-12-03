@@ -1,0 +1,123 @@
+{
+  "tempo": {
+    "ticksPorSegundo": 10,
+    "ticksPorDia": 120,
+    "diasPorEstacao": 10,
+    "horaAcordar": 0.25,
+    "horaDormir": 0.9
+  },
+  "populacao": {
+    "inicial": 100,
+    "moradoresPorCasa": [
+      2,
+      5
+    ],
+    "tracosPersonalidade": 2,
+    "chanceCondicao": 0.4,
+    "chancePaixaoIgualProfissao": 0.35,
+    "profissoesIniciais": {
+      "agricultor": 23,
+      "pastor": 5,
+      "cacador": 7,
+      "lenhador": 11,
+      "minerador": 4,
+      "areeiro": 2,
+      "carvoeiro": 4,
+      "moleiro": 4,
+      "padeiro": 6,
+      "acougueiro": 3,
+      "cervejeiro": 2,
+      "serrador": 3,
+      "carpinteiro": 3,
+      "fundidor": 3,
+      "ferreiro": 3,
+      "vidreiro": 2,
+      "oculista": 2,
+      "saboeiro": 3,
+      "tecelao": 3,
+      "alfaiate": 3
+    },
+    "chancePosseInicial": {
+      "roupa": 0.85,
+      "oculos": 0.35,
+      "ferramenta": 0.85
+    }
+  },
+  "movimento": {
+    "velocidade": 1.0
+  },
+  "trabalho": {
+    "lotesPorViagem": 3,
+    "multSemFerramenta": 0.5,
+    "periciaBase": 0.5,
+    "periciaPeso": 0.8,
+    "aprendizadoPorTick": 0.0015,
+    "multPaixao": 1.25,
+    "permitirBico": true,
+    "limiarBico": 0.15
+  },
+  "economia": {
+    "ticksEntreMetas": 12,
+    "diasReservaComida": 5,
+    "diasReservaInverno": 10,
+    "diasReservaCombustivel": 4,
+    "diasReservaConsumo": 4,
+    "lotesReservaInsumo": 3,
+    "reservaDuraveis": 3,
+    "despensaDias": 1,
+    "capacidadeCarga": 24,
+    "estoqueInicial": {
+      "pao": 900,
+      "carne": 300,
+      "tora": 160,
+      "carvao": 40,
+      "trigo": 250,
+      "farinha": 80,
+      "cevada": 30,
+      "cerveja": 40,
+      "sabao": 40,
+      "la": 10,
+      "tecido": 6,
+      "roupa": 8,
+      "tabua": 10,
+      "cabo": 6,
+      "ferro": 4,
+      "minerio": 6,
+      "areia": 6,
+      "vidro": 2,
+      "armacao": 2,
+      "gordura": 4,
+      "cinza": 6,
+      "machado": 2,
+      "foice": 2,
+      "picareta": 1,
+      "martelo": 1,
+      "faca": 1,
+      "oculos": 2
+    },
+    "combustivelInicialCasa": 6
+  },
+  "clima": {
+    "frio": {
+      "primavera": 0.15,
+      "verao": 0,
+      "outono": 0.4,
+      "inverno": 1
+    },
+    "perdaCalorForaPorDia": 2.5,
+    "perdaCalorCasaFriaPorDia": 1.2,
+    "ganhoCalorCasaQuentePorDia": 4,
+    "multRoupa": 0.45,
+    "combustivelCasaPorDia": 1.2
+  },
+  "saude": {
+    "recuperacaoPorDia": 0.15,
+    "energiaRecuperacaoPorDia": 2.2
+  },
+  "social": {
+    "chanceFlagrante": 0.35,
+    "limiarFomeRoubo": 0.3,
+    "limiarFomeDoacao": 0.2,
+    "intervaloEventoCivilDias": 3
+  }
+}

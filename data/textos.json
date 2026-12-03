@@ -1,0 +1,134 @@
+{
+  "estacoes": {
+    "primavera": "Primavera",
+    "verao": "Verão",
+    "outono": "Outono",
+    "inverno": "Inverno"
+  },
+  "acoes": {
+    "dormir": "Dormindo",
+    "comer": "Comendo",
+    "aquecer": "Aquecendo-se em casa",
+    "lavar": "Lavando-se",
+    "beber": "Bebendo",
+    "abastecer_casa": "Levando lenha para casa",
+    "buscar_posse": "Buscando no armazém",
+    "trabalhar": "Trabalhando",
+    "bico": "Fazendo um bico",
+    "acumular": "Levando coisas para casa",
+    "roubar": "Roubando",
+    "dividir": "Levando comida a alguém",
+    "ocioso": "À toa",
+    "ficar_em_casa": "Trancado em casa",
+    "bebedeira": "Numa bebedeira"
+  },
+  "motivos": {
+    "noite": "é noite",
+    "cansaco": "está exausto",
+    "fome": "está com fome",
+    "frio": "está com frio",
+    "sujo": "sente-se sujo",
+    "abstinencia": "precisa de cerveja",
+    "casa_fria": "a casa está sem lenha",
+    "sem_ferramenta": "precisa de ferramenta",
+    "sem_roupa": "precisa de roupa",
+    "sem_oculos": "precisa de óculos",
+    "demanda": "o vilarejo precisa",
+    "sem_trabalho": "não há trabalho no seu ofício",
+    "ganancia": "quer mais do que precisa",
+    "despensa": "abastece a despensa",
+    "impulso": "não resistiu ao impulso",
+    "desespero": "está desesperado de fome",
+    "generosidade": "alguém está passando fome",
+    "preguica": "não quer trabalhar",
+    "medo_germes": "tem medo de germes",
+    "nada": "nada para fazer",
+    "compulsao": "não consegue deixar nada no armazém"
+  },
+  "eventos": {
+    "estacao": {
+      "texto": "Nova estação: {estacao}.",
+      "importancia": 2
+    },
+    "morte": {
+      "texto": "{a} morreu de {causa}.",
+      "importancia": 3
+    },
+    "roubo": {
+      "texto": "{a} roubou {qtd} {item} da casa de {b} ({motivo}).",
+      "importancia": 3
+    },
+    "flagrante": {
+      "texto": "{b} pegou {a} tentando roubar a sua casa.",
+      "importancia": 3
+    },
+    "furto_armazem": {
+      "texto": "{a} furtou {qtd} {item} do armazém ({motivo}).",
+      "importancia": 2
+    },
+    "acumulo": {
+      "texto": "{a} levou {qtd} {item} do armazém para casa ({motivo}).",
+      "importancia": 2
+    },
+    "doacao": {
+      "texto": "{a} deu {qtd} {item} a {b}, que passava fome.",
+      "importancia": 2
+    },
+    "recusa": {
+      "texto": "{a} recusou o ofício de {profissao} ({traco}).",
+      "importancia": 2
+    },
+    "mudou_profissao": {
+      "texto": "{a} agora é {profissao}.",
+      "importancia": 2
+    },
+    "trancado": {
+      "texto": "{a} se trancou em casa: sem sabão, tem pavor de germes.",
+      "importancia": 2
+    },
+    "bebedeira": {
+      "texto": "{a} sumiu numa bebedeira e largou o trabalho.",
+      "importancia": 2
+    },
+    "abstinencia": {
+      "texto": "{a} está sem cerveja e mal consegue trabalhar.",
+      "importancia": 2
+    },
+    "fome_grave": {
+      "texto": "{a} está passando fome.",
+      "importancia": 2
+    },
+    "frio_grave": {
+      "texto": "{a} está congelando.",
+      "importancia": 2
+    },
+    "ferramenta_quebrou": {
+      "texto": "{a} quebrou {item}.",
+      "importancia": 1
+    },
+    "bico": {
+      "texto": "{a} foi fazer um bico de {profissao}.",
+      "importancia": 1
+    },
+    "falta_critica": {
+      "texto": "O armazém ficou sem {item}!",
+      "importancia": 3
+    },
+    "falta": {
+      "texto": "Acabou {item} no armazém.",
+      "importancia": 2
+    },
+    "primeira_producao": {
+      "texto": "{a} produziu {item} pela primeira vez no vilarejo.",
+      "importancia": 1
+    },
+    "recebeu_posse": {
+      "texto": "{a} pegou {item} no armazém.",
+      "importancia": 1
+    },
+    "posse_gasta": {
+      "texto": "{a} gastou {item} até não servir mais.",
+      "importancia": 1
+    }
+  }
+}
