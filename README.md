@@ -1,0 +1,44 @@
+# Vilarejo
+
+Jogo de estratégia e simulação no navegador: um vilarejo de 100 pessoas, cada uma com ofício, paixão, personalidade e um defeito pesado. Tudo é produzido por alguém, em cadeias que se cruzam (trigo → farinha → pão; areia + cinza + carvão → vidro → óculos).
+
+## Como jogar
+
+Precisa do [Node.js](https://nodejs.org) 20 ou mais novo.
+
+```bash
+git clone https://github.com/kauegomes12/jogo-meu.git
+cd jogo-meu
+npm install
+npm run dev
+```
+
+Abra no navegador o endereço que aparecer (normalmente http://localhost:5173).
+
+### Controles
+
+| Ação | Como |
+|---|---|
+| Pausar / continuar | Espaço ou ⏸ |
+| Velocidade 1x / 2x / 5x | Teclas 1, 2, 3 |
+| Mover o mapa | Arrastar |
+| Zoom | Roda do mouse |
+| Ver uma pessoa | Clicar nela no mapa, no nome no log ou na aba **Gente** |
+| Mudar o ofício de alguém | Painel da pessoa → seletor **Ofício** (ela pode recusar) |
+| Centralizar no vilarejo | C |
+| Mundo novo | Campo **seed** + **Novo mundo** (mesma seed = mesmo mundo) |
+
+### O que observar
+
+- **Aba Economia:** estoque, meta e situação de cada item. "Falta X", "faltam padeiros" ou "ninguém é oculista" mostram onde uma cadeia travou.
+- **Log de acontecimentos:** roubos, flagrantes, bebedeiras, gente trancada em casa sem sabão, faltas no armazém.
+- **O inverno** chega por volta do 6º minuto em 1x: sem lenha e sem comida estocada, as pessoas sofrem.
+
+## Para desenvolvedores
+
+Veja `CLAUDE.md` (arquitetura e regras) e `GAME_DESIGN.md` (design e roteiro).
+
+```bash
+npm test                                   # testes
+npm run sim -- --seed 42 --minutos 10      # simulação sem interface, imprime o log
+```
