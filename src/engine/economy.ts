@@ -245,6 +245,8 @@ export function workSpeed(ctx: Ctx, civ: Civ, m: Mods, r: ReceitaDef): number {
 
 export interface EconomyRow {
   item: string;
+  /** Situação: 'ok', 'em produção', 'aguardando' (oficiais ocupados com outra coisa), 'subproduto',
+   *  'fora de estação', ou um bloqueio estrutural ('falta X', 'faltam padeiros', 'ninguém é Y'). */
   stock: number;
   target: number;
   shortage: number;
@@ -253,6 +255,11 @@ export interface EconomyRow {
 }
 
 /** Relatório legível da economia, para a interface e para a simulação headless. */
+/** Bloqueio estrutural: a cadeia não anda até alguém mudar algo. */
+export function isBlocked(row: EconomyRow): boolean {
+  return row.status.startsWith('falta') || row.status.startsWith('ninguém ');
+}
+
 export function economyReport(state: SimState, ctx: Ctx, s: Settlement): EconomyRow[] {
   const rows: EconomyRow[] = [];
   for (const it of ctx.data.itens) {
@@ -262,7 +269,12 @@ export function economyReport(state: SimState, ctx: Ctx, s: Settlement): Economy
     const sh = s.shortage[it.id] ?? 0;
     let status = 'ok';
     if (sh > 0.05) {
+      const r0 = main[0];
+      // Falta o produto mas sobram os insumos: o problema é gente, não matéria-prima.
+      const inputsPlenty = r0 !== undefined && Object.keys(r0.entradas).length > 0 &&
+        Object.keys(r0.entradas).every((inp) => (s.shortage[inp] ?? 0) <= 0.05 && get(s.stock, inp) > 0);
       if (main.length === 0) status = 'subproduto';
+      else if (sh > 0.3 && inputsPlenty) status = `faltam ${ctx.data.profissao.get(r0.profissao)?.nome.toLowerCase() ?? r0.profissao}s`;
       else if (workers > 0) status = 'em produção';
       else {
         const r = main[0]!;
@@ -271,7 +283,7 @@ export function economyReport(state: SimState, ctx: Ctx, s: Settlement): Economy
         if (seasonMult(ctx, state, r) <= 0) status = 'fora de estação';
         else if (missing) status = `falta ${ctx.data.item.get(missing[0])?.nome ?? missing[0]}`;
         else if (civsInProf === 0) status = `ninguém é ${ctx.data.profissao.get(r.profissao)?.nome ?? r.profissao}`;
-        else status = 'parado';
+        else status = 'aguardando';
       }
     }
     rows.push({ item: it.id, stock: get(s.stock, it.id), target: s.targets[it.id] ?? 0, shortage: sh, workers, status });

@@ -10,9 +10,9 @@ import {
   chooseOddJob, chooseRecipe, dailyConsumption, hasNeed, missingDurables, workSpeed,
 } from './economy';
 import { emit, emitThrottled } from './events';
-import { afraidToGoOut, isAtHome } from './needs';
+import { afraidToGoOut } from './needs';
 import { nextFloat, nextInt, pickWeighted } from './rng';
-import { foodValue, fuelValue, get, nonFoodCount, total } from './stock';
+import { emergencyFoodValue, foodValue, fuelValue, get, nonFoodCount, total } from './stock';
 import type { Building, Civ, Settlement, SimState, Step, Task } from './types';
 
 interface Candidate {
@@ -23,7 +23,6 @@ interface Candidate {
   plan: () => Task | null;
 }
 
-/** Ações que exigem sair de casa (bloqueadas para quem tem medo de sair). */
 const center = (b: Building) => ({ x: b.x + 0.5, y: b.y + 0.5 });
 const moveTo = (b: Building): Step => ({ k: 'move', ...center(b) });
 
@@ -100,7 +99,8 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   const E = civ.needs.energia ?? 1;
   const C = civ.needs.calor ?? 1;
   const H = civ.needs.higiene ?? 1;
-  const storeFood = foodValue(s.stock, data);
+  // Comida crua (grão, caça) só conta quando a fome aperta.
+  const storeFood = foodValue(s.stock, data) + ((civ.needs.fome ?? 1) < 0.35 ? emergencyFoodValue(s.stock, data) : 0);
   const stashFood = foodValue(civ.stash, data);
   const afraid = afraidToGoOut(ctx, civ);
   const crit = (need: string) => data.necessidade.get(need)?.critico ?? 0;
@@ -317,4 +317,3 @@ function choose(state: SimState, cands: Candidate[], civ: Civ, ctx: Ctx): Task |
   return null;
 }
 
-export { isAtHome };

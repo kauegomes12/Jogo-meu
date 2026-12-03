@@ -129,6 +129,10 @@
     "posse_gasta": {
       "texto": "{a} gastou {item} até não servir mais.",
       "importancia": 1
+    },
+    "comeu_cru": {
+      "texto": "{a} comeu {item} cru, de tanta fome.",
+      "importancia": 2
     }
   }
 }

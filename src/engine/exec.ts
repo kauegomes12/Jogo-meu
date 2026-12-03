@@ -1,12 +1,12 @@
 /** Execução das tarefas: passos que consomem tempo (andar, trabalhar, dormir) e operações instantâneas. */
-import { craftTail, settlementOf, storehouseOf } from './ai';
+import { craftTail, settlementOf } from './ai';
 import { isNight } from './calendar';
 import { modsOf, type Ctx } from './context';
 import { dailyConsumption, hasNeed, possessionOf, seasonMult, workSpeed } from './economy';
 import { emit, emitThrottled } from './events';
 import { distance, isAtHome } from './needs';
 import { chance, nextFloat, nextInt, pickWeighted, roundStochastic } from './rng';
-import { add, foodValue, get, moveAll, nonFoodCount, take, total } from './stock';
+import { add, foodValue, get, moveAll, nonFoodCount, take } from './stock';
 import type { Civ, Op, SimState, Stock } from './types';
 
 export function executeTask(state: SimState, ctx: Ctx, civ: Civ): void {
@@ -88,6 +88,26 @@ function eatFrom(ctx: Ctx, civ: Civ, s: Stock): number {
     civ.needs.fome = Math.min(1, (civ.needs.fome ?? 0) + nut / consume);
   }
   return eaten;
+}
+
+/** Desespero: sem comida de verdade, come grão ou caça crus (rendem pouco). */
+function eatRaw(state: SimState, ctx: Ctx, civ: Civ, s: Stock): void {
+  const consume = modsOf(ctx, civ).consume.fome ?? 1;
+  let eaten = 0;
+  let last = '';
+  while ((civ.needs.fome ?? 1) < 0.6) {
+    const raw = Object.keys(s).filter((k) => (ctx.data.item.get(k)?.emergencia ?? 0) > 0 && s[k]! > 0);
+    if (raw.length === 0) break;
+    raw.sort((a, b) => s[b]! - s[a]! || (a < b ? -1 : 1));
+    const it = raw[0]!;
+    take(s, it, 1);
+    eaten++;
+    last = it;
+    civ.needs.fome = Math.min(1, (civ.needs.fome ?? 0) + (ctx.data.item.get(it)!.emergencia ?? 0) / consume);
+  }
+  if (eaten > 0) {
+    emitThrottled(state, civ, 'comeu_cru', ctx.data.config.tempo.ticksPorDia * 3, [civ.id], { item: last, qtd: eaten });
+  }
 }
 
 /** Leva comida do armazém para a despensa até a meta pessoal. */
@@ -178,6 +198,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       } else {
         moveAll(civ.carried, s.stock);
         eatFrom(ctx, civ, s.stock);
+        if (foodItems(ctx, s.stock).length === 0) eatRaw(state, ctx, civ, s.stock);
         fillPantry(state, ctx, civ, s.stock, true);
       }
       return true;
@@ -324,4 +345,3 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
   }
 }
 
-export { storehouseOf };

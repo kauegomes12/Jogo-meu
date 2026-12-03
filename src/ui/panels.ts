@@ -1,0 +1,174 @@
+/** Painéis HTML: pessoa selecionada, economia, lista de gente. Só leem o snapshot. */
+import type { GameData } from '../engine/data/load';
+import { isBlocked, type EconomyRow } from '../engine/economy';
+import type { Civ, SimState } from '../engine/types';
+import { itemName } from '../text/format';
+
+export const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+export function civLink(c: Civ | undefined): string {
+  if (!c) return '?';
+  return `<a class="civ" data-civ="${c.id}">${esc(c.name)}</a>`;
+}
+
+function bar(label: string, v: number, title = ''): string {
+  const pct = Math.round(v * 100);
+  const cls = v < 0.25 ? 'low' : v < 0.5 ? 'mid' : '';
+  return `<div class="bar" title="${esc(title)}"><span>${label}</span><div class="track"><div class="fill ${cls}" style="width:${pct}%"></div></div><span class="v">${pct}%</span></div>`;
+}
+
+function stockList(data: GameData, s: Record<string, number>): string {
+  const keys = Object.keys(s).filter((k) => s[k]! > 0);
+  if (keys.length === 0) return '<span class="empty">nada</span>';
+  return keys.map((k) => `${s[k]} ${esc(itemName(data, k))}`).join(', ');
+}
+
+/** Cabeçalho da pessoa (nome e seletor de ofício). Só é refeito quando muda a pessoa ou o ofício. */
+export function personHeader(data: GameData, c: Civ): string {
+  const options = data.profissoes
+    .map((p) => `<option value="${p.id}" ${p.id === c.profession ? 'selected' : ''}>${esc(p.nome)}</option>`)
+    .join('');
+  const status = c.alive
+    ? ''
+    : `<div class="dead">Morreu de ${esc(c.death?.cause ?? '?')}</div>`;
+  return `
+    <h2>${esc(c.name)}</h2>
+    ${status}
+    <div class="row"><span>Ofício</span>
+      <select id="prof-select" ${c.alive ? '' : 'disabled'} title="Mudar o ofício desta pessoa">${options}</select>
+    </div>`;
+}
+
+export function personBody(data: GameData, state: SimState, c: Civ): string {
+  const prof = data.profissao.get(c.profession);
+  const passion = data.profissao.get(c.passion);
+  const skill = Math.round((c.skills[c.profession] ?? 0) * 100);
+  const traits = c.traits
+    .map((t) => data.traco.get(t))
+    .filter((t) => t !== undefined)
+    .map((t) => `<span class="chip ${t.categoria}" title="${esc(t.descricao)}">${esc(t.nome)}</span>`)
+    .join('');
+
+  let doing = '<span class="empty">—</span>';
+  if (c.alive && c.task) {
+    const action = data.textos.acoes[c.task.action] ?? c.task.action;
+    const why = data.textos.motivos[c.task.reason] ?? c.task.reason;
+    let what = '';
+    if (c.task.recipe) {
+      const r = data.receita.get(c.task.recipe);
+      const out = r ? Object.keys(r.saidas)[0]! : '';
+      const rp = r ? data.profissao.get(r.profissao) : undefined;
+      what = ` — ${esc(itemName(data, out))}${rp && rp.id !== c.profession ? ` (como ${esc(rp.nome.toLowerCase())})` : ''}`;
+    }
+    if (c.task.target !== undefined) {
+      what += ` — ${civLink(state.civs.find((o) => o.id === c.task!.target))}`;
+    }
+    doing = `<div><b>${esc(action)}</b>${what}</div><div class="why">porque ${esc(why)}</div>`;
+  }
+
+  const needs = data.necessidades
+    .filter((n) => c.needs[n.id] !== undefined)
+    .map((n) => bar(n.nome, c.needs[n.id]!, n.id === 'calor' ? 'Cai no frio fora de casa ou em casa sem lenha' : ''))
+    .join('');
+
+  const possessions = c.possessions.length
+    ? c.possessions
+        .map((p) => {
+          const it = data.item.get(p.item);
+          const pct = it?.durabilidade ? Math.round((p.dur / it.durabilidade) * 100) : 100;
+          return `${esc(it?.nome ?? p.item)} <span class="sub">(${pct}%)</span>`;
+        })
+        .join(', ')
+    : '<span class="empty">nenhuma</span>';
+
+  const missing: string[] = [];
+  if (prof?.ferramenta && !c.possessions.some((p) => p.item === prof.ferramenta)) {
+    missing.push(`sem ${esc(itemName(data, prof.ferramenta))}: rende metade`);
+  }
+  for (const t of c.traits) {
+    for (const e of data.traco.get(t)?.efeitos ?? []) {
+      if (e.tipo === 'requerItem' && !c.possessions.some((p) => p.item === e.item)) {
+        missing.push(`sem ${esc(itemName(data, e.item))}: rende ${Math.round(e.multSem * 100)}%`);
+      }
+    }
+  }
+
+  const home = state.buildings.find((b) => b.id === c.home);
+  const mates = home?.residents.filter((r) => r !== c.id).map((r) => civLink(state.civs.find((o) => o.id === r))) ?? [];
+
+  return `
+    <div class="sub">Paixão: ${esc(passion?.nome ?? '?')}${c.passion === c.profession ? ' ♥' : ''} · perícia no ofício ${skill}%</div>
+    <div class="chips">${traits}</div>
+    <h3>Agora</h3>
+    <div class="doing">${doing}</div>
+    <h3>Estado</h3>
+    ${needs}
+    ${bar('Saúde', c.health)}
+    <h3>Posses</h3>
+    <div>${possessions}</div>
+    ${missing.length ? `<div class="sub" style="color:var(--bad)">${missing.join(' · ')}</div>` : ''}
+    <h3>Em casa</h3>
+    <div>Despensa: ${stockList(data, c.stash)}</div>
+    <div>Lenha: ${home ? home.fuel.toFixed(1) : '?'} · mora com ${mates.length ? mates.join(', ') : 'ninguém'}</div>`;
+}
+
+const GROUPS: [string, string[]][] = [
+  ['Comida e bebida', ['comida', 'bebida']],
+  ['Lenha e higiene', ['combustivel', 'higiene']],
+  ['Bens duráveis', ['ferramenta', 'vestuario', 'acessorio']],
+  ['Insumos', ['insumo']],
+  ['Matérias-primas', ['bruto']],
+];
+
+export function economyPanel(data: GameData, state: SimState, rows: EconomyRow[]): string {
+  const s = state.settlements[0]!;
+  const byItem = new Map(rows.map((r) => [r.item, r]));
+  const food = Object.keys(s.stock).reduce((a, k) => a + (s.stock[k]! * (data.item.get(k)?.nutricao ?? 0)), 0);
+  const fuel = Object.keys(s.stock).reduce((a, k) => a + (s.stock[k]! * (data.item.get(k)?.combustivel ?? 0)), 0);
+  const tFood = s.targets['cat:comida'] ?? 0;
+  const tFuel = s.targets['cat:combustivel'] ?? 0;
+  let html = `
+    <div class="row"><span>Comida (em refeições)</span><b>${Math.round(food * 2)} / meta ${Math.round(tFood * 2)}</b></div>
+    <div class="row"><span>Lenha (valor de queima)</span><b>${Math.round(fuel)} / meta ${Math.round(tFuel)}</b></div>
+    <p class="sub">A meta sobe no verão e no outono para o vilarejo estocar para o inverno.</p>
+    <table><thead><tr><th>Item</th><th class="num">Estoque</th><th class="num">Meta</th><th>Falta</th><th>Situação</th></tr></thead><tbody>`;
+  for (const [label, cats] of GROUPS) {
+    html += `<tr class="group"><td colspan="5">${label}</td></tr>`;
+    for (const it of data.itens.filter((i) => cats.includes(i.categoria))) {
+      const r = byItem.get(it.id);
+      if (!r) continue;
+      const food = it.categoria === 'comida';
+      const status = r.status === 'ok' ? '' : r.status === 'em produção' ? `${r.workers} produzindo` : r.status;
+      const alert = isBlocked(r);
+      html += `<tr><td>${esc(it.nome)}</td><td class="num">${r.stock}</td><td class="num">${food ? '—' : r.target}</td>
+        <td><span class="short"><i style="width:${Math.round(r.shortage * 100)}%"></i></span></td>
+        <td class="status ${alert ? 'alert' : ''}">${esc(status)}</td></tr>`;
+    }
+  }
+  html += '</tbody></table><h3>Ofícios</h3><table><thead><tr><th>Ofício</th><th class="num">Pessoas</th><th class="num">No ofício agora</th></tr></thead><tbody>';
+  for (const p of data.profissoes) {
+    const people = state.civs.filter((c) => c.alive && c.profession === p.id);
+    const working = people.filter((c) => c.task?.action === 'trabalhar').length;
+    html += `<tr><td><span class="dot" style="background:${p.cor}"></span>${esc(p.nome)}</td><td class="num">${people.length}</td><td class="num">${working}</td></tr>`;
+  }
+  return html + '</tbody></table>';
+}
+
+export function peopleList(data: GameData, state: SimState, filter: string): string {
+  const f = filter.trim().toLowerCase();
+  const items = state.civs
+    .filter((c) => {
+      if (!f) return true;
+      const prof = data.profissao.get(c.profession)?.nome ?? '';
+      const traits = c.traits.map((t) => data.traco.get(t)?.nome ?? '').join(' ');
+      return `${c.name} ${prof} ${traits}`.toLowerCase().includes(f);
+    })
+    .map((c) => {
+      const p = data.profissao.get(c.profession);
+      const defect = c.traits.map((t) => data.traco.get(t)).find((t) => t?.categoria === 'defeito');
+      return `<li data-civ="${c.id}"><span class="dot" style="background:${p?.cor}"></span>${esc(c.name)} <span class="sub">— ${esc(p?.nome ?? '')}, ${esc(defect?.nome.toLowerCase() ?? '')}${c.alive ? '' : ' · morto'}</span></li>`;
+    })
+    .join('');
+  return `<ul>${items || '<li class="empty">ninguém</li>'}</ul>`;
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vilarejo</title>
+    <link rel="stylesheet" href="/src/ui/style.css" />
+  </head>
+  <body>
+    <header id="topbar">
+      <div class="brand">Vilarejo <span id="village-name"></span></div>
+      <div id="clock">—</div>
+      <div class="speed" role="group" aria-label="Velocidade">
+        <button data-speed="0" title="Pausar (espaço)">⏸</button>
+        <button data-speed="1" title="1x (tecla 1)">1x</button>
+        <button data-speed="2" title="2x (tecla 2)">2x</button>
+        <button data-speed="5" title="5x (tecla 3)">5x</button>
+      </div>
+      <div id="summary"></div>
+      <form id="seed-form" title="Mesma seed = mesmo mundo">
+        <label>seed <input id="seed-input" size="8" /></label>
+        <button type="submit">Novo mundo</button>
+      </form>
+    </header>
+    <main>
+      <section id="map-area">
+        <canvas id="map"></canvas>
+        <div id="map-hint">Arraste para mover · roda para zoom · clique numa pessoa · C centraliza</div>
+        <div id="tile-info"></div>
+      </section>
+      <aside id="side">
+        <nav class="tabs">
+          <button data-tab="pessoa" class="active">Pessoa</button>
+          <button data-tab="economia">Economia</button>
+          <button data-tab="gente">Gente</button>
+        </nav>
+        <div id="tab-pessoa" class="tab active"></div>
+        <div id="tab-economia" class="tab"></div>
+        <div id="tab-gente" class="tab"></div>
+      </aside>
+      <section id="log-area">
+        <div class="log-controls">
+          <strong>Acontecimentos</strong>
+          <label>mostrar
+            <select id="log-level">
+              <option value="1">tudo</option>
+              <option value="2" selected>importantes</option>
+              <option value="3">só os graves</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="log-only-selected" /> só da pessoa selecionada</label>
+        </div>
+        <ol id="log"></ol>
+      </section>
+    </main>
+    <script type="module" src="/src/ui/main.ts"></script>
+  </body>
+</html>

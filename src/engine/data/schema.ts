@@ -60,6 +60,8 @@ export const ItemSchema = z.object({
   nome: z.string(),
   categoria: z.enum(CATEGORIAS_ITEM),
   nutricao: z.number().positive().optional(),
+  /** Nutrição quando comido cru, só em desespero (ex.: grão cru). */
+  emergencia: z.number().positive().optional(),
   combustivel: z.number().positive().optional(),
   /** Bens duráveis: quantos usos (ferramentas) ou dias (roupa, óculos) duram. */
   durabilidade: z.number().positive().optional(),

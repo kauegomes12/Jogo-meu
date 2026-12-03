@@ -63,3 +63,13 @@ export function nonFoodCount(s: Stock, data: GameData): number {
   for (const k of Object.keys(s)) if (data.item.get(k)?.categoria !== 'comida') n += s[k]!;
   return n;
 }
+
+/** Nutrição de emergência disponível (comida crua que só se come em desespero). */
+export function emergencyFoodValue(s: Stock, data: GameData): number {
+  let t = 0;
+  for (const k of Object.keys(s)) {
+    const it = data.item.get(k);
+    if (it?.emergencia) t += s[k]! * it.emergencia;
+  }
+  return t;
+}

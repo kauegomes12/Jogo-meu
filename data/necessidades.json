@@ -1,13 +1,55 @@
 [
-  { "id": "fome", "nome": "Fome", "satisfeitoPor": "comer", "universal": true,
-    "decaimentoPorDia": 1.0, "critico": 0.15, "danoSaudePorDia": 0.3, "multProducaoCritico": 0.6 },
-  { "id": "energia", "nome": "Energia", "satisfeitoPor": "dormir", "universal": true,
-    "decaimentoPorDia": 1.2, "critico": 0.1, "danoSaudePorDia": 0.02, "multProducaoCritico": 0.5 },
-  { "id": "calor", "nome": "Calor", "satisfeitoPor": "aquecer", "universal": true,
-    "decaimentoPorDia": 0, "critico": 0.15, "danoSaudePorDia": 0.35, "multProducaoCritico": 0.6 },
-  { "id": "higiene", "nome": "Higiene", "satisfeitoPor": "lavar", "universal": true,
-    "decaimentoPorDia": 0.25, "critico": 0.1, "danoSaudePorDia": 0.03, "item": "sabao", "restauraPorUnidade": 0.7 },
-  { "id": "bebida", "nome": "Bebida", "satisfeitoPor": "beber", "universal": false,
-    "decaimentoPorDia": 1.0, "critico": 0.2, "danoSaudePorDia": 0.04, "multProducaoCritico": 0.5,
-    "item": "cerveja", "restauraPorUnidade": 0.5 }
+  {
+    "id": "fome",
+    "nome": "Fome",
+    "satisfeitoPor": "comer",
+    "universal": true,
+    "decaimentoPorDia": 1.0,
+    "critico": 0.15,
+    "danoSaudePorDia": 0.2,
+    "multProducaoCritico": 0.6
+  },
+  {
+    "id": "energia",
+    "nome": "Energia",
+    "satisfeitoPor": "dormir",
+    "universal": true,
+    "decaimentoPorDia": 1.0,
+    "critico": 0.1,
+    "danoSaudePorDia": 0.02,
+    "multProducaoCritico": 0.5
+  },
+  {
+    "id": "calor",
+    "nome": "Calor",
+    "satisfeitoPor": "aquecer",
+    "universal": true,
+    "decaimentoPorDia": 0,
+    "critico": 0.15,
+    "danoSaudePorDia": 0.35,
+    "multProducaoCritico": 0.6
+  },
+  {
+    "id": "higiene",
+    "nome": "Higiene",
+    "satisfeitoPor": "lavar",
+    "universal": true,
+    "decaimentoPorDia": 0.25,
+    "critico": 0.1,
+    "danoSaudePorDia": 0.03,
+    "item": "sabao",
+    "restauraPorUnidade": 0.7
+  },
+  {
+    "id": "bebida",
+    "nome": "Bebida",
+    "satisfeitoPor": "beber",
+    "universal": false,
+    "decaimentoPorDia": 1.0,
+    "critico": 0.2,
+    "danoSaudePorDia": 0.04,
+    "multProducaoCritico": 0.5,
+    "item": "cerveja",
+    "restauraPorUnidade": 0.5
+  }
 ]
