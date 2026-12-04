@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Maquete visual — Vilarejo</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #15171a; color: #e6e1d6; font: 13px/1.35 system-ui, sans-serif; }
+  .top { display: flex; align-items: center; gap: 18px; height: 40px; padding: 0 14px; background: #24262b; border-bottom: 2px solid #111; }
+  .top b { color: #fff; }
+  .top .title { font-weight: 700; font-size: 15px; }
+  .res { display: flex; gap: 14px; }
+  .res span { display: flex; align-items: center; gap: 5px; }
+  .res canvas { image-rendering: pixelated; width: 16px; height: 16px; }
+  .bad { color: #ff6b5e; }
+  .speed button { background: #33363c; color: #ddd; border: 1px solid #111; padding: 2px 8px; font: inherit; }
+  .speed button.on { background: #d9a43a; color: #111; }
+  .main { display: flex; }
+  #scene { image-rendering: pixelated; display: block; }
+  .side { width: 290px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .box { background: #24262b; border: 1px solid #0d0e10; padding: 8px 10px; }
+  .box h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #9aa0a8; }
+  .alert { padding: 5px 8px; margin-bottom: 4px; border-left: 4px solid; background: #2c2f35; }
+  .alert.red { border-color: #e0483c; }
+  .alert.yel { border-color: #e0b13c; }
+  .card { display: flex; gap: 10px; }
+  #portrait { image-rendering: pixelated; width: 64px; height: 64px; background: #3a3d44; border: 1px solid #111; }
+  .chips span { display: inline-block; padding: 1px 6px; margin: 2px 2px 0 0; background: #3a3d44; border-radius: 3px; font-size: 11px; }
+  .chips .flaw { background: #6b2a2a; }
+  .bar { height: 7px; background: #3a3d44; margin: 2px 0 5px; }
+  .bar i { display: block; height: 100%; }
+  .money { color: #e8c75a; }
+  .note { font-size: 11px; color: #8d929a; }
+  .log li { margin-bottom: 3px; } .log { margin: 0; padding-left: 16px; }
+  .log b { color: #e8c75a; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="title">Santa Eira</span>
+  <span>Primavera, dia 4 · 07h</span>
+  <span class="speed"><button>⏸</button><button class="on">1x</button><button>2x</button><button>5x</button></span>
+  <span class="res">
+    <span><canvas id="i-pao" width="8" height="8"></canvas><b>476</b></span>
+    <span><canvas id="i-tora" width="8" height="8"></canvas><b>133</b></span>
+    <span><canvas id="i-saco" width="8" height="8"></canvas><b>80</b></span>
+    <span class="bad"><canvas id="i-sabao" width="8" height="8"></canvas><b class="bad">0</b></span>
+    <span class="money">● <b class="money">1.240</b> moedas no vilarejo</span>
+  </span>
+</div>
+<div class="main">
+  <canvas id="scene"></canvas>
+  <div class="side">
+    <div class="box">
+      <h3>Alertas</h3>
+      <div class="alert red">Sabão acabou: 8 pessoas trancadas em casa</div>
+      <div class="alert yel">Faltam carvoeiros: ferro parado</div>
+      <div class="alert yel">Ferreiro Gil não paga salário há 2 dias</div>
+    </div>
+    <div class="box">
+      <h3>Pessoa</h3>
+      <div class="card">
+        <canvas id="portrait" width="16" height="16"></canvas>
+        <div>
+          <b style="color:#fff">Vitória Matos</b>, 34<br />Tecelã · paixão: alfaiataria
+          <div class="chips"><span>Trabalhadora</span><span class="flaw">Maníaca por limpeza</span></div>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        Fome<div class="bar"><i style="width:62%;background:#d9a43a"></i></div>
+        Higiene<div class="bar"><i style="width:18%;background:#e0483c"></i></div>
+        Energia<div class="bar"><i style="width:80%;background:#5aa0d9"></i></div>
+      </div>
+      <div><b>Agora:</b> trancada em casa. Não sai sem sabão (pavor de germes).</div>
+      <div class="money" style="margin-top:4px">Carteira: 12 moedas · salário 3/dia (paga por Brites, dona da tecelagem)</div>
+    </div>
+    <div class="box">
+      <h3>Acontecimentos</h3>
+      <ul class="log">
+        <li><b>Gil Lopes</b> levou 2 carvões para casa sem pagar.</li>
+        <li>Acabou o sabão no armazém.</li>
+        <li><b>8 pessoas</b> se trancaram em casa: sem sabão, pavor de germes.</li>
+      </ul>
+    </div>
+    <div class="note">Maquete estática: só mostra o estilo. Nada aqui está ligado à simulação ainda.</div>
+  </div>
+</div>
+<script>
+// ======================= Pixel art procedural (arte própria) =======================
+const T = 16, W = 36, H = 24, ZOOM = 2;
+const off = document.createElement('canvas');
+off.width = W * T; off.height = H * T;
+const g = off.getContext('2d');
+
+function hash(x, y, s = 0) {
+  let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function rect(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
+const pick = (arr, r) => arr[Math.floor(r * arr.length) % arr.length];
+
+// Sprites desenhados como texto: cada letra é uma cor da paleta, "." é transparente.
+function sprite(c, rows, pal, x, y) {
+  rows.forEach((row, j) => [...row].forEach((ch, i) => {
+    if (ch !== '.' && pal[ch]) rect(c, x + i, y + j, 1, 1, pal[ch]);
+  }));
+}
+
+// ---------- Mapa ----------
+const map = [];
+for (let y = 0; y < H; y++) { map.push([]); for (let x = 0; x < W; x++) map[y].push('g'); }
+const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) map[y][x] = t; };
+const get = (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? map[y][x] : 'g');
+
+// Rio
+for (let y = 0; y < H; y++) {
+  const cx = 30 + Math.round(2 * Math.sin(y / 4));
+  for (let x = cx - 3; x <= cx + 3; x++) set(x, y, Math.abs(x - cx) <= 2 ? 'w' : 's');
+}
+// Caminhos
+for (let x = 0; x < 27; x++) set(x, 12, 'd');
+for (let y = 0; y < H; y++) set(14, y, 'd');
+for (let x = 27; x < 29; x++) set(x, 12, 'k'); // cais
+// Campo de trigo
+for (let y = 15; y < 23; y++) for (let x = 1; x < 8; x++) set(x, y, 'f');
+// Depósito (piso de pedra)
+for (let y = 14; y < 18; y++) for (let x = 8; x < 13; x++) set(x, y, 'S');
+
+function house(x0, y0, x1, y1, door) {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
+    set(x, y, x === x0 || x === x1 || y === y0 || y === y1 ? 'W' : 'F');
+  set(door[0], door[1], 'D');
+}
+house(7, 3, 12, 9, [10, 9]);      // casa
+house(16, 3, 22, 9, [16, 7]);     // padaria
+house(16, 14, 22, 19, [18, 14]);  // forja
+set(15, 7, 'd'); set(18, 13, 'd'); set(10, 10, 'd'); set(10, 11, 'd');
+
+// Objetos (árvores, pedras, móveis, itens, pessoas) — desenhados depois, ordenados por y.
+const objs = [];
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const t = get(x, y);
+  if (t !== 'g') continue;
+  const forest = x < 7 && y < 12 ? 0.55 : x > 22 && y < 10 ? 0.12 : 0.04;
+  if (hash(x, y, 7) < forest) objs.push({ k: 'tree', x: x * T + 8 + Math.floor(hash(x, y, 8) * 5) - 2, y: y * T + 14, s: hash(x, y, 9) });
+}
+for (const [x, y, ore] of [[23, 20, 1], [24, 21, 0], [25, 20, 0], [23, 22, 1], [25, 22, 2], [24, 19, 0]])
+  objs.push({ k: 'rock', x: x * T + 8, y: y * T + 13, ore });
+
+// ---------- Terreno ----------
+const PAL = {
+  grass: ['#5b7f3b', '#638942', '#6c9347', '#557636'],
+  dirt: ['#8a6a44', '#816240', '#93734c'],
+  sand: ['#d6bf8a', '#cdb47e', '#dcc795'],
+  water: ['#3a6ca2', '#376799'],
+};
+function drawTile(x, y) {
+  const t = get(x, y), X = x * T, Y = y * T;
+  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+    const px = X + i, py = Y + j;
+    let col;
+    if (t === 'g' || t === 'f') col = pick(PAL.grass, hash(px >> 1, py >> 1, 1) * 0.6 + hash(px, py, 2) * 0.4);
+    if (t === 'd') col = pick(PAL.dirt, hash(px >> 1, py >> 1, 3));
+    if (t === 's') col = pick(PAL.sand, hash(px, py, 4));
+    if (t === 'w') col = pick(PAL.water, hash(px >> 2, py, 5));
+    if (t === 'F' || t === 'D') { // assoalho de tábuas
+      const plank = Math.floor(py / 4);
+      const seam = py % 4 === 3 || (px + plank * 7) % 16 === 0;
+      col = seam ? '#6a4a2c' : plank % 2 ? '#9a6f45' : '#a2774b';
+    }
+    if (t === 'S') col = (px % 8 === 0 || py % 8 === 0) ? '#6c6c66' : pick(['#8f8f88', '#979790', '#8a8a83'], hash(px >> 2, py >> 2, 6));
+    if (t === 'k') col = py % 4 === 3 ? '#5b3d22' : '#8c6239';
+    if (t === 'W') col = '#7a5230';
+    rect(g, px, py, 1, 1, col);
+  }
+  // Detalhes
+  if (t === 'g' && hash(x, y, 11) < 0.35) { // tufos
+    const tx = X + Math.floor(hash(x, y, 12) * 12) + 2, ty = Y + Math.floor(hash(x, y, 13) * 12) + 2;
+    rect(g, tx, ty, 1, 2, '#46652b'); rect(g, tx + 2, ty, 1, 2, '#46652b'); rect(g, tx + 1, ty - 1, 1, 3, '#7aa352');
+  }
+  if (t === 'g' && hash(x, y, 14) < 0.06) { // flores
+    const tx = X + Math.floor(hash(x, y, 15) * 12) + 2, ty = Y + Math.floor(hash(x, y, 16) * 12) + 2;
+    const fc = pick(['#e8e0d0', '#e6c84a', '#c86a8a'], hash(x, y, 17));
+    rect(g, tx, ty, 1, 1, fc); rect(g, tx + 3, ty + 2, 1, 1, fc);
+  }
+  if (t === 'd' && hash(x, y, 18) < 0.5) rect(g, X + Math.floor(hash(x, y, 19) * 14) + 1, Y + Math.floor(hash(x, y, 20) * 14) + 1, 2, 1, '#a68b66');
+  if (t === 'w') for (let n = 0; n < 2; n++) { // reflexos
+    const tx = X + Math.floor(hash(x, y, 21 + n) * 10), ty = Y + Math.floor(hash(x, y, 23 + n) * 14);
+    rect(g, tx, ty, 4, 1, '#6d9bd0');
+  }
+  if (t === 'f') { // fileiras de trigo
+    for (let j = 0; j < T; j += 4) {
+      rect(g, X, Y + j, T, 2, '#6b4a2e');
+      for (let i = 0; i < T; i += 2) {
+        const h = 2 + Math.floor(hash(X + i, Y + j, 25) * 2);
+        rect(g, X + i, Y + j + 2 - h + 1, 1, h, hash(X + i, Y + j, 26) < 0.5 ? '#d9b84a' : '#c4a23a');
+        rect(g, X + i, Y + j + 2 - h, 1, 1, '#ecd27a');
+      }
+    }
+  }
+  if (t === 'W') { // parede de madeira com volume
+    rect(g, X, Y, T, 3, '#a27648');
+    for (let j = 5; j < T; j += 4) rect(g, X, Y + j, T, 1, '#5e3e22');
+    const below = get(x, y + 1);
+    if (below !== 'W') rect(g, X, Y + T - 4, T, 4, '#4a3019');
+    if (get(x - 1, y) !== 'W') rect(g, X, Y, 1, T, '#3a2614');
+    if (get(x + 1, y) !== 'W') rect(g, X + T - 1, Y, 1, T, '#3a2614');
+    if (get(x, y - 1) !== 'W') rect(g, X, Y, T, 1, '#3a2614');
+  }
+  if (t === 'D') { rect(g, X + 2, Y + 6, 12, 4, '#b8874f'); rect(g, X + 2, Y + 6, 12, 1, '#d2a36a'); rect(g, X + 11, Y + 7, 1, 1, '#2a1c10'); }
+  // Margem molhada
+  if (t === 's' && (get(x - 1, y) === 'w' || get(x + 1, y) === 'w')) {
+    const left = get(x - 1, y) === 'w';
+    rect(g, left ? X : X + T - 2, Y, 2, T, '#a8946a');
+  }
+}
+
+// ---------- Objetos ----------
+function shadow(cx, cy, rx, ry) {
+  g.fillStyle = 'rgba(20,25,10,0.28)';
+  g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill();
+}
+function blob(cx, cy, r, cols, outline) { // círculo sombreado, luz vindo de cima-esquerda
+  for (let j = -r - 1; j <= r + 1; j++) for (let i = -r - 1; i <= r + 1; i++) {
+    const d = Math.sqrt(i * i + j * j);
+    if (d > r + 0.5) continue;
+    const light = (-i - j) / (r * 1.4) + (hash(cx + i, cy + j, 31) - 0.5) * 0.5;
+    let col = light > 0.35 ? cols[2] : light > -0.25 ? cols[1] : cols[0];
+    if (d > r - 0.6 && outline) col = outline;
+    rect(g, cx + i, cy + j, 1, 1, col);
+  }
+}
+function tree(o) {
+  shadow(o.x + 2, o.y, 9, 4);
+  rect(g, o.x - 2, o.y - 7, 4, 7, '#5b3b22'); rect(g, o.x - 2, o.y - 7, 1, 7, '#77502f');
+  const cols = o.s < 0.3 ? ['#284f2a', '#356a33', '#4b8740'] : ['#2f5a2a', '#3e7334', '#5a9142'];
+  const ol = '#1d3a1c';
+  blob(o.x - 4, o.y - 12, 6, cols, ol);
+  blob(o.x + 4, o.y - 12, 6, cols, ol);
+  blob(o.x, o.y - 17, 7, cols, ol);
+  blob(o.x, o.y - 17, 5, cols);
+  blob(o.x - 4, o.y - 12, 4, cols);
+  blob(o.x + 4, o.y - 12, 4, cols);
+}
+function rock(o) {
+  shadow(o.x + 1, o.y + 1, 8, 3);
+  blob(o.x, o.y - 5, 7, ['#5c5c58', '#7c7c76', '#9c9c95'], '#3a3a37');
+  if (o.ore) {
+    const c = o.ore === 1 ? '#b8653a' : '#d4b04a';
+    for (const [i, j] of [[-3, -6], [1, -3], [3, -8], [-1, -9]]) { rect(g, o.x + i, o.y + j, 2, 1, c); rect(g, o.x + i, o.y + j + 1, 1, 1, '#3a3a37'); }
+  }
+}
+
+// Móveis e itens
+const SPR = {
+  bed: { rows: ['OOOOOOOOOOOO', 'OWWWWWWWWWWO', 'OWWWWWWWWWWO', 'OWWWWWWWWWWO', 'OBBBBBBBBBBO', 'OBbBBBBBBbBO', 'OBBBBBBBBBBO', 'OBBBbBBBBBBO', 'OBBBBBBBbBBO', 'OBbBBBBBBBBO', 'OBBBBBBBBBBO', 'OBBBBBbBBBBO', 'OBBBBBBBBBBO', 'OBBBBBBBBBBO', 'OBBBBBBBBBBO', 'OBBBBBBBBBBO', 'OBBBBBBBBBBO', 'OBBBBBBBBBBO', 'OBBBBBBBBBBO', 'OBbBBBBBBBBO', 'OBBBBBBBBBBO', 'OBBBBBBBBBBO', 'ONNNNNNNNNNO', 'OOOOOOOOOOOO'],
+    pal: { O: '#3a2614', W: '#ece6d8', N: '#6e4c2e' } },
+  table: { rows: ['OOOOOOOOOOOOOO', 'OLLLLLLLLLLLLO', 'OLMMMMMMMMMMLO', 'OLMMMMMMMMMMLO', 'OLMMMMMMMMMMLO', 'OLMMMMMMMMMMLO', 'OLMMMMMMMMMMLO', 'OLLLLLLLLLLLLO', 'ODDDDDDDDDDDDO', 'OOOOOOOOOOOOOO'],
+    pal: { O: '#3a2614', L: '#a77a4c', M: '#8f6440', D: '#5e3f24' } },
+  bread: { rows: ['........', '..OOOO..', '.OTTTTO.', 'OTLTLTTO', 'OTTTTTTO', 'ODDDDDDO', '.OOOOOO.', '........'],
+    pal: { O: '#4a2e14', T: '#cf9a52', L: '#ecc98a', D: '#a8733a' } },
+  sack: { rows: ['...OO...', '..OYYO..', '..OBBO..', '.OBBBBO.', 'OBBLBBBO', 'OBBBBBBO', 'ODDDDDDO', '.OOOOOO.'],
+    pal: { O: '#4a3a24', Y: '#8a6a3a', B: '#d8c79e', L: '#efe3c4', D: '#b0a07a' } },
+  soap: { rows: ['........', '........', '.OOOOOO.', 'OLLLLLLO', 'OPPPPPPO', 'ODDDDDDO', '.OOOOOO.', '........'],
+    pal: { O: '#4a3a5a', L: '#ead8f6', P: '#c7a6e0', D: '#9a7ab4' } },
+  log: { rows: ['..OOOOOOOOOO..', '.ObbbbbbbbbbRO', 'OBBBBBBBBBBRrR', 'OBbBBBbBBBBRrR', 'OBBBBBBBBBBRrR', '.ODDDDDDDDDDRO', '..OOOOOOOOOO..'],
+    pal: { O: '#2e1d10', B: '#7a5230', b: '#94673e', D: '#583a20', R: '#c9a26b', r: '#a07a48' } },
+  anvil: { rows: ['OOOOOOOOOOOO', 'OLLLLLLLLLLO', 'OMMMMMMMMMMO', '.OOMMMMMMOO.', '...OMMMMO...', '..OMMMMMMO..', '.ODDDDDDDDO.', '.OOOOOOOOOO.'],
+    pal: { O: '#1e2024', L: '#8a909a', M: '#5a6070', D: '#3a3e48' } },
+  oven: { rows: ['OOOOOOOOOOOOOOOO', 'OSSsSSSSSsSSSSSO', 'OSSSSSSSSSSSsSSO', 'OSsSSOOOOOOSSSSO', 'OSSSOFFYFFFOSSSO', 'OSSSOFYYYFFOSsSO', 'OSSSORFYFRROSSSO', 'OSsSOOOOOOOOSSSO', 'OSSSSSSSsSSSSSSO', 'ODDDDDDDDDDDDDDO', 'OOOOOOOOOOOOOOOO'],
+    pal: { O: '#2a2622', S: '#8a7f72', s: '#a2978a', D: '#5e554a', F: '#e0702c', Y: '#f2c94a', R: '#a8321e' } },
+};
+
+// Pessoas: modelo com cores trocáveis (pele, cabelo, roupa, calça)
+const PAWN_SHORT = [
+  '................', '.....OOOOOO.....', '....OHHHHHHO....', '...OHHHHHHHHO...', '...OHSSSSSSHO...', '...OSSESSESSO...',
+  '...OSSSSSSSSO...', '....OSSSSSSO....', '...OOCCCCCCOO...', '..OSCCCCCCCCSO..', '..OSCCCCCCCCSO..', '..OSODDDDDDOSO..',
+  '...OOPPPPPPOO...', '....OPPOOPPO....', '....OPPOOPPO....', '.....OO..OO.....'];
+const PAWN_LONG = PAWN_SHORT.map((r, j) => j === 5 ? '..OHSSESSESSHO..' : j === 6 ? '..OHSSSSSSSSHO..' : j === 7 ? '..OHHSSSSSSHHO..' : j === 4 ? '..OHHSSSSSSHHO..' : r);
+function pawnPal(p) { return { O: '#1c1712', H: p.hair, S: p.skin, E: '#1c1712', C: p.cloth, D: shade(p.cloth), P: p.pants || '#4a4038' }; }
+function shade(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v) => Math.max(0, Math.floor(v * 0.7)).toString(16).padStart(2, '0');
+  return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255);
+}
+const SKIN = ['#f0c8a0', '#d9a77a', '#b07a4f', '#8a5a36', '#e8b890'];
+const HAIR = ['#2a1c12', '#6a3e1e', '#c9a050', '#8a2e1a', '#3a3a3a', '#d8d0c0'];
+
+const pawns = [
+  { name: 'Vitória', x: 9.3, y: 6.2, cloth: '#d67fb0', long: 1, sel: 1, bubble: 1 },
+  { name: 'Otávio', x: 5.6, y: 8.4, cloth: '#3f7d3a', tool: 'axe' },
+  { name: 'Brites', x: 3.4, y: 17.3, cloth: '#e3c34d', long: 1 },
+  { name: 'Tiago', x: 5.8, y: 19.6, cloth: '#e3c34d' },
+  { name: 'Caetano', x: 19.6, y: 5.6, cloth: '#c98a3c' },
+  { name: 'Gil', x: 19.1, y: 16.4, cloth: '#5a6270' },
+  { name: 'Eulália', x: 13.6, y: 11.3, cloth: '#9c6b3f', long: 1, carry: 'log' },
+  { name: 'Fernão', x: 11.6, y: 15.0, cloth: '#d9cfb8' },
+  { name: 'Teodoro', x: 24.3, y: 18.3, cloth: '#7a7a85' },
+  { name: 'Inês', x: 27.6, y: 11.2, cloth: '#e8d9a8', long: 1 },
+];
+pawns.forEach((p, i) => { p.skin = SKIN[i % SKIN.length]; p.hair = HAIR[(i * 3) % HAIR.length]; });
+
+function drawPawn(c, p, x, y) {
+  sprite(c, p.long ? PAWN_LONG : PAWN_SHORT, pawnPal(p), x, y);
+}
+
+// ---------- Montagem da cena ----------
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawTile(x, y);
+
+// Móveis
+const place = (k, tx, ty, dx = 0, dy = 0) => objs.push({ k: 'spr', s: k, x: tx * T + dx, y: ty * T + dy, z: ty * T + dy });
+place('bed', 8, 4, 2, 1); place('bed', 9, 4, 4, 1); place('table', 10, 7, 1, 3);
+place('oven', 20, 4, 0, 1); place('table', 18, 4, 0, 4); place('bread', 18, 4, 2, 5); place('bread', 18, 4, 6, 5);
+place('sack', 17, 8, 4, 4); place('sack', 18, 8, 2, 3);
+place('anvil', 19, 17, 2, 4); place('oven', 21, 15, -6, 1);
+// Depósito
+for (const [x, y, k] of [[8, 14, 'bread'], [9, 14, 'bread'], [10, 14, 'sack'], [11, 14, 'sack'], [8, 15, 'log'], [9, 15, 'log'], [8, 16, 'log'], [12, 16, 'sack'], [11, 16, 'bread']])
+  place(k, x, y, 2, 4);
+
+for (const p of pawns) objs.push({ k: 'pawn', p, x: Math.round(p.x * T), y: Math.round(p.y * T), z: Math.round(p.y * T) + 16 });
+objs.sort((a, b) => (a.z ?? a.y) - (b.z ?? b.y));
+
+for (const o of objs) {
+  if (o.k === 'tree') tree(o);
+  else if (o.k === 'rock') rock(o);
+  else if (o.k === 'spr') sprite(g, SPR[o.s].rows, SPR[o.s].pal, o.x, o.y);
+  else if (o.k === 'pawn') {
+    const p = o.p;
+    shadow(o.x + 8, o.y + 15, 5, 2);
+    drawPawn(g, p, o.x, o.y);
+    if (p.tool === 'axe') { rect(g, o.x + 14, o.y + 6, 1, 8, '#6a4a2c'); rect(g, o.x + 14, o.y + 5, 3, 3, '#9aa0a8'); }
+    if (p.carry === 'log') sprite(g, SPR.log.rows, SPR.log.pal, o.x + 1, o.y + 7);
+    if (p.bubble) { // balão de pensamento: precisa de sabão
+      const bx = o.x + 9, by = o.y - 13;
+      rect(g, bx, by, 12, 11, '#1c1712'); rect(g, bx + 1, by + 1, 10, 9, '#f4f0e6');
+      rect(g, bx + 2, by + 11, 2, 2, '#1c1712'); rect(g, bx + 2, by + 11, 1, 1, '#f4f0e6');
+      sprite(g, SPR.soap.rows, SPR.soap.pal, bx + 2, by + 1);
+      rect(g, bx + 3, by + 4, 6, 1, '#e0483c');
+    }
+  }
+}
+
+// ---------- Ampliação + nomes nítidos ----------
+const cv = document.getElementById('scene');
+cv.width = W * T * ZOOM; cv.height = H * T * ZOOM;
+const c2 = cv.getContext('2d');
+c2.imageSmoothingEnabled = false;
+c2.drawImage(off, 0, 0, cv.width, cv.height);
+c2.font = '600 11px system-ui, sans-serif';
+c2.textAlign = 'center';
+for (const p of pawns) {
+  const x = (p.x * T + 8) * ZOOM, y = (p.y * T + 17) * ZOOM + 10;
+  c2.fillStyle = 'rgba(0,0,0,0.55)';
+  const w = c2.measureText(p.name).width + 8;
+  c2.fillRect(x - w / 2, y - 10, w, 14);
+  c2.fillStyle = p.sel ? '#ffd257' : '#f2efe6';
+  c2.fillText(p.name, x, y);
+  if (p.sel) { // cantoneiras de seleção
+    const x0 = p.x * T * ZOOM - 4, y0 = p.y * T * ZOOM - 4, s = 16 * ZOOM + 8, L = 7;
+    c2.fillStyle = '#ffd257';
+    for (const [ax, ay, dx, dy] of [[x0, y0, 1, 1], [x0 + s, y0, -1, 1], [x0, y0 + s, 1, -1], [x0 + s, y0 + s, -1, -1]]) {
+      c2.fillRect(dx > 0 ? ax : ax - L, ay - (dy > 0 ? 0 : 2), L, 2);
+      c2.fillRect(ax - (dx > 0 ? 0 : 2), dy > 0 ? ay : ay - L, 2, L);
+    }
+  }
+}
+for (const [label, tx, ty] of [['Casa dos Matos', 9.9, 2.75], ['Padaria', 19.5, 2.75], ['Forja', 19, 13.75], ['Depósito', 10.5, 13.7], ['Trigal', 4.5, 14.7]]) {
+  c2.font = 'italic 600 12px system-ui, sans-serif';
+  c2.fillStyle = 'rgba(0,0,0,0.6)'; c2.fillText(label, tx * T * ZOOM + 1, ty * T * ZOOM + 1);
+  c2.fillStyle = '#f7e9c8'; c2.fillText(label, tx * T * ZOOM, ty * T * ZOOM);
+}
+
+// Ícones da barra e retrato
+for (const [id, k] of [['i-pao', 'bread'], ['i-saco', 'sack'], ['i-sabao', 'soap']]) sprite(document.getElementById(id).getContext('2d'), SPR[k].rows, SPR[k].pal, 0, 0);
+{
+  const c = document.getElementById('i-tora').getContext('2d');
+  rect(c, 0, 2, 8, 4, '#2e1d10'); rect(c, 1, 3, 5, 2, '#7a5230'); rect(c, 6, 3, 1, 2, '#c9a26b');
+}
+drawPawn(document.getElementById('portrait').getContext('2d'), pawns[0], 0, 0);
+</script>
+</body>
+</html>
