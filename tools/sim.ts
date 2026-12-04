@@ -36,7 +36,7 @@ function summarize(sim: Simulation): string {
   const deaths = state.civs.filter((c) => !c.alive);
   const lines: string[] = [];
   lines.push(`Vilarejo ${s.name} @ (${s.x},${s.y}) — ${formatTime(data, state.tick)}`);
-  lines.push(`Vivos: ${alive}/${state.civs.length}  Mortes: ${deaths.map((d) => `${d.name} (${d.death?.cause})`).join(', ') || 'nenhuma'}`);
+  lines.push(`Vivos: ${alive}/${state.civs.length}  Mortes: ${deaths.map((d) => `${d.name} (${d.departed !== undefined ? 'foi embora' : d.death?.cause})`).join(', ') || 'nenhuma'}`);
   lines.push(`Comida: ${foodValue(s.stock, data).toFixed(0)}/${s.targets[CAT_FOOD]} nutrição   Combustível: ${fuelValue(s.stock, data).toFixed(0)}/${s.targets[CAT_FUEL]}`);
   const byType = Object.entries(state.eventsByType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' ');
   lines.push(`Eventos: ${byType}`);

@@ -34,6 +34,10 @@ export function formatEvent(data: GameData, ev: SimEvent, name: NameLookup): str
         const e = String(ev.data.estacao ?? '') as keyof GameData['textos']['estacoes'];
         return data.textos.estacoes[e] ?? e;
       }
+      case 'doenca': {
+        const d = String(ev.data.doenca ?? '');
+        return data.doenca.get(d)?.nome.toLowerCase() ?? d;
+      }
       case 'motivo': {
         const m = String(ev.data.motivo ?? '');
         return data.textos.motivos[m] ?? m;

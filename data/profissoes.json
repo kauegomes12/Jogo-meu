@@ -5,6 +5,7 @@
   { "id": "lenhador", "nome": "Lenhador", "cor": "#3f7d3a", "tags": ["coleta", "pesado"], "ferramenta": "machado", "local": "floresta" },
   { "id": "minerador", "nome": "Minerador", "cor": "#7a7a85", "tags": ["coleta", "sujo", "ar_ruim", "pesado"], "ferramenta": "picareta", "local": "minerio" },
   { "id": "areeiro", "nome": "Areeiro", "cor": "#e8d9a8", "tags": ["coleta", "pesado"], "local": "areia" },
+  { "id": "erveiro", "nome": "Erveiro", "cor": "#6db35a", "tags": ["coleta"], "local": "floresta" },
   { "id": "carvoeiro", "nome": "Carvoeiro", "oficina": "Carvoaria", "cor": "#2b2b2b", "tags": ["sujo", "ar_ruim"] },
   { "id": "moleiro", "nome": "Moleiro", "oficina": "Moinho", "cor": "#d9cfb8", "tags": [] },
   { "id": "padeiro", "nome": "Padeiro", "oficina": "Padaria", "cor": "#c98a3c", "tags": [] },
@@ -18,5 +19,6 @@
   { "id": "oculista", "nome": "Oculista", "oficina": "Oficina do oculista", "cor": "#4a7fd6", "tags": ["fino"] },
   { "id": "saboeiro", "nome": "Saboeiro", "oficina": "Saboaria", "cor": "#c7a6e0", "tags": [] },
   { "id": "tecelao", "nome": "Tecelão", "oficina": "Tecelagem", "cor": "#d67fb0", "tags": ["fino"] },
-  { "id": "alfaiate", "nome": "Alfaiate", "oficina": "Alfaiataria", "cor": "#9b4fb3", "tags": ["fino"] }
+  { "id": "alfaiate", "nome": "Alfaiate", "oficina": "Alfaiataria", "cor": "#9b4fb3", "tags": ["fino"] },
+  { "id": "curandeiro", "nome": "Curandeiro", "oficina": "Casa do curandeiro", "cor": "#e8f0f0", "tags": ["fino", "cura"] }
 ]

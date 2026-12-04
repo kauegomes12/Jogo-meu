@@ -5,12 +5,13 @@
  */
 import { coldAhead, coldNow, isNight, nextWakeTick } from './calendar';
 import { bedOf, modsOf, planOf, recipeTicks, spotOf, weightOf, type Ctx } from './context';
-import type { Acao, ReceitaDef } from './data/schema';
+import type { Acao, ReceitaDef, TipoCrise } from './data/schema';
 import {
   chooseOddJob, chooseRecipe, dailyConsumption, hasNeed, missingDurables, workSpeed,
 } from './economy';
 import { emit, emitThrottled } from './events';
-import { afraidToGoOut } from './needs';
+import { needsTreatment } from './health';
+import { afraidToGoOut, isAtHome } from './needs';
 import { nextFloat, nextInt, pickWeighted } from './rng';
 import { emergencyFoodValue, foodValue, fuelValue, get, nonFoodCount, total } from './stock';
 import { Chao, idx, inMap, type Point } from './local';
@@ -92,6 +93,82 @@ function victimsWith(state: SimState, ctx: Ctx, civ: Civ, foodOnly: boolean): Ci
   );
 }
 
+/** Ações que ninguém faz no meio de uma crise. */
+const CRISIS_BLOCKED: ReadonlySet<Acao> = new Set<Acao>(['trabalhar', 'bico', 'buscar_posse', 'abastecer_casa', 'acumular', 'dividir']);
+
+/** Um canto afastado (longe da casa e das ruas) para se isolar. */
+function lonelySpot(state: SimState, ctx: Ctx, civ: Civ): Point {
+  const L = ctx.local;
+  const door = planOf(ctx, ctx.buildingById.get(civ.home)!).door;
+  for (let tries = 0; tries < 30; tries++) {
+    const x = door.x + nextInt(state.rng, -22, 22);
+    const y = door.y + nextInt(state.rng, -22, 22);
+    if (Math.abs(x - door.x) + Math.abs(y - door.y) < 12 || !inMap(L, x, y)) continue;
+    const i = idx(L, x, y);
+    const g = L.ground[i];
+    if (L.cost[i]! > 0 && g !== Chao.Rua && g !== Chao.Piso && g !== Chao.Porta) return { x, y };
+  }
+  return bedOf(ctx, civ);
+}
+
+/** Primeira tarefa de uma crise. Devolve null se esta crise não dá para fazer agora (ex.: bebedeira sem cerveja). */
+function crisisTask(state: SimState, ctx: Ctx, civ: Civ, tipo: TipoCrise): Task | null {
+  const { data } = ctx;
+  const s = settlementOf(state, civ);
+  const store = storehouseOf(ctx, s);
+  const motivo = civ.crisis?.reason ?? '';
+  const tpd = data.config.tempo.ticksPorDia;
+  const atStore = () => go(spotOf(ctx, store));
+  const atHome = () => go(bedOf(ctx, civ));
+  switch (tipo) {
+    case 'greve':
+      emit(state, 'crise_greve', [civ.id], { motivo });
+      return task('greve', 'crise', [atHome(), { k: 'wait', n: Math.round(tpd / 6) }]);
+    case 'isolamento':
+      emit(state, 'crise_isolamento', [civ.id], { motivo });
+      return task('isolar', 'crise', [go(lonelySpot(state, ctx, civ)), { k: 'wait', n: Math.round(tpd / 5) }]);
+    case 'bebedeira': {
+      const where = get(civ.stash, 'cerveja') > 0 ? 'stash' : get(s.stock, 'cerveja') > 0 ? 'store' : undefined;
+      if (!where) return null;
+      emit(state, 'crise_bebedeira', [civ.id], { motivo });
+      return task('bebedeira', 'crise', [
+        where === 'stash' ? atHome() : atStore(),
+        { k: 'op', op: { t: 'drink', from: where, units: 5 } },
+        { k: 'sleep', until: state.tick + Math.round(tpd / 4) },
+      ]);
+    }
+    case 'briga': {
+      // Briga com quem está parado por perto (trabalhando, dormindo, esperando).
+      let target: Civ | undefined;
+      let bd = 30 * 30;
+      for (const o of state.civs) {
+        if (!o.alive || o.id === civ.id || o.settlement !== civ.settlement) continue;
+        const k = o.task?.steps[o.task.i]?.k;
+        if (k === 'move') continue;
+        const d = (o.x - civ.x) * (o.x - civ.x) + (o.y - civ.y) * (o.y - civ.y);
+        if (d < bd) {
+          bd = d;
+          target = o;
+        }
+      }
+      if (!target) return null;
+      return task('brigar', 'crise', [
+        { k: 'move', x: Math.floor(target.x) + 0.5, y: Math.floor(target.y) + 0.5, adj: true },
+        { k: 'op', op: { t: 'fight', target: target.id } },
+      ], { target: target.id });
+    }
+    case 'furto':
+      if (total(s.stock) <= 0) return null;
+      return task('roubar', 'crise', [atStore(), { k: 'op', op: { t: 'pilfer' } }, { k: 'op', op: { t: 'pilfer' } }, atHome()]);
+    case 'comilanca':
+      if (foodValue(s.stock, data) <= 0) return null;
+      return task('comilanca', 'crise', [atStore(), { k: 'op', op: { t: 'binge' } }]);
+    case 'ir_embora':
+      emit(state, 'crise_ir_embora', [civ.id], { motivo });
+      return task('ir_embora', 'crise', [go(ctx.local.exit), { k: 'op', op: { t: 'leave' } }]);
+  }
+}
+
 export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   const { data } = ctx;
   const cfg = data.config;
@@ -115,9 +192,79 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   const afraid = afraidToGoOut(ctx, civ);
   const crit = (need: string) => data.necessidade.get(need)?.critico ?? 0;
   const cands: Candidate[] = [];
+  // --- Crise: a primeira tarefa sai na hora; depois, nada de trabalho até a crise passar ---
+  if (civ.crisis && !civ.crisis.started) {
+    civ.crisis.started = true;
+    const def = data.crise.get(civ.crisis.id);
+    const t = (def && crisisTask(state, ctx, civ, def.tipo)) ?? crisisTask(state, ctx, civ, 'isolamento');
+    if (t) return t;
+  }
+  const crisisType = civ.crisis ? data.crise.get(civ.crisis.id)?.tipo : undefined;
+  const sickDef = civ.disease ? data.doenca.get(civ.disease.id) : undefined;
   const add = (action: Acao, score: number, reason: string, outside: boolean, plan: () => Task | null) => {
+    if (crisisType && CRISIS_BLOCKED.has(action)) return;
+    if (crisisType && reason === 'curandeiro') return;
+    // Doente de cama trabalha pouco.
+    if (sickDef?.repouso && (action === 'trabalhar' || action === 'bico')) score *= 0.5;
     if (score > 0) cands.push({ action, score: score * weightOf(m, action), reason, outside, plan });
   };
+  if (crisisType === 'greve') {
+    add('greve', 0.9, 'crise', false, () => task('greve', 'crise', [atHome(), { k: 'wait', n: T(1 / 6) }]));
+  } else if (crisisType === 'isolamento') {
+    add('isolar', 0.9, 'crise', true, () => task('isolar', 'crise', [go(lonelySpot(state, ctx, civ)), { k: 'wait', n: T(1 / 5) }]));
+  }
+
+  // --- Sede: beber no poço mais perto (antes de dormir também) ---
+  const S = civ.needs.sede;
+  if (S !== undefined && ctx.local.wells.length > 0 && (S < 0.5 || (night && S < 0.75))) {
+    let well = ctx.local.wells[0]!;
+    let wd = Infinity;
+    for (const w of ctx.local.wells) {
+      const d = (w.x - civ.x) * (w.x - civ.x) + (w.y - civ.y) * (w.y - civ.y);
+      if (d < wd) {
+        wd = d;
+        well = w;
+      }
+    }
+    const urgency = (1 - S) * 1.6 + (S < crit('sede') ? 1 : 0) + (night ? 0.8 : 0);
+    add('beber_agua', urgency, 'sede', S >= 0.25, () =>
+      task('beber_agua', 'sede', [
+        { k: 'move', x: well.x + 0.5, y: well.y + 0.5, adj: true }, { k: 'op', op: { t: 'drinkWater' } }, { k: 'wait', n: T(1 / 96) },
+      ]));
+  }
+
+  // --- Doença: repouso e remédio ---
+  if (sickDef && needsTreatment(ctx, civ)) {
+    const healers = state.civs.some((o) => o.alive && o.id !== civ.id && o.settlement === s.id &&
+      data.profissao.get(o.profession)?.tags.includes('cura'));
+    if (get(civ.stash, 'remedio') > 0) {
+      add('tratar', 1, 'tomar_remedio', false, () => task('tratar', 'tomar_remedio', [{ k: 'op', op: { t: 'medicate' } }]));
+    } else if (get(s.stock, 'remedio') > 0) {
+      // Quem está de cama espera o curandeiro; sem curandeiro (ou sem precisar de cama), vai buscar.
+      const score = sickDef.repouso && healers ? 0.3 : 0.8;
+      add('tratar', score, 'tomar_remedio', true, () =>
+        task('tratar', 'tomar_remedio', [atStore(), { k: 'op', op: { t: 'fetch', item: 'remedio', units: 1 } }, { k: 'op', op: { t: 'medicate' } }]));
+    }
+  }
+  if (sickDef?.repouso) {
+    add('repousar', 0.75, 'doente', false, () => task('repousar', 'doente', [atHome(), { k: 'wait', n: T(1 / 6) }]));
+  }
+  // Curandeiro visita doentes de cama.
+  if (!night && data.profissao.get(civ.profession)?.tags.includes('cura')) {
+    const hasMed = get(civ.stash, 'remedio') > 0;
+    if (hasMed || get(s.stock, 'remedio') > 0) {
+      const patient = state.civs.find((o) =>
+        o.alive && o.id !== civ.id && o.settlement === s.id && needsTreatment(ctx, o) && isAtHome(ctx, o) &&
+        !state.civs.some((h) => h.id !== civ.id && h.task?.action === 'tratar' && h.task.target === o.id));
+      if (patient) {
+        add('tratar', 0.85, 'curandeiro', true, () =>
+          task('tratar', 'curandeiro', [
+            ...(hasMed ? [] : [atStore(), { k: 'op', op: { t: 'fetch', item: 'remedio', units: 1 } } as Step]),
+            go(bedOf(ctx, patient)), { k: 'op', op: { t: 'treat', patient: patient.id } },
+          ], { target: patient.id }));
+      }
+    }
+  }
 
   // Anuncia quando o medo de sair começa.
   const lockedIn = afraid && get(civ.stash, 'sabao') <= 0 && get(s.stock, 'sabao') <= 0;

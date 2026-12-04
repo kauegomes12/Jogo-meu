@@ -20,7 +20,15 @@
     "dividir": "Levando comida a alguém",
     "ocioso": "À toa",
     "ficar_em_casa": "Trancado em casa",
-    "bebedeira": "Numa bebedeira"
+    "bebedeira": "Numa bebedeira",
+    "beber_agua": "Bebendo água no poço",
+    "tratar": "Cuidando de doente",
+    "repousar": "De cama, doente",
+    "greve": "Em greve",
+    "isolar": "Isolado, chorando",
+    "brigar": "Brigando",
+    "comilanca": "Devorando comida",
+    "ir_embora": "Indo embora do vilarejo"
   },
   "motivos": {
     "noite": "é noite",
@@ -43,7 +51,12 @@
     "preguica": "não quer trabalhar",
     "medo_germes": "tem medo de germes",
     "nada": "nada para fazer",
-    "compulsao": "não consegue deixar nada no armazém"
+    "compulsao": "não consegue deixar nada no armazém",
+    "sede": "está com sede",
+    "doente": "está doente",
+    "curandeiro": "alguém está doente",
+    "crise": "está em crise",
+    "tomar_remedio": "precisa de remédio"
   },
   "eventos": {
     "estacao": {
@@ -133,6 +146,74 @@
     "comeu_cru": {
       "texto": "{a} comeu {item} cru, de tanta fome.",
       "importancia": 2
+    },
+    "crise_greve": {
+      "texto": "{a} entrou em greve e não sai de casa ({motivo}).",
+      "importancia": 3
+    },
+    "crise_isolamento": {
+      "texto": "{a} se isolou de todos, chorando ({motivo}).",
+      "importancia": 2
+    },
+    "crise_bebedeira": {
+      "texto": "{a} afogou as mágoas numa bebedeira ({motivo}).",
+      "importancia": 3
+    },
+    "crise_briga": {
+      "texto": "{a} perdeu a cabeça e brigou com {b} ({motivo}).",
+      "importancia": 3
+    },
+    "crise_furto": {
+      "texto": "{a} perdeu o controle e furtou {qtd} {item} do armazém ({motivo}).",
+      "importancia": 3
+    },
+    "crise_comilanca": {
+      "texto": "{a} devorou {qtd} {item} do armazém, de tanta angústia ({motivo}).",
+      "importancia": 3
+    },
+    "crise_ir_embora": {
+      "texto": "{a} não aguenta mais e vai embora do vilarejo ({motivo}).",
+      "importancia": 3
+    },
+    "foi_embora": {
+      "texto": "{a} deixou o vilarejo para sempre.",
+      "importancia": 3
+    },
+    "forasteiro": {
+      "texto": "{a} chegou ao vilarejo para morar aqui, como {profissao}.",
+      "importancia": 3
+    },
+    "inspirado": {
+      "texto": "{a} está inspirado e trabalha como nunca.",
+      "importancia": 2
+    },
+    "adoeceu": {
+      "texto": "{a} pegou {doenca}.",
+      "importancia": 2
+    },
+    "contagio": {
+      "texto": "{a} pegou {doenca} de {b}.",
+      "importancia": 2
+    },
+    "ferido_trabalho": {
+      "texto": "{a} se machucou trabalhando.",
+      "importancia": 2
+    },
+    "ferido_briga": {
+      "texto": "{a} saiu ferido da briga.",
+      "importancia": 2
+    },
+    "tratou": {
+      "texto": "{a} cuidou de {b}, que estava com {doenca}.",
+      "importancia": 2
+    },
+    "tomou_remedio": {
+      "texto": "{a} tomou remédio para {doenca}.",
+      "importancia": 1
+    },
+    "curou": {
+      "texto": "{a} se recuperou de {doenca}.",
+      "importancia": 1
     }
   }
 }

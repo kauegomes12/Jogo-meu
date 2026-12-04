@@ -28,6 +28,12 @@ export interface Mods {
   hoardItems: number;
   durability: number;
   impulses: { acao: Acao; porDia: number }[];
+  /** Pontos somados ao humor base, e os traços responsáveis (para a ficha). */
+  moodBase: number;
+  moodTraits: { trait: string; valor: number }[];
+  /** Somado ao limiar de crise (positivo = perde a cabeça mais cedo). */
+  crisisThreshold: number;
+  crisisWeight: Record<string, number>;
 }
 
 export interface Ctx {
@@ -46,6 +52,7 @@ export function computeMods(traits: string[], data: GameData): Mods {
     prod: 1, prodByTag: [], decay: {}, consume: {}, extraNeeds: [], weight: {}, refuse: [], avoidOut: [],
     requires: [], health: 1, speed: 1, learn: 1, wear: 1, waste: 0,
     pantryDays: data.config.economia.despensaDias, hoardItems: 0, durability: 1, impulses: [],
+    moodBase: 0, moodTraits: [], crisisThreshold: 0, crisisWeight: {},
   };
   for (const tid of traits) {
     const t = data.traco.get(tid);
@@ -103,6 +110,16 @@ export function computeMods(traits: string[], data: GameData): Mods {
           break;
         case 'impulso':
           m.impulses.push({ acao: e.acao, porDia: e.porDia });
+          break;
+        case 'humorBase':
+          m.moodBase += e.valor;
+          m.moodTraits.push({ trait: tid, valor: e.valor });
+          break;
+        case 'limiarCrise':
+          m.crisisThreshold += e.valor;
+          break;
+        case 'pesoCrise':
+          m.crisisWeight[e.crise] = (m.crisisWeight[e.crise] ?? 1) * e.valor;
           break;
       }
     }

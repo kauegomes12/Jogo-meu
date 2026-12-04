@@ -18,8 +18,8 @@
     "profissoesIniciais": {
       "agricultor": 20,
       "pastor": 4,
-      "cacador": 8,
-      "lenhador": 10,
+      "cacador": 7,
+      "lenhador": 9,
       "minerador": 4,
       "areeiro": 2,
       "carvoeiro": 3,
@@ -35,7 +35,9 @@
       "oculista": 2,
       "saboeiro": 3,
       "tecelao": 3,
-      "alfaiate": 3
+      "alfaiate": 2,
+      "erveiro": 2,
+      "curandeiro": 1
     },
     "chancePosseInicial": {
       "roupa": 0.85,
@@ -67,11 +69,11 @@
     "despensaDias": 1,
     "capacidadeCarga": 24,
     "estoqueInicial": {
-      "pao": 900,
-      "carne": 300,
+      "pao": 1300,
+      "carne": 400,
       "tora": 160,
       "carvao": 40,
-      "trigo": 250,
+      "trigo": 350,
       "farinha": 80,
       "cevada": 30,
       "cerveja": 40,
@@ -93,7 +95,9 @@
       "picareta": 1,
       "martelo": 1,
       "faca": 1,
-      "oculos": 2
+      "oculos": 2,
+      "remedio": 6,
+      "ervas": 6
     },
     "combustivelInicialCasa": 6
   },
@@ -112,12 +116,32 @@
   },
   "saude": {
     "recuperacaoPorDia": 0.15,
-    "energiaRecuperacaoPorDia": 2.8
+    "energiaRecuperacaoPorDia": 2.8,
+    "remedioPorPessoa": 0.08,
+    "acidentePorLote": 0.004
   },
   "social": {
     "chanceFlagrante": 0.35,
     "limiarFomeRoubo": 0.3,
     "limiarFomeDoacao": 0.2,
     "intervaloEventoCivilDias": 3
+  },
+  "humor": {
+    "base": 55,
+    "velocidadePorDia": 40,
+    "pesoSaude": 20,
+    "limiarCrise": 25,
+    "limiarAlerta": 35,
+    "chanceCrisePorDia": 0.6,
+    "limiarInspiracao": 75,
+    "chanceInspiracaoPorDia": 0.15,
+    "diasInspiracao": 2,
+    "multInspiracao": 1.35
+  },
+  "imigracao": {
+    "humorMedioMin": 52,
+    "diasComidaMin": 5,
+    "chancePorDia": 0.35,
+    "maxPopulacao": 120
   }
 }

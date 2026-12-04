@@ -2,6 +2,8 @@ import { coldNow } from './calendar';
 import { isInside, modsOf, type Ctx } from './context';
 import { hasCategoryPossession, hasNeed } from './economy';
 import { emit, emitThrottled } from './events';
+import { updateDisease } from './health';
+import { onCivGone, updateMood } from './mood';
 import { chance } from './rng';
 import { foodValue, get } from './stock';
 import type { Building, Civ, SimState } from './types';
@@ -100,18 +102,24 @@ export function updateNeeds(state: SimState, ctx: Ctx, civ: Civ): void {
       worst = n.id;
     }
   }
+  const sick = updateDisease(state, ctx, civ);
+  if (sick > worstDmg) worst = 'doenca:' + civ.disease!.id;
+  damage += sick;
   if (damage > 0) civ.health -= damage * m.health;
   else civ.health += config.saude.recuperacaoPorDia / tpd;
   civ.health = Math.min(1, Math.max(0, civ.health));
 
   announceStates(state, ctx, civ);
+  updateMood(state, ctx, civ);
 
   if (civ.health <= 0) {
     civ.alive = false;
-    const cause = worst === 'fome' ? 'fome' : worst === 'calor' ? 'frio' : 'doença';
+    const cause = worst === 'fome' ? 'fome' : worst === 'calor' ? 'frio' : worst === 'sede' ? 'sede'
+      : worst.startsWith('doenca:') ? (ctx.data.doenca.get(worst.slice(7))?.nome.toLowerCase() ?? 'doença') : 'doença';
     civ.death = { tick: state.tick, cause };
     civ.task = null;
     emit(state, 'morte', [civ.id], { causa: cause });
+    onCivGone(state, ctx, civ, 'morte');
   }
 }
 

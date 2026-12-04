@@ -16,11 +16,22 @@ export const ESTACOES = ['primavera', 'verao', 'outono', 'inverno'] as const;
 export const ACOES = [
   'dormir', 'comer', 'aquecer', 'lavar', 'beber', 'abastecer_casa', 'buscar_posse',
   'trabalhar', 'bico', 'acumular', 'roubar', 'dividir', 'ocioso', 'ficar_em_casa', 'bebedeira',
+  'beber_agua', 'tratar', 'repousar', 'greve', 'isolar', 'brigar', 'comilanca', 'ir_embora',
 ] as const;
 /** Como cada necessidade é satisfeita (cada uma tem lógica própria no código). */
-export const SATISFACOES = ['comer', 'dormir', 'aquecer', 'lavar', 'beber'] as const;
+export const SATISFACOES = ['comer', 'dormir', 'aquecer', 'lavar', 'beber', 'agua'] as const;
 export const CATEGORIAS_ITEM = [
-  'bruto', 'insumo', 'comida', 'bebida', 'higiene', 'combustivel', 'ferramenta', 'vestuario', 'acessorio',
+  'bruto', 'insumo', 'comida', 'bebida', 'higiene', 'combustivel', 'ferramenta', 'vestuario', 'acessorio', 'remedio',
+] as const;
+/** Comportamentos de crise que o código sabe executar. */
+export const TIPOS_CRISE = ['greve', 'isolamento', 'bebedeira', 'briga', 'furto', 'comilanca', 'ir_embora'] as const;
+/** O que pode causar uma doença (cada origem tem lógica própria no código). */
+export const ORIGENS_DOENCA = ['frio', 'sujeira', 'ferimento'] as const;
+/** Lembranças que o código cria; todas precisam existir em lembrancas.json. */
+export const LEMBRANCAS_DO_CODIGO = [
+  'refeicao_boa', 'comeu_cru', 'foi_roubado', 'ladrao_em_casa', 'pego_roubando', 'morte_casa', 'morte_vila',
+  'foi_embora_casa', 'dormiu_chao', 'casa_fria', 'recebeu_ajuda', 'ajudou', 'bebeu', 'trabalho_paixao',
+  'tiraram_oficio', 'apanhou', 'brigou', 'desabafou', 'foi_tratado', 'curou_alguem', 'chegou_vila', 'inspirado',
 ] as const;
 
 export type Local = (typeof LOCAIS)[number];
@@ -69,6 +80,7 @@ export const MundoSchema = z.object({
     casasSobrando: z.number().int().nonnegative(),
     sitiosPorLocal: z.number().int().positive(),
     diasRebrotaArvore: z.number().positive(),
+    pocos: z.number().int().nonnegative(),
   }),
 });
 
@@ -128,6 +140,54 @@ export const NecessidadeSchema = z.object({
   item: id.optional(),
   /** Quanto cada unidade do item restaura. */
   restauraPorUnidade: z.number().positive().optional(),
+  /** Abaixo deste nível a necessidade começa a pesar no humor... */
+  humorLimiar: z.number().min(0).max(1).default(0.3),
+  /** ...até tirar este tanto de humor quando chega a zero. */
+  humorPeso: z.number().nonnegative().default(0),
+  /** Como aparece na lista do humor (ex.: "Com fome"). */
+  humorTexto: z.string().optional(),
+});
+
+// ---------- Humor, crises e doenças ----------
+
+export const LembrancaSchema = z.object({
+  id,
+  nome: z.string(),
+  /** Pontos de humor (negativo = ruim). */
+  valor: z.number(),
+  dias: z.number().positive(),
+  /** Quantas vezes a mesma lembrança pode se somar. */
+  pilha: z.number().int().positive().default(1),
+});
+
+export const CriseSchema = z.object({
+  id,
+  nome: z.string(),
+  tipo: z.enum(TIPOS_CRISE),
+  /** Peso de sorteio base (os defeitos multiplicam). */
+  peso: z.number().nonnegative(),
+  /** Duração em dias. */
+  dias: z.number().positive(),
+  /** Só acontece com humor abaixo disso. */
+  abaixoDe: z.number().min(0).max(100).optional(),
+});
+
+export const DoencaSchema = z.object({
+  id,
+  nome: z.string(),
+  origem: z.enum(ORIGENS_DOENCA),
+  chancePorDia: z.number().min(0).max(1),
+  /** Chance por dia de passar para cada pessoa da mesma casa. */
+  contagioPorDia: z.number().min(0).max(1),
+  danoSaudePorDia: z.number().nonnegative(),
+  multProducao: z.number().nonnegative(),
+  /** Pontos de humor que tira enquanto dura. */
+  humor: z.number().nonnegative(),
+  dias: z.tuple([z.number().positive(), z.number().positive()]),
+  /** Doente prefere ficar de cama em casa. */
+  repouso: z.boolean(),
+  /** Com remédio: para o dano e a doença dura só esta fração do que faltava. */
+  multCura: z.number().min(0).max(1),
 });
 
 // ---------- Traços e vocabulário de efeitos ----------
@@ -150,6 +210,9 @@ export const EfeitoSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('acumulaItens'), quantidade: z.number().int().positive() }),
   z.object({ tipo: z.literal('multDurabilidadeProduto'), valor: z.number().positive() }),
   z.object({ tipo: z.literal('impulso'), acao: z.enum(ACOES), porDia: z.number().min(0).max(1) }),
+  z.object({ tipo: z.literal('humorBase'), valor: z.number() }),
+  z.object({ tipo: z.literal('limiarCrise'), valor: z.number() }),
+  z.object({ tipo: z.literal('pesoCrise'), crise: id, valor: z.number().nonnegative() }),
 ]);
 
 export const TracoSchema = z.object({
@@ -218,6 +281,31 @@ export const ConfigSchema = z.object({
   saude: z.object({
     recuperacaoPorDia: z.number().nonnegative(),
     energiaRecuperacaoPorDia: z.number().nonnegative(),
+    /** Meta de remédio no armazém por pessoa (mais um por doente sem tratamento). */
+    remedioPorPessoa: z.number().nonnegative(),
+    /** Chance de se ferir a cada lote de trabalho pesado. */
+    acidentePorLote: z.number().min(0).max(1),
+  }),
+  humor: z.object({
+    /** Humor de quem não tem nada de bom nem de ruim (0..100). */
+    base: z.number().min(0).max(100),
+    /** Quantos pontos por dia o humor anda em direção ao alvo. */
+    velocidadePorDia: z.number().positive(),
+    /** Humor que a saúde baixa tira (no máximo). */
+    pesoSaude: z.number().nonnegative(),
+    limiarCrise: z.number().min(0).max(100),
+    limiarAlerta: z.number().min(0).max(100),
+    chanceCrisePorDia: z.number().min(0),
+    limiarInspiracao: z.number().min(0).max(100),
+    chanceInspiracaoPorDia: z.number().min(0).max(1),
+    diasInspiracao: z.number().positive(),
+    multInspiracao: z.number().positive(),
+  }),
+  imigracao: z.object({
+    humorMedioMin: z.number().min(0).max(100),
+    diasComidaMin: z.number().nonnegative(),
+    chancePorDia: z.number().min(0).max(1),
+    maxPopulacao: z.number().int().positive(),
   }),
   social: z.object({
     chanceFlagrante: z.number().min(0).max(1),
@@ -248,6 +336,11 @@ export type ItemDef = z.infer<typeof ItemSchema>;
 export type ProfissaoDef = z.infer<typeof ProfissaoSchema>;
 export type ReceitaDef = z.infer<typeof ReceitaSchema>;
 export type NecessidadeDef = z.infer<typeof NecessidadeSchema>;
+export type LembrancaDef = z.infer<typeof LembrancaSchema>;
+export type CriseDef = z.infer<typeof CriseSchema>;
+export type DoencaDef = z.infer<typeof DoencaSchema>;
+export type TipoCrise = (typeof TIPOS_CRISE)[number];
+export type Lembranca = (typeof LEMBRANCAS_DO_CODIGO)[number];
 export type Efeito = z.infer<typeof EfeitoSchema>;
 export type TracoDef = z.infer<typeof TracoSchema>;
 export type Config = z.infer<typeof ConfigSchema>;

@@ -62,7 +62,7 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
   const rng = createRng('sim:' + seed);
   const cfg = data.config;
   const state: SimState = {
-    version: 2, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1, settlements: [], buildings: [], civs: [], events: [],
+    version: 3, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1, settlements: [], buildings: [], civs: [], events: [],
     eventCount: 0, eventsByType: {}, produced: {}, felled: [], commandLog: [],
   };
   const newId = () => state.nextId++;
@@ -99,17 +99,7 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
   const pool = shuffle(rng, allocate(cfg.populacao.profissoesIniciais, n));
   const usedNames = new Set<string>();
   const people: { traits: string[]; sex: 'm' | 'f'; name: string }[] = [];
-  for (let i = 0; i < n; i++) {
-    const sex: 'm' | 'f' = chance(rng, 0.5) ? 'm' : 'f';
-    let name = '';
-    for (let tries = 0; tries < 30; tries++) {
-      const first = pick(rng, sex === 'm' ? data.nomes.masculinos : data.nomes.femininos);
-      name = `${first} ${pick(rng, data.nomes.sobrenomes)}`;
-      if (!usedNames.has(name)) break;
-    }
-    usedNames.add(name);
-    people.push({ traits: pickTraits(rng, data), sex, name });
-  }
+  for (let i = 0; i < n; i++) people.push(rollPerson(rng, data, usedNames));
 
   // Casas: famílias de tamanho sorteado; se as casas acabarem, o resto se espreme nas existentes.
   const order = shuffle(rng, people.map((_, i) => i));
@@ -129,42 +119,8 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
     let pi = pool.findIndex((prof) => !refuses(data, p.traits, prof));
     if (pi < 0) pi = 0;
     const profession = pool.splice(pi, 1)[0] ?? data.profissoes[0]!.id;
-    const accepted = data.profissoes.filter((x) => !refuses(data, p.traits, x.id));
-    const passion = chance(rng, cfg.populacao.chancePaixaoIgualProfissao) ? profession : pick(rng, accepted.length ? accepted : data.profissoes).id;
-    const skills: Record<string, number> = {};
-    for (const prof of data.profissoes) {
-      const r = nextFloat(rng);
-      skills[prof.id] = prof.id === profession ? 0.35 + 0.45 * r : prof.id === passion ? 0.1 + 0.15 * r : 0.08 * r;
-    }
-    const mods = computeMods(p.traits, data);
-    const needs: Record<string, number> = {};
-    for (const nd of data.necessidades) {
-      if (nd.universal || mods.extraNeeds.includes(nd.id)) needs[nd.id] = 0.6 + 0.4 * nextFloat(rng);
-    }
-    needs.calor = 1;
-    const possessions: Civ['possessions'] = [];
-    const chancePosse = cfg.populacao.chancePosseInicial;
-    for (const it of data.itens) {
-      if (it.categoria === 'vestuario' && chance(rng, chancePosse[it.id] ?? 0)) {
-        possessions.push({ item: it.id, dur: (it.durabilidade ?? 1) * (0.3 + 0.7 * nextFloat(rng)) });
-      }
-    }
-    for (const req of mods.requires) {
-      const it = data.item.get(req.item)!;
-      if (chance(rng, chancePosse[req.item] ?? 0)) {
-        possessions.push({ item: req.item, dur: (it.durabilidade ?? 1) * (0.3 + 0.7 * nextFloat(rng)) });
-      }
-    }
-    const tool = data.profissao.get(profession)?.ferramenta;
-    if (tool && chance(rng, chancePosse.ferramenta ?? 0)) {
-      possessions.push({ item: tool, dur: (data.item.get(tool)!.durabilidade ?? 1) * (0.3 + 0.7 * nextFloat(rng)) });
-    }
     const house = state.buildings.find((b) => b.id === homes[i])!;
-    const civ: Civ = {
-      id: newId(), name: p.name, sex: p.sex, settlement: sId, home: house.id, alive: true,
-      x: 0, y: 0, profession, passion, traits: p.traits, skills, needs, health: 1,
-      stash: { pao: 2 }, carried: {}, possessions, task: null, lastEvent: {}, flags: {},
-    };
+    const civ = createCiv(state, data, rng, { ...p, profession }, house.id);
     house.residents.push(civ.id);
     const spot = restSpot(local.plans[house.plan]!, house.residents.length - 1);
     civ.x = spot.x + 0.5;
@@ -172,4 +128,62 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
     state.civs.push(civ);
   }
   return state;
+}
+
+/** Sorteia nome, sexo e traços de uma pessoa nova (nome sem repetir os de quem já existe). */
+export function rollPerson(rng: RngState, data: GameData, usedNames: Set<string>): { traits: string[]; sex: 'm' | 'f'; name: string } {
+  const sex: 'm' | 'f' = chance(rng, 0.5) ? 'm' : 'f';
+  let name = '';
+  for (let tries = 0; tries < 30; tries++) {
+    const first = pick(rng, sex === 'm' ? data.nomes.masculinos : data.nomes.femininos);
+    name = `${first} ${pick(rng, data.nomes.sobrenomes)}`;
+    if (!usedNames.has(name)) break;
+  }
+  usedNames.add(name);
+  return { traits: pickTraits(rng, data), sex, name };
+}
+
+/** Monta um civil (paixão, perícias, necessidades, posses). Não o coloca em casa nem no estado. */
+export function createCiv(
+  state: SimState, data: GameData, rng: RngState,
+  p: { traits: string[]; sex: 'm' | 'f'; name: string; profession: string }, home: number,
+): Civ {
+  const cfg = data.config;
+  const profession = p.profession;
+  const accepted = data.profissoes.filter((x) => !refuses(data, p.traits, x.id));
+  const passion = chance(rng, cfg.populacao.chancePaixaoIgualProfissao) ? profession : pick(rng, accepted.length ? accepted : data.profissoes).id;
+  const skills: Record<string, number> = {};
+  for (const prof of data.profissoes) {
+    const r = nextFloat(rng);
+    skills[prof.id] = prof.id === profession ? 0.35 + 0.45 * r : prof.id === passion ? 0.1 + 0.15 * r : 0.08 * r;
+  }
+  const mods = computeMods(p.traits, data);
+  const needs: Record<string, number> = {};
+  for (const nd of data.necessidades) {
+    if (nd.universal || mods.extraNeeds.includes(nd.id)) needs[nd.id] = 0.6 + 0.4 * nextFloat(rng);
+  }
+  needs.calor = 1;
+  const possessions: Civ['possessions'] = [];
+  const chancePosse = cfg.populacao.chancePosseInicial;
+  for (const it of data.itens) {
+    if (it.categoria === 'vestuario' && chance(rng, chancePosse[it.id] ?? 0)) {
+      possessions.push({ item: it.id, dur: (it.durabilidade ?? 1) * (0.3 + 0.7 * nextFloat(rng)) });
+    }
+  }
+  for (const req of mods.requires) {
+    const it = data.item.get(req.item)!;
+    if (chance(rng, chancePosse[req.item] ?? 0)) {
+      possessions.push({ item: req.item, dur: (it.durabilidade ?? 1) * (0.3 + 0.7 * nextFloat(rng)) });
+    }
+  }
+  const tool = data.profissao.get(profession)?.ferramenta;
+  if (tool && chance(rng, chancePosse.ferramenta ?? 0)) {
+    possessions.push({ item: tool, dur: (data.item.get(tool)!.durabilidade ?? 1) * (0.3 + 0.7 * nextFloat(rng)) });
+  }
+  return {
+    id: state.nextId++, name: p.name, sex: p.sex, settlement: state.settlements[0]!.id, home, alive: true,
+    x: 0, y: 0, profession, passion, traits: p.traits, skills, needs, health: 1,
+    stash: { pao: 2 }, carried: {}, possessions, task: null, lastEvent: {}, flags: {},
+    mood: cfg.humor.base + mods.moodBase, memories: [],
+  };
 }

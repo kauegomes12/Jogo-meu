@@ -11,7 +11,9 @@ import { CAT_FOOD, CAT_FUEL, recomputeTargets } from './economy';
 import { emit } from './events';
 import { executeTask } from './exec';
 import { createInitialState } from './init';
+import { remember } from './mood';
 import { afraidToGoOut, burnHouseFuel, rollImpulses, updateNeeds } from './needs';
+import { checkImmigration } from './population';
 import { foodValue, fuelValue, get } from './stock';
 import type { Civ, Command, SimState } from './types';
 import { generateLocalMap } from './local';
@@ -49,6 +51,7 @@ export function applyCommand(sim: Simulation, cmd: Command): void {
         emit(state, 'recusa', [civ.id], { profissao: cmd.profession, traco: trait });
         return;
       }
+      if (civ.profession === civ.passion) remember(state, ctx, civ, 'tiraram_oficio');
       civ.profession = cmd.profession;
       if (civ.task?.action === 'trabalhar' || civ.task?.action === 'bico') civ.task = null;
       emit(state, 'mudou_profissao', [civ.id], { profissao: cmd.profession });
@@ -71,6 +74,9 @@ function shouldInterrupt(sim: Simulation, civ: Civ): boolean {
   if (C < crit('calor') && coldNow(sim.state.tick, data.config) > 0 &&
       !['aquecer', 'abastecer_casa', 'dormir', 'comer'].includes(t.action)) return true;
   if ((civ.needs.energia ?? 1) < 0.03 && t.action !== 'dormir') return true;
+  const S = civ.needs.sede;
+  if (S !== undefined && S < crit('sede') && sim.ctx.local.wells.length > 0 &&
+      !['beber_agua', 'comer', 'dormir'].includes(t.action)) return true;
   const B = civ.needs.bebida;
   if (B !== undefined && B < crit('bebida') && t.action !== 'beber' && t.action !== 'bebedeira') {
     const s = sim.state.settlements.find((x) => x.id === civ.settlement)!;
@@ -78,7 +84,7 @@ function shouldInterrupt(sim: Simulation, civ: Civ): boolean {
   }
   if (t.action === 'ocioso' && isNight(sim.state.tick, data.config)) return true;
   // Quem tem medo de sair (ex.: sente-se sujo) corre para casa.
-  if (afraidToGoOut(sim.ctx, civ) && !['lavar', 'ficar_em_casa', 'comer', 'dormir', 'aquecer'].includes(t.action)) return true;
+  if (afraidToGoOut(sim.ctx, civ) && !['lavar', 'ficar_em_casa', 'comer', 'dormir', 'aquecer', 'beber_agua', 'tratar', 'repousar'].includes(t.action)) return true;
   return false;
 }
 
@@ -118,6 +124,7 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
     checkShortages(sim);
   }
   burnHouseFuel(state, ctx);
+  checkImmigration(state, ctx);
   // Árvores rebrotam (a lista está em ordem de rebrota).
   while (state.felled.length > 0 && state.felled[0]!.until <= state.tick) {
     ctx.felled.delete(state.felled.shift()!.i);

@@ -1,12 +1,15 @@
 /** Execução das tarefas: passos que consomem tempo (andar, trabalhar, dormir) e operações instantâneas. */
 import { craftTail, settlementOf } from './ai';
 import { isNight } from './calendar';
-import { modsOf, recipeTicks, type Ctx } from './context';
+import { modsOf, planOf, recipeTicks, type Ctx } from './context';
 import { idx, standTiles } from './local';
 import { findPath } from './path';
 import { dailyConsumption, hasNeed, possessionOf, seasonMult, workSpeed } from './economy';
 import { emit, emitThrottled } from './events';
+import { applyTreatment, injure, treatedBy } from './health';
+import { onCivGone, remember } from './mood';
 import { distance, isAtHome } from './needs';
+import { coldNow } from './calendar';
 import { chance, nextFloat, nextInt, pickWeighted, roundStochastic } from './rng';
 import { add, foodValue, get, moveAll, nonFoodCount, take } from './stock';
 import type { Civ, Op, SimState, Step, Stock } from './types';
@@ -49,6 +52,7 @@ export function executeTask(state: SimState, ctx: Ctx, civ: Civ): void {
       }
       case 'sleep':
         if (state.tick >= st.until && ((civ.needs.energia ?? 1) > 0.5 || !isNight(state.tick, ctx.data.config))) {
+          if (t.action === 'dormir') wokeUp(state, ctx, civ);
           t.i++;
           continue;
         }
@@ -63,6 +67,14 @@ export function executeTask(state: SimState, ctx: Ctx, civ: Civ): void {
         continue;
     }
   }
+}
+
+/** Ao acordar em casa: casa cheia (dormiu no chão) e casa fria pesam no humor. */
+function wokeUp(state: SimState, ctx: Ctx, civ: Civ): void {
+  if (!isAtHome(ctx, civ)) return;
+  const home = ctx.buildingById.get(civ.home)!;
+  if (home.residents.indexOf(civ.id) >= planOf(ctx, home).beds.length) remember(state, ctx, civ, 'dormiu_chao');
+  if (home.fuel <= 0 && coldNow(state.tick, ctx.data.config) > 0) remember(state, ctx, civ, 'casa_fria');
 }
 
 /**
@@ -149,6 +161,7 @@ function eatRaw(state: SimState, ctx: Ctx, civ: Civ, s: Stock): void {
     civ.needs.fome = Math.min(1, (civ.needs.fome ?? 0) + (ctx.data.item.get(it)!.emergencia ?? 0) / consume);
   }
   if (eaten > 0) {
+    remember(state, ctx, civ, 'comeu_cru');
     emitThrottled(state, civ, 'comeu_cru', ctx.data.config.tempo.ticksPorDia * 3, [civ.id], { item: last, qtd: eaten });
   }
 }
@@ -227,6 +240,11 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
         ctx.felled.add(op.site);
         state.felled.push({ i: op.site, until: state.tick + Math.round(data.mundo.local.diasRebrotaArvore * data.config.tempo.ticksPorDia) });
       }
+      if (r.profissao === civ.passion) remember(state, ctx, civ, 'trabalho_paixao');
+      const prof = data.profissao.get(r.profissao);
+      if (prof?.tags.includes('pesado') && chance(state.rng, data.config.saude.acidentePorLote) && injure(state, ctx, civ)) {
+        emit(state, 'ferido_trabalho', [civ.id]);
+      }
       // Desgaste da ferramenta.
       const tool = data.profissao.get(r.profissao)?.ferramenta;
       const p = tool ? possessionOf(civ, tool) : undefined;
@@ -242,10 +260,10 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
 
     case 'eat': {
       if (op.from === 'stash') {
-        eatFrom(ctx, civ, civ.stash);
+        if (eatFrom(ctx, civ, civ.stash) > 0) remember(state, ctx, civ, 'refeicao_boa');
       } else {
         moveAll(civ.carried, s.stock);
-        eatFrom(ctx, civ, s.stock);
+        if (eatFrom(ctx, civ, s.stock) > 0) remember(state, ctx, civ, 'refeicao_boa');
         if (foodItems(ctx, s.stock).length === 0) eatRaw(state, ctx, civ, s.stock);
         fillPantry(state, ctx, civ, s.stock, true);
       }
@@ -302,6 +320,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
         civ.needs.bebida = Math.min(1, (civ.needs.bebida ?? 0) + got * (n.restauraPorUnidade ?? 0.5));
       }
       if (op.from === 'store') add(civ.stash, 'cerveja', take(s.stock, 'cerveja', 2));
+      if (got > 0) remember(state, ctx, civ, 'bebeu');
       return got > 0;
     }
 
@@ -354,6 +373,8 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
         .find((o) => o.alive && o.id !== civ.id && isAtHome(ctx, o));
       if (witness && chance(state.rng, data.config.social.chanceFlagrante)) {
         emit(state, 'flagrante', [civ.id, witness.id]);
+        remember(state, ctx, witness, 'ladrao_em_casa');
+        remember(state, ctx, civ, 'pego_roubando');
         return false;
       }
       const impulse = civ.task?.reason === 'impulso';
@@ -366,6 +387,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       const q = take(victim.stash, it, want);
       add(civ.stash, it, q);
       emit(state, 'roubo', [civ.id, victim.id], { qtd: q, item: it, motivo: impulse ? 'impulso' : 'desespero' });
+      remember(state, ctx, victim, 'foi_roubado');
       return true;
     }
 
@@ -375,7 +397,8 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       const it = pool[Math.floor(nextFloat(state.rng) * pool.length)]!;
       const q = take(s.stock, it, nextInt(state.rng, 1, 3));
       add(civ.stash, it, q);
-      emit(state, 'furto_armazem', [civ.id], { qtd: q, item: it, motivo: 'impulso' });
+      if (civ.task?.reason === 'crise') emit(state, 'crise_furto', [civ.id], { qtd: q, item: it, motivo: civ.crisis?.reason ?? '' });
+      else emit(state, 'furto_armazem', [civ.id], { qtd: q, item: it, motivo: 'impulso' });
       return true;
     }
 
@@ -388,6 +411,79 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       const q = take(civ.stash, it, Math.max(2, Math.floor(get(civ.stash, it) / 2)));
       add(target.stash, it, q);
       emit(state, 'doacao', [civ.id, target.id], { qtd: q, item: it });
+      remember(state, ctx, target, 'recebeu_ajuda');
+      remember(state, ctx, civ, 'ajudou');
+      return true;
+    }
+
+    case 'drinkWater':
+      if (civ.needs.sede !== undefined) civ.needs.sede = 1;
+      return true;
+
+    case 'medicate': {
+      if (!civ.disease || take(civ.stash, 'remedio', 1) === 0) return false;
+      const id = civ.disease.id;
+      if (applyTreatment(state, ctx, civ)) emit(state, 'tomou_remedio', [civ.id], { doenca: id });
+      return true;
+    }
+
+    case 'treat': {
+      const patient = ctx.civById.get(op.patient);
+      if (!patient || !patient.alive || !patient.disease || patient.disease.treated) return false;
+      if (get(civ.stash, 'remedio') <= 0) return false;
+      if (distance(civ.x, civ.y, patient.x, patient.y) > 2.5) {
+        // Não estava em casa: deixa o remédio com ela.
+        add(patient.stash, 'remedio', take(civ.stash, 'remedio', 1));
+        return true;
+      }
+      take(civ.stash, 'remedio', 1);
+      treatedBy(state, ctx, patient, civ);
+      applyTreatment(state, ctx, patient);
+      return true;
+    }
+
+    case 'fight': {
+      const target = ctx.civById.get(op.target);
+      if (!target || !target.alive || distance(civ.x, civ.y, target.x, target.y) > 4) return false;
+      emit(state, 'crise_briga', [civ.id, target.id], { motivo: civ.crisis?.reason ?? '' });
+      remember(state, ctx, target, 'apanhou');
+      remember(state, ctx, civ, 'brigou');
+      if (chance(state.rng, 0.5) && injure(state, ctx, target)) emit(state, 'ferido_briga', [target.id]);
+      if (chance(state.rng, 0.2) && injure(state, ctx, civ)) emit(state, 'ferido_briga', [civ.id]);
+      // Quem apanha larga o que fazia.
+      if (target.task && target.task.action !== 'dormir') target.task = null;
+      return true;
+    }
+
+    case 'binge': {
+      moveAll(civ.carried, s.stock);
+      // Come o equivalente a três dias de comida, de uma vez.
+      let want = dailyConsumption(ctx, civ, 'fome') * 3;
+      let eaten = 0;
+      let last = '';
+      while (want > 0) {
+        const items = foodItems(ctx, s.stock);
+        if (items.length === 0) break;
+        items.sort((a, b) => s.stock[b]! - s.stock[a]! || (a < b ? -1 : 1));
+        last = items[0]!;
+        take(s.stock, last, 1);
+        want -= data.item.get(last)!.nutricao ?? 0.5;
+        eaten++;
+      }
+      if (eaten === 0) return false;
+      civ.needs.fome = 1;
+      emit(state, 'crise_comilanca', [civ.id], { qtd: eaten, item: last, motivo: civ.crisis?.reason ?? '' });
+      return true;
+    }
+
+    case 'leave': {
+      moveAll(civ.carried, s.stock);
+      civ.alive = false;
+      civ.departed = state.tick;
+      civ.task = null;
+      delete civ.crisis;
+      emit(state, 'foi_embora', [civ.id]);
+      onCivGone(state, ctx, civ, 'partida');
       return true;
     }
   }

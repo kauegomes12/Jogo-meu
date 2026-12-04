@@ -37,7 +37,20 @@ export type Op =
   | { t: 'hoard' }
   | { t: 'steal'; victim: number }
   | { t: 'pilfer' }
-  | { t: 'give'; target: number };
+  | { t: 'give'; target: number }
+  | { t: 'drinkWater' }
+  | { t: 'medicate' }
+  | { t: 'treat'; patient: number }
+  | { t: 'fight'; target: number }
+  | { t: 'binge' }
+  | { t: 'leave' };
+
+/** Uma lembrança que pesa no humor até `until`. `n` = quantas vezes se somou. */
+export interface Memory {
+  id: string;
+  until: number;
+  n: number;
+}
 
 export interface Task {
   action: Acao;
@@ -73,6 +86,16 @@ export interface Civ {
   lastEvent: Record<string, number>;
   /** Estados que já foram anunciados no log (ex.: 'fome_grave'), para anunciar só a entrada. */
   flags: Record<string, boolean>;
+  /** Humor atual, 0..100 (anda aos poucos em direção ao alvo). */
+  mood: number;
+  memories: Memory[];
+  /** Crise em andamento: qual (id em crises.json), até quando, e se a tarefa dela já começou. */
+  crisis?: { id: string; until: number; started: boolean; reason: string };
+  disease?: { id: string; until: number; treated: boolean };
+  /** Inspirado até este tick. */
+  inspiredUntil?: number;
+  /** Tick em que foi embora do vilarejo (alive fica false). */
+  departed?: number;
 }
 
 export type BuildingKind = 'armazem' | 'casa' | 'oficina';
@@ -126,7 +149,7 @@ export interface CommandRecord {
 }
 
 export interface SimState {
-  version: 2;
+  version: 3;
   seed: string;
   tick: number;
   rng: RngState;

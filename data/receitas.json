@@ -12,6 +12,7 @@
   { "id": "cavar_areia", "profissao": "areeiro", "saidas": { "areia": 3 }, "horas": 3.6,
     "estacoes": { "inverno": 0.5 } },
 
+  { "id": "colher_ervas", "profissao": "erveiro", "saidas": { "ervas": 3 }, "horas": 3, "estacoes": { "outono": 0.7, "inverno": 0.25 } },
   { "id": "fazer_carvao", "profissao": "carvoeiro", "entradas": { "tora": 3 }, "saidas": { "carvao": 2, "cinza": 1 }, "horas": 4.4 },
   { "id": "moer_trigo", "profissao": "moleiro", "entradas": { "trigo": 8 }, "saidas": { "farinha": 8 }, "horas": 2.2 },
   { "id": "assar_pao", "profissao": "padeiro", "entradas": { "farinha": 4, "tora": 1 }, "saidas": { "pao": 8, "cinza": 1 }, "horas": 2.8 },
@@ -30,5 +31,6 @@
   { "id": "fazer_oculos", "profissao": "oculista", "entradas": { "vidro": 1, "armacao": 1 }, "saidas": { "oculos": 1 }, "horas": 8.6 },
   { "id": "fazer_sabao", "profissao": "saboeiro", "entradas": { "gordura": 1, "cinza": 1 }, "saidas": { "sabao": 5 }, "horas": 3.6 },
   { "id": "tecer", "profissao": "tecelao", "entradas": { "la": 3 }, "saidas": { "tecido": 2 }, "horas": 5 },
-  { "id": "costurar", "profissao": "alfaiate", "entradas": { "tecido": 2 }, "saidas": { "roupa": 1 }, "horas": 5 }
+  { "id": "costurar", "profissao": "alfaiate", "entradas": { "tecido": 2 }, "saidas": { "roupa": 1 }, "horas": 5 },
+  { "id": "preparar_remedio", "profissao": "curandeiro", "entradas": { "ervas": 3 }, "saidas": { "remedio": 2 }, "horas": 3 }
 ]

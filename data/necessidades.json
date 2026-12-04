@@ -7,7 +7,23 @@
     "decaimentoPorDia": 1.0,
     "critico": 0.15,
     "danoSaudePorDia": 0.2,
-    "multProducaoCritico": 0.6
+    "multProducaoCritico": 0.6,
+    "humorLimiar": 0.45,
+    "humorPeso": 22,
+    "humorTexto": "Com fome"
+  },
+  {
+    "id": "sede",
+    "nome": "Sede",
+    "satisfeitoPor": "agua",
+    "universal": true,
+    "decaimentoPorDia": 0.8,
+    "critico": 0.15,
+    "danoSaudePorDia": 0.3,
+    "multProducaoCritico": 0.6,
+    "humorLimiar": 0.4,
+    "humorPeso": 16,
+    "humorTexto": "Com sede"
   },
   {
     "id": "energia",
@@ -17,7 +33,10 @@
     "decaimentoPorDia": 1.0,
     "critico": 0.1,
     "danoSaudePorDia": 0.02,
-    "multProducaoCritico": 0.5
+    "multProducaoCritico": 0.5,
+    "humorLimiar": 0.3,
+    "humorPeso": 10,
+    "humorTexto": "Cansado"
   },
   {
     "id": "calor",
@@ -27,7 +46,10 @@
     "decaimentoPorDia": 0,
     "critico": 0.15,
     "danoSaudePorDia": 0.35,
-    "multProducaoCritico": 0.6
+    "multProducaoCritico": 0.6,
+    "humorLimiar": 0.5,
+    "humorPeso": 16,
+    "humorTexto": "Com frio"
   },
   {
     "id": "higiene",
@@ -38,7 +60,10 @@
     "critico": 0.1,
     "danoSaudePorDia": 0.03,
     "item": "sabao",
-    "restauraPorUnidade": 0.7
+    "restauraPorUnidade": 0.7,
+    "humorLimiar": 0.35,
+    "humorPeso": 8,
+    "humorTexto": "Sujo"
   },
   {
     "id": "bebida",
@@ -50,6 +75,9 @@
     "danoSaudePorDia": 0.04,
     "multProducaoCritico": 0.5,
     "item": "cerveja",
-    "restauraPorUnidade": 0.5
+    "restauraPorUnidade": 0.5,
+    "humorLimiar": 0.5,
+    "humorPeso": 18,
+    "humorTexto": "Sem cerveja"
   }
 ]

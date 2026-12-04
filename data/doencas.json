@@ -1,0 +1,5 @@
+[
+  {"id": "gripe", "nome": "Gripe", "origem": "frio", "chancePorDia": 0.015, "contagioPorDia": 0.07, "danoSaudePorDia": 0.05, "multProducao": 0.6, "humor": 10, "dias": [4, 8], "repouso": true, "multCura": 0.4},
+  {"id": "disenteria", "nome": "Disenteria", "origem": "sujeira", "chancePorDia": 0.12, "contagioPorDia": 0.06, "danoSaudePorDia": 0.09, "multProducao": 0.5, "humor": 14, "dias": [3, 7], "repouso": true, "multCura": 0.4},
+  {"id": "ferimento", "nome": "Ferimento", "origem": "ferimento", "chancePorDia": 0, "contagioPorDia": 0, "danoSaudePorDia": 0.03, "multProducao": 0.7, "humor": 8, "dias": [3, 6], "repouso": false, "multCura": 0.5}
+]

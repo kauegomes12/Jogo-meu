@@ -96,6 +96,11 @@ export function recomputeTargets(state: SimState, ctx: Ctx, s: Settlement): void
     }
     for (const item of missingDurables(ctx, c)) addT(item, 1);
   }
+  // Remédio: reserva por pessoa, mais um para cada doente sem tratamento.
+  const sick = civs.filter((c) => c.disease && !c.disease.treated).length;
+  for (const it of data.itens) {
+    if (it.categoria === 'remedio') addT(it.id, data.config.saude.remedioPorPessoa * civs.length + sick);
+  }
   const foodTarget = foodPerDay * (eco.diasReservaComida + eco.diasReservaInverno * winterReserveFactor(state, ctx));
   targets[CAT_FOOD] = foodTarget;
 
@@ -240,6 +245,8 @@ export function workSpeed(ctx: Ctx, civ: Civ, m: Mods, r: ReceitaDef): number {
     const v = civ.needs[n.id];
     if (v !== undefined && v < n.critico) mult *= n.multProducaoCritico;
   }
+  if (civ.disease) mult *= ctx.data.doenca.get(civ.disease.id)?.multProducao ?? 1;
+  if (civ.inspiredUntil !== undefined) mult *= ctx.data.config.humor.multInspiracao;
   return Math.max(0.05, mult);
 }
 

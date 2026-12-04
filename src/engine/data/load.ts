@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import {
-  ConfigSchema, ItemSchema, MundoSchema, NecessidadeSchema, NomesSchema, ProfissaoSchema, ReceitaSchema,
-  TextosSchema, TracoSchema,
-  type Config, type ItemDef, type MundoConfig, type NecessidadeDef, type Nomes, type ProfissaoDef,
-  type ReceitaDef, type Textos, type TracoDef,
+  ConfigSchema, CriseSchema, DoencaSchema, ItemSchema, LEMBRANCAS_DO_CODIGO, LembrancaSchema, MundoSchema,
+  NecessidadeSchema, NomesSchema, ProfissaoSchema, ReceitaSchema, TextosSchema, TracoSchema,
+  type Config, type CriseDef, type DoencaDef, type ItemDef, type LembrancaDef, type MundoConfig,
+  type NecessidadeDef, type Nomes, type ProfissaoDef, type ReceitaDef, type Textos, type TracoDef,
 } from './schema';
 
 export interface RawData {
@@ -14,6 +14,9 @@ export interface RawData {
   receitas: unknown;
   necessidades: unknown;
   tracos: unknown;
+  lembrancas: unknown;
+  crises: unknown;
+  doencas: unknown;
   nomes: unknown;
   textos: unknown;
 }
@@ -28,11 +31,17 @@ export interface GameData {
   receitas: ReceitaDef[];
   necessidades: NecessidadeDef[];
   tracos: TracoDef[];
+  lembrancas: LembrancaDef[];
+  crises: CriseDef[];
+  doencas: DoencaDef[];
   item: Map<string, ItemDef>;
   profissao: Map<string, ProfissaoDef>;
   receita: Map<string, ReceitaDef>;
   necessidade: Map<string, NecessidadeDef>;
   traco: Map<string, TracoDef>;
+  lembranca: Map<string, LembrancaDef>;
+  crise: Map<string, CriseDef>;
+  doenca: Map<string, DoencaDef>;
   receitasPorProfissao: Map<string, ReceitaDef[]>;
   receitasQueProduzem: Map<string, ReceitaDef[]>;
 }
@@ -67,9 +76,12 @@ export function loadGameData(raw: RawData): GameData {
   const receitas = parse(z.array(ReceitaSchema), raw.receitas, 'receitas.json', errors);
   const necessidades = parse(z.array(NecessidadeSchema), raw.necessidades, 'necessidades.json', errors);
   const tracos = parse(z.array(TracoSchema), raw.tracos, 'tracos.json', errors);
+  const lembrancas = parse(z.array(LembrancaSchema), raw.lembrancas, 'lembrancas.json', errors);
+  const crises = parse(z.array(CriseSchema), raw.crises, 'crises.json', errors);
+  const doencas = parse(z.array(DoencaSchema), raw.doencas, 'doencas.json', errors);
   const nomes = parse(NomesSchema, raw.nomes, 'nomes.json', errors);
   const textos = parse(TextosSchema, raw.textos, 'textos.json', errors);
-  if (!mundo || !config || !itens || !profissoes || !receitas || !necessidades || !tracos || !nomes || !textos) {
+  if (!mundo || !config || !itens || !profissoes || !receitas || !necessidades || !tracos || !lembrancas || !crises || !doencas || !nomes || !textos) {
     throw new DataError('Dados inválidos:\n' + errors.join('\n'));
   }
 
@@ -78,6 +90,15 @@ export function loadGameData(raw: RawData): GameData {
   const receita = indexById(receitas, 'receitas.json', errors);
   const necessidade = indexById(necessidades, 'necessidades.json', errors);
   const traco = indexById(tracos, 'tracos.json', errors);
+  const lembranca = indexById(lembrancas, 'lembrancas.json', errors);
+  const crise = indexById(crises, 'crises.json', errors);
+  const doenca = indexById(doencas, 'doencas.json', errors);
+  for (const l of LEMBRANCAS_DO_CODIGO) {
+    if (!lembranca.has(l)) errors.push(`lembrancas.json: falta a lembrança "${l}", usada pelo código`);
+  }
+  if (crises.length === 0) errors.push('crises.json: precisa de pelo menos uma crise');
+  if (!doencas.some((d) => d.origem === 'ferimento')) errors.push('doencas.json: precisa de uma doença com origem "ferimento"');
+  for (const d of doencas) if (d.dias[1] < d.dias[0]) errors.push(`doencas.json: "${d.id}" tem dias [min, max] invertidos`);
 
   const needItem = (ref: string, where: string) => {
     if (!item.has(ref)) errors.push(`${where}: item "${ref}" não existe`);
@@ -153,6 +174,9 @@ export function loadGameData(raw: RawData): GameData {
         case 'requerItem':
           needItem(e.item, where);
           break;
+        case 'pesoCrise':
+          if (!crise.has(e.crise)) errors.push(`${where}: crise inexistente "${e.crise}"`);
+          break;
         default:
           break;
       }
@@ -173,7 +197,7 @@ export function loadGameData(raw: RawData): GameData {
   if (errors.length > 0) throw new DataError('Dados inválidos:\n' + errors.join('\n'));
 
   return {
-    mundo, config, nomes, textos, itens, profissoes, receitas, necessidades, tracos,
-    item, profissao, receita, necessidade, traco, receitasPorProfissao, receitasQueProduzem,
+    mundo, config, nomes, textos, itens, profissoes, receitas, necessidades, tracos, lembrancas, crises, doencas,
+    item, profissao, receita, necessidade, traco, lembranca, crise, doenca, receitasPorProfissao, receitasQueProduzem,
   };
 }

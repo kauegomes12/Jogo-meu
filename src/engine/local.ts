@@ -17,7 +17,7 @@ export const Chao = {
 } as const;
 export type ChaoId = (typeof Chao)[keyof typeof Chao];
 
-export const Obj = { Nada: 0, Arvore: 1, Rocha: 2, Minerio: 3, Arbusto: 4 } as const;
+export const Obj = { Nada: 0, Arvore: 1, Rocha: 2, Minerio: 3, Arbusto: 4, Poco: 5 } as const;
 
 export type PlanKind = 'armazem' | 'oficina' | 'casa';
 
@@ -54,6 +54,10 @@ export interface LocalMap {
   /** Custo de passar pelo tile (0 = bloqueado). */
   cost: Uint8Array;
   plans: BuildingPlan[];
+  /** Poços (tile do poço; bebe-se de pé ao lado). */
+  wells: Point[];
+  /** Saída do mapa: por onde quem vai embora deixa o vilarejo. */
+  exit: Point;
   center: Point;
   /** Posição do vilarejo no mapa do mundo. */
   worldX: number;
@@ -127,11 +131,12 @@ export function generateLocalMap(world: World, data: GameData, seed: string): Lo
   }
 
   const map: LocalMap = {
-    size: L, ground, obj, cost: new Uint8Array(L * L), plans: [],
+    size: L, ground, obj, cost: new Uint8Array(L * L), plans: [], wells: [], exit: { x: L >> 1, y: L >> 1 },
     center: { x: L >> 1, y: L >> 1 }, worldX: site.x, worldY: site.y,
   };
   layoutVillage(map, data, rng);
   computeCost(map);
+  map.exit = findExit(map);
   return map;
 }
 
@@ -240,6 +245,41 @@ function layoutVillage(m: LocalMap, data: GameData, rng: RngState): void {
       }
     }
     if (!placed) throw new Error(`Sem espaço para ${req.kind} ${req.profession ?? ''} no vilarejo`);
+  }
+
+  // Poços: ao lado de uma rua, espalhados em volta do centro.
+  const nWells = cfg.pocos;
+  for (let k = 0; k < nWells; k++) {
+    const ang = (k / nWells) * 4; // 4 quadrantes sem trigonometria: pontos nas diagonais do anel
+    const q = Math.floor(ang) % 4;
+    const off = Math.round(ring * 0.55);
+    const tx = c.x + (q === 0 || q === 3 ? off : -off);
+    const ty = c.y + (q < 2 ? -off : off);
+    let best: { x: number; y: number; d: number } | undefined;
+    for (let y = ty - 10; y <= ty + 10; y++) {
+      for (let x = tx - 10; x <= tx + 10; x++) {
+        if (!buildable(m, x, y) || occupied[idx(m, x, y)] || m.obj[idx(m, x, y)] === Obj.Rocha || m.obj[idx(m, x, y)] === Obj.Minerio) continue;
+        if (m.wells.some((w) => Math.abs(w.x - x) + Math.abs(w.y - y) < 6)) continue;
+        // Precisa de rua ao lado e não pode encostar numa construção (para não fechar portas).
+        let road = false;
+        let blocked = false;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!inMap(m, x + dx, y + dy)) { blocked = true; continue; }
+          const g = m.ground[idx(m, x + dx, y + dy)];
+          if (g === Chao.Parede || g === Chao.Porta || occupied[idx(m, x + dx, y + dy)]) blocked = true;
+          if (Math.abs(dx) + Math.abs(dy) === 1 && g === Chao.Rua) road = true;
+        }
+        if (!road || blocked) continue;
+        const d = (x - tx) * (x - tx) + (y - ty) * (y - ty);
+        if (!best || d < best.d) best = { x, y, d };
+      }
+    }
+    if (!best) continue;
+    const i = idx(m, best.x, best.y);
+    m.ground[i] = Chao.Grama;
+    m.obj[i] = Obj.Poco;
+    occupied[i] = 1;
+    m.wells.push({ x: best.x, y: best.y });
   }
 
   // Lavouras: canteiros 6x4 em terra fértil perto da vila (com trilhas de 1 tile entre eles).
@@ -412,12 +452,30 @@ function computeCost(m: LocalMap): void {
     const g = m.ground[i];
     const o = m.obj[i];
     let c = 10;
-    if (g === Chao.Agua || g === Chao.Penhasco || g === Chao.Parede || o === Obj.Rocha || o === Obj.Minerio) c = 0;
+    if (g === Chao.Agua || g === Chao.Penhasco || g === Chao.Parede || o === Obj.Rocha || o === Obj.Minerio || o === Obj.Poco) c = 0;
     else if (g === Chao.Rua || g === Chao.Piso || g === Chao.Porta) c = 7;
     else if (o === Obj.Arvore) c = 16;
     else if (g === Chao.Mata || g === Chao.Lavoura || o === Obj.Arbusto) c = 12;
     m.cost[i] = c;
   }
+}
+
+/** Tile da borda do mapa mais perto do centro (a pé), por onde se sai do vilarejo. */
+function findExit(m: LocalMap): Point {
+  const dist = distanceField(m, m.center);
+  const L = m.size;
+  let best: Point = m.center;
+  let bd = Infinity;
+  for (let k = 0; k < L; k++) {
+    for (const [x, y] of [[k, 0], [k, L - 1], [0, k], [L - 1, k]] as const) {
+      const d = dist[idx(m, x, y)]!;
+      if (d >= 0 && d < bd) {
+        bd = d;
+        best = { x, y };
+      }
+    }
+  }
+  return best;
 }
 
 /** Tiles-alvo de cada local de coleta (árvore, rocha com minério, lavoura...). */

@@ -33,6 +33,11 @@
   "categoria": "bruto"
  },
  {
+  "id": "ervas",
+  "nome": "Ervas medicinais",
+  "categoria": "bruto"
+ },
+ {
   "id": "tora",
   "nome": "Tora de madeira",
   "categoria": "combustivel",
@@ -159,5 +164,10 @@
   "categoria": "ferramenta",
   "durabilidade": 120,
   "desgaste": "uso"
+ },
+ {
+  "id": "remedio",
+  "nome": "Remédio",
+  "categoria": "remedio"
  }
 ]

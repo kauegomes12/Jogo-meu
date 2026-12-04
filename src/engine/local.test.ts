@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultGameData } from './data/bundle';
 import { LOCAIS } from './data/schema';
-import { Chao, distanceField, generateLocalMap, idx, villageRequests } from './local';
+import { Chao, distanceField, generateLocalMap, idx, standTiles, villageRequests } from './local';
 import { findPath } from './path';
 import { generateWorld } from './world';
 
@@ -25,6 +25,12 @@ describe('mapa local do vilarejo', () => {
         expect(dist[idx(m, p.spot.x, p.spot.y)], `${p.kind} ${p.profession ?? ''}`).toBeGreaterThanOrEqual(0);
         for (const b of p.beds) expect(dist[idx(m, b.x, b.y)]).toBeGreaterThanOrEqual(0);
       }
+      // Poços: todos com um lado alcançável; saída na borda do mapa, também alcançável.
+      expect(m.wells.length).toBe(data.mundo.local.pocos);
+      for (const w of m.wells) expect(standTiles(m, idx(m, w.x, w.y)).some((t) => dist[t]! >= 0)).toBe(true);
+      const e = m.exit;
+      expect(e.x === 0 || e.y === 0 || e.x === m.size - 1 || e.y === m.size - 1).toBe(true);
+      expect(dist[idx(m, e.x, e.y)]).toBeGreaterThanOrEqual(0);
     });
   }
 
