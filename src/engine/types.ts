@@ -43,7 +43,11 @@ export type Op =
   | { t: 'treat'; patient: number }
   | { t: 'fight'; target: number }
   | { t: 'binge' }
-  | { t: 'leave' };
+  | { t: 'leave' }
+  | { t: 'tavern' }
+  | { t: 'startMass' }
+  | { t: 'pray' }
+  | { t: 'furnish' };
 
 /** Uma lembrança que pesa no humor até `until`. `n` = quantas vezes se somou. */
 export interface Memory {
@@ -96,9 +100,16 @@ export interface Civ {
   inspiredUntil?: number;
   /** Tick em que foi embora do vilarejo (alive fica false). */
   departed?: number;
+  /** Laços com outras pessoas: positivo = amizade, negativo = rivalidade. */
+  ties: Tie[];
 }
 
-export type BuildingKind = 'armazem' | 'casa' | 'oficina';
+export interface Tie {
+  id: number;
+  v: number;
+}
+
+export type BuildingKind = 'armazem' | 'casa' | 'oficina' | 'taverna' | 'capela';
 
 export interface Building {
   id: number;
@@ -110,6 +121,10 @@ export interface Building {
   residents: number[];
   fuel: number;
   ash: number;
+  /** Móveis da casa (conforto). */
+  comfort?: number;
+  /** Capela: missa em andamento até este tick, com ou sem velas. */
+  mass?: { until: number; priest: number; candles: boolean; n: number };
 }
 
 export interface Settlement {
@@ -149,7 +164,7 @@ export interface CommandRecord {
 }
 
 export interface SimState {
-  version: 3;
+  version: 4;
   seed: string;
   tick: number;
   rng: RngState;

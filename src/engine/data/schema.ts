@@ -17,11 +17,12 @@ export const ACOES = [
   'dormir', 'comer', 'aquecer', 'lavar', 'beber', 'abastecer_casa', 'buscar_posse',
   'trabalhar', 'bico', 'acumular', 'roubar', 'dividir', 'ocioso', 'ficar_em_casa', 'bebedeira',
   'beber_agua', 'tratar', 'repousar', 'greve', 'isolar', 'brigar', 'comilanca', 'ir_embora',
+  'lazer', 'rezar', 'celebrar', 'mobiliar',
 ] as const;
 /** Como cada necessidade é satisfeita (cada uma tem lógica própria no código). */
-export const SATISFACOES = ['comer', 'dormir', 'aquecer', 'lavar', 'beber', 'agua'] as const;
+export const SATISFACOES = ['comer', 'dormir', 'aquecer', 'lavar', 'beber', 'agua', 'lazer', 'companhia', 'fe'] as const;
 export const CATEGORIAS_ITEM = [
-  'bruto', 'insumo', 'comida', 'bebida', 'higiene', 'combustivel', 'ferramenta', 'vestuario', 'acessorio', 'remedio',
+  'bruto', 'insumo', 'comida', 'bebida', 'higiene', 'combustivel', 'ferramenta', 'vestuario', 'acessorio', 'remedio', 'mobilia', 'culto',
 ] as const;
 /** Comportamentos de crise que o código sabe executar. */
 export const TIPOS_CRISE = ['greve', 'isolamento', 'bebedeira', 'briga', 'furto', 'comilanca', 'ir_embora'] as const;
@@ -32,6 +33,7 @@ export const LEMBRANCAS_DO_CODIGO = [
   'refeicao_boa', 'comeu_cru', 'foi_roubado', 'ladrao_em_casa', 'pego_roubando', 'morte_casa', 'morte_vila',
   'foi_embora_casa', 'dormiu_chao', 'casa_fria', 'recebeu_ajuda', 'ajudou', 'bebeu', 'trabalho_paixao',
   'tiraram_oficio', 'apanhou', 'brigou', 'desabafou', 'foi_tratado', 'curou_alguem', 'chegou_vila', 'inspirado',
+  'boa_conversa', 'conversa_amigo', 'discussao', 'amigo_morreu', 'noite_taverna', 'missa', 'missa_com_velas',
 ] as const;
 
 export type Local = (typeof LOCAIS)[number];
@@ -213,6 +215,10 @@ export const EfeitoSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('humorBase'), valor: z.number() }),
   z.object({ tipo: z.literal('limiarCrise'), valor: z.number() }),
   z.object({ tipo: z.literal('pesoCrise'), crise: id, valor: z.number().nonnegative() }),
+  /** A pessoa não tem esta necessidade (ex.: cético não precisa de fé). */
+  z.object({ tipo: z.literal('semNecessidade'), necessidade: id }),
+  /** Multiplica a chance de uma conversa virar discussão. */
+  z.object({ tipo: z.literal('multDiscussao'), valor: z.number().nonnegative() }),
 ]);
 
 export const TracoSchema = z.object({
@@ -235,6 +241,8 @@ export const ConfigSchema = z.object({
     diasPorEstacao: z.number().int().positive(),
     horaAcordar: z.number().min(0).max(1),
     horaDormir: z.number().min(0).max(1),
+    /** A partir desta hora, quem está à toa pode ir à taverna. */
+    horaLazer: z.number().min(0).max(1),
   }),
   populacao: z.object({
     inicial: z.number().int().positive(),
@@ -312,6 +320,42 @@ export const ConfigSchema = z.object({
     limiarFomeRoubo: z.number().min(0).max(1),
     limiarFomeDoacao: z.number().min(0).max(1),
     intervaloEventoCivilDias: z.number().nonnegative(),
+    /** De quantos em quantos ticks as conversas são testadas. */
+    intervaloConversa: z.number().int().positive(),
+    /** Distância (tiles) para duas pessoas conversarem. */
+    raioConversa: z.number().positive(),
+    /** Companhia ganha por dia estando perto de alguém. */
+    ganhoCompanhiaPorDia: z.number().nonnegative(),
+    /** Chance de uma conversa marcante, por par, a cada teste. */
+    chanceConversa: z.number().min(0).max(1),
+    /** Fração das conversas que vira discussão (antes dos traços e laços). */
+    chanceDiscussao: z.number().min(0).max(1),
+    /** Laço a partir do qual viram amigos / abaixo do qual viram rivais. */
+    amizade: z.number().positive(),
+    rivalidade: z.number().negative(),
+    maxLacos: z.number().int().positive(),
+    /** Lazer ganho por dia à toa; a taverna soma este bônus. */
+    ganhoLazerPorDia: z.number().nonnegative(),
+    ganhoLazerTaverna: z.number().nonnegative(),
+    /** Cerveja extra que o armazém guarda para a taverna. */
+    cervejaTavernaPorPessoaDia: z.number().nonnegative(),
+  }),
+  conforto: z.object({
+    moveisPorCasa: z.number().int().nonnegative(),
+    /** Em média, cada móvel quebra depois destes dias. */
+    diasQuebraMovel: z.number().positive(),
+    /** Humor de uma casa sem móveis, e quanto cada móvel soma. */
+    humorBase: z.number(),
+    humorPorMovel: z.number().nonnegative(),
+  }),
+  fe: z.object({
+    /** Fé restaurada numa missa com vela / sem vela / rezando sozinho. */
+    ganhoMissa: z.number().min(0).max(1),
+    ganhoMissaSemVela: z.number().min(0).max(1),
+    ganhoRezaSozinho: z.number().min(0).max(1),
+    /** Horas do dia (fração) em que a missa começa. */
+    horasMissa: z.array(z.number().min(0).max(1)).min(1),
+    duracaoMissaDias: z.number().positive(),
   }),
 });
 

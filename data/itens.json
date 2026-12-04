@@ -169,5 +169,15 @@
   "id": "remedio",
   "nome": "Remédio",
   "categoria": "remedio"
+ },
+ {
+  "id": "movel",
+  "nome": "Móvel",
+  "categoria": "mobilia"
+ },
+ {
+  "id": "vela",
+  "nome": "Vela",
+  "categoria": "culto"
  }
 ]

@@ -37,7 +37,7 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - [x] **1. Mundo e primeiro vilarejo.** Mundo procedural (512×512), vilarejo de ~100 civis, ~20 profissões, ~28 itens, ~22 traços em JSON, economia de receitas com armazém e metas, estações, fome, frio, roubo e morte, tempo real, painéis, simulação headless.
 - [x] **2. Ver a vila de perto.** Mapa local do vilarejo (gerado a partir do mundo), casas com paredes, portas e móveis, árvores cortadas que rebrotam, pessoas andando com desvio de obstáculos, pixel art própria, alertas, log agrupado. O mapa do mundo continua para as fases seguintes.
 - [x] **3a. Humor e crises.** Humor somando necessidades, lembranças, traços e saúde; **crises conforme o defeito** (greve, isolamento, bebedeira, briga, furto, comilança, ir embora); inspiração; forasteiros chegam quando a vila vai bem; sede e poços; doenças (gripe, disenteria, ferimento) com contágio em casa; erveiro e curandeiro.
-- [ ] **3b. Convívio e fé.** Taverna (lazer), conversas (companhia, base das relações da Fatia 6), conforto (casa cheia, móveis), capela e sacerdote (fé, traços devoto/cético).
+- [x] **3b. Convívio e fé.** Taverna (lazer), conversas que viram amizades e rivalidades (base da Fatia 6), conforto (móveis do carpinteiro), capela e sacerdote (missa com velas, fé, traços devoto/cético/sociável/solitário).
 - [ ] **4. Dinheiro, salários e guarda.** Carteiras, oficinas com dono que paga salário, mercado com preços pela falta, dinheiro conservado (nunca surge do nada), troca de emprego por salário conforme a personalidade. Impostos pagam a **guarda** (armas do ferreiro), que pega ladrões; guarda corrupto ou covarde.
 - [ ] **5. Vários vilarejos.** 4 a 6 vilarejos, carroceiros, comércio com dinheiro, migração, rotas. **Bandidos** surgem de expulsos e famintos; milícia de civis, feridos.
 - [ ] **6. Laços e famílias.** Opinião e memória, amizade, rivalidade, traição em cascata, casamentos, nascimentos, envelhecimento. Replay exportável.
@@ -77,6 +77,20 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - **Sede sem item:** bebe-se de graça nos poços. A sede custa só tempo de caminhada, e por isso a posição dos poços importa.
 - **Uma doença por vez**, com duração sorteada. O remédio para o dano e encurta o que falta. Quem está de cama espera o curandeiro; sem curandeiro, vai buscar remédio sozinho.
 - **Estoque inicial maior:** o começo da primavera já era apertado. Com as necessidades novas tomando tempo, o aperto virava uma espiral (fome → humor → greve → mais fome).
+
+## Decisões tomadas na Fatia 3b
+
+- **Três necessidades novas, sem item:** lazer (cai trabalhando, sobe à toa e muito na taverna), companhia (sobe perto de gente acordada) e fé (sobe na missa ou rezando). Elas custam tempo, não estoque, menos a caneca da taverna e as velas da missa.
+- **Lugares de todos:** taverna e capela são plantas fixas do mapa, como o armazém. O sacerdote trabalha na capela (faz velas lá); não tem oficina.
+- **Missa em hora marcada** (manhã e noitinha, em dados). O sacerdote larga o que faz quando dá a hora; os fiéis com fé baixa vão um pouco antes. Sem sacerdote, só se reza sozinho (rende pouco).
+- **Cerveja da taverna só quando sobra:** se a cerveja está em falta no armazém, a noite na taverna fica sem caneca, para não tirar a cerveja dos viciados.
+- **Laços simples por enquanto:** um número por par (+1 por boa conversa, −1,5 por discussão), no máximo 10 por pessoa. Amizade e rivalidade são limiares. Opinião, memória de quem fez o quê e traição ficam para a Fatia 6. O briguento procura o rival quando perde a cabeça.
+- **Conforto = móveis da casa** (0 a 3), feitos pelo carpinteiro com tábuas e levados pelos moradores. Quebram com o tempo (em média 40 dias cada).
+- **Economia com folga:** as necessidades novas tiram ~7% do tempo de trabalho, e isso bastou para matar de fome quase todas as seeds, porque a produção estava calibrada para "mal dar conta". Agora a fome cai 0,85 por dia (era 1), o moinho mói bem mais rápido (3 moleiros bastam) e o forno rende 10 pães por fornada. A margem também servirá para guardas e soldados (Fatias 4 e 9), que não produzem.
+- **Fim da espiral do grão cru:** sem pão, todos comiam trigo cru até ficarem satisfeitos, e o grão cru rende 6× menos que o pão feito com ele: o celeiro sumia em dias. Agora só se come cru com a fome apertando (abaixo de 25%) e só o bastante para aguentar (até 30%).
+- **Bico no preparo de comida:** além de coleta, quem está sem trabalho pode ajudar no moinho, na padaria e no açougue (tag `alimento`). Isso dá elasticidade à cadeia da comida quando faltam moleiros ou padeiros. As cadeias especializadas (vidro, ferro, óculos) continuam dependendo do jogador.
+- **Velas rendem bem** (1 gordura → 6 velas), para a capela não tirar a gordura do sabão.
+- **Resultado em 12 seeds (um ano, sem tocar em nada):** 11 saudáveis (0 a 8 mortes ou partidas, forasteiros chegando, 3 a 35 crises). A seed 10, que antes da fatia morria inteira por falta de sabão e doença, agora mantém 75 de 100.
 
 ## Decisões adiadas de propósito
 

@@ -112,3 +112,7 @@ tr.group td { color: var(--accent); font-size: 11px; text-transform: uppercase; 
 #tab-gente .mood { display: inline-block; min-width: 26px; text-align: right; margin-right: 6px; font-variant-numeric: tabular-nums; color: var(--good); font-size: 12px; }
 #tab-gente .mood.mid { color: var(--accent); }
 #tab-gente .mood.bad { color: var(--bad); }
+
+.tie { padding: 1px 0; }
+.tie.friend::before { content: '♥ '; color: var(--good, #6cbf6c); }
+.tie.rival::before { content: '✖ '; color: var(--bad, #e0483c); }

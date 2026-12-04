@@ -14,12 +14,13 @@
 
   { "id": "colher_ervas", "profissao": "erveiro", "saidas": { "ervas": 3 }, "horas": 3, "estacoes": { "outono": 0.7, "inverno": 0.25 } },
   { "id": "fazer_carvao", "profissao": "carvoeiro", "entradas": { "tora": 3 }, "saidas": { "carvao": 2, "cinza": 1 }, "horas": 4.4 },
-  { "id": "moer_trigo", "profissao": "moleiro", "entradas": { "trigo": 8 }, "saidas": { "farinha": 8 }, "horas": 2.2 },
-  { "id": "assar_pao", "profissao": "padeiro", "entradas": { "farinha": 4, "tora": 1 }, "saidas": { "pao": 8, "cinza": 1 }, "horas": 2.8 },
+  { "id": "moer_trigo", "profissao": "moleiro", "entradas": { "trigo": 8 }, "saidas": { "farinha": 8 }, "horas": 1.2 },
+  { "id": "assar_pao", "profissao": "padeiro", "entradas": { "farinha": 4, "tora": 1 }, "saidas": { "pao": 10, "cinza": 1 }, "horas": 2.8 },
   { "id": "abater", "profissao": "acougueiro", "entradas": { "caca": 1 }, "saidas": { "carne": 5, "gordura": 1 }, "horas": 2.2 },
   { "id": "fermentar", "profissao": "cervejeiro", "entradas": { "cevada": 4 }, "saidas": { "cerveja": 6 }, "horas": 3.6 },
   { "id": "serrar", "profissao": "serrador", "entradas": { "tora": 2 }, "saidas": { "tabua": 3 }, "horas": 2.8 },
   { "id": "fazer_cabo", "profissao": "carpinteiro", "entradas": { "tabua": 1 }, "saidas": { "cabo": 2 }, "horas": 2.2 },
+  { "id": "fazer_movel", "profissao": "carpinteiro", "entradas": { "tabua": 2 }, "saidas": { "movel": 1 }, "horas": 4 },
   { "id": "fazer_armacao", "profissao": "carpinteiro", "entradas": { "tabua": 1 }, "saidas": { "armacao": 2 }, "horas": 4.4 },
   { "id": "fundir", "profissao": "fundidor", "entradas": { "minerio": 3, "carvao": 2 }, "saidas": { "ferro": 2, "cinza": 1 }, "horas": 5 },
   { "id": "forjar_machado", "profissao": "ferreiro", "entradas": { "ferro": 1, "cabo": 1, "carvao": 1 }, "saidas": { "machado": 1 }, "horas": 5 },
@@ -32,5 +33,6 @@
   { "id": "fazer_sabao", "profissao": "saboeiro", "entradas": { "gordura": 1, "cinza": 1 }, "saidas": { "sabao": 5 }, "horas": 3.6 },
   { "id": "tecer", "profissao": "tecelao", "entradas": { "la": 3 }, "saidas": { "tecido": 2 }, "horas": 5 },
   { "id": "costurar", "profissao": "alfaiate", "entradas": { "tecido": 2 }, "saidas": { "roupa": 1 }, "horas": 5 },
+  { "id": "fazer_velas", "profissao": "sacerdote", "entradas": { "gordura": 1 }, "saidas": { "vela": 6 }, "horas": 2.5 },
   { "id": "preparar_remedio", "profissao": "curandeiro", "entradas": { "ervas": 3 }, "saidas": { "remedio": 2 }, "horas": 3 }
 ]

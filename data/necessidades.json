@@ -4,7 +4,7 @@
     "nome": "Fome",
     "satisfeitoPor": "comer",
     "universal": true,
-    "decaimentoPorDia": 1.0,
+    "decaimentoPorDia": 0.85,
     "critico": 0.15,
     "danoSaudePorDia": 0.2,
     "multProducaoCritico": 0.6,
@@ -79,5 +79,41 @@
     "humorLimiar": 0.5,
     "humorPeso": 18,
     "humorTexto": "Sem cerveja"
+  },
+  {
+    "id": "lazer",
+    "nome": "Lazer",
+    "satisfeitoPor": "lazer",
+    "universal": true,
+    "decaimentoPorDia": 0.25,
+    "critico": 0.05,
+    "danoSaudePorDia": 0,
+    "humorLimiar": 0.3,
+    "humorPeso": 8,
+    "humorTexto": "Entediado"
+  },
+  {
+    "id": "companhia",
+    "nome": "Companhia",
+    "satisfeitoPor": "companhia",
+    "universal": true,
+    "decaimentoPorDia": 0.5,
+    "critico": 0.05,
+    "danoSaudePorDia": 0,
+    "humorLimiar": 0.3,
+    "humorPeso": 8,
+    "humorTexto": "Sozinho"
+  },
+  {
+    "id": "fe",
+    "nome": "Fé",
+    "satisfeitoPor": "fe",
+    "universal": true,
+    "decaimentoPorDia": 0.12,
+    "critico": 0.05,
+    "danoSaudePorDia": 0,
+    "humorLimiar": 0.3,
+    "humorPeso": 8,
+    "humorTexto": "Precisa rezar"
   }
 ]

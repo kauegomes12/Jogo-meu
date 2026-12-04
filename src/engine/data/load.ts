@@ -165,6 +165,7 @@ export function loadGameData(raw: RawData): GameData {
         case 'multDecaimento':
         case 'multConsumo':
         case 'evitaSair':
+        case 'semNecessidade':
           needNec(e.necessidade, where);
           break;
         case 'necessidadeExtra':

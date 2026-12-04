@@ -69,7 +69,8 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
       what = ` — ${esc(itemName(data, out))}${rp && rp.id !== c.profession ? ` (como ${esc(rp.nome.toLowerCase())})` : ''}`;
     }
     if (c.task.target !== undefined) {
-      what += ` — ${civLink(state.civs.find((o) => o.id === c.task!.target))}`;
+      const who = state.civs.find((o) => o.id === c.task!.target);
+      if (who) what += ` — ${civLink(who)}`;
     }
     doing = `<div><b>${esc(action)}</b>${what}</div><div class="why">porque ${esc(why)}</div>`;
   }
@@ -91,7 +92,8 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
     flags.push(`<div class="flag sick">Doente: ${esc(d?.nome ?? c.disease.id)} ${c.disease.treated ? '(tratada, melhorando)' : '(sem tratamento)'}</div>`);
   }
   if (c.inspiredUntil !== undefined) flags.push('<div class="flag good">Inspirado: trabalha bem mais rápido</div>');
-  const parts = moodParts(data, mods, c)
+  const house = state.buildings.find((b) => b.id === c.home);
+  const parts = moodParts(data, mods, c, house?.kind === 'casa' ? (house.comfort ?? 0) : undefined)
     .filter((p) => Math.abs(p.value) >= 0.5)
     .sort((a, b) => a.value - b.value)
     .map((p) => `<div class="mp ${p.value < 0 ? 'neg' : 'pos'}"><span>${esc(p.label)}</span><b>${p.value > 0 ? '+' : ''}${Math.round(p.value)}</b></div>`)
@@ -128,7 +130,17 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
     }
   }
 
-  const home = state.buildings.find((b) => b.id === c.home);
+  const home = house;
+  const soc = data.config.social;
+  const ties = c.ties
+    .filter((t) => t.v >= soc.amizade || t.v <= soc.rivalidade)
+    .sort((a, b) => b.v - a.v)
+    .map((t) => {
+      const o = state.civs.find((x) => x.id === t.id);
+      const gone = o && !o.alive ? (o.departed !== undefined ? ' (foi embora)' : ' (morreu)') : '';
+      return `<div class="tie ${t.v > 0 ? 'friend' : 'rival'}">${t.v > 0 ? 'Amigo' : 'Rival'}: ${civLink(o)}${gone}</div>`;
+    })
+    .join('');
   const mates = home?.residents.filter((r) => r !== c.id).map((r) => civLink(state.civs.find((o) => o.id === r))) ?? [];
 
   return `
@@ -145,12 +157,15 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
     ${missing.length ? `<div class="sub" style="color:var(--bad)">${missing.join(' · ')}</div>` : ''}
     <h3>Em casa</h3>
     <div>Despensa: ${stockList(data, c.stash)}</div>
-    <div>Lenha: ${home ? home.fuel.toFixed(1) : '?'} · mora com ${mates.length ? mates.join(', ') : 'ninguém'}</div>`;
+    <div>Lenha: ${home ? home.fuel.toFixed(1) : '?'} · móveis ${home?.comfort ?? 0}/${data.config.conforto.moveisPorCasa} · mora com ${mates.length ? mates.join(', ') : 'ninguém'}</div>
+    <h3>Amigos e rivais</h3>
+    ${ties || '<div class="empty">ninguém ainda — laços nascem de conversas</div>'}`;
 }
 
 const GROUPS: [string, string[]][] = [
   ['Comida e bebida', ['comida', 'bebida']],
   ['Lenha, higiene e remédio', ['combustivel', 'higiene', 'remedio']],
+  ['Casa e capela', ['mobilia', 'culto']],
   ['Bens duráveis', ['ferramenta', 'vestuario', 'acessorio']],
   ['Insumos', ['insumo']],
   ['Matérias-primas', ['bruto']],

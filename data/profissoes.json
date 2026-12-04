@@ -7,9 +7,9 @@
   { "id": "areeiro", "nome": "Areeiro", "cor": "#e8d9a8", "tags": ["coleta", "pesado"], "local": "areia" },
   { "id": "erveiro", "nome": "Erveiro", "cor": "#6db35a", "tags": ["coleta"], "local": "floresta" },
   { "id": "carvoeiro", "nome": "Carvoeiro", "oficina": "Carvoaria", "cor": "#2b2b2b", "tags": ["sujo", "ar_ruim"] },
-  { "id": "moleiro", "nome": "Moleiro", "oficina": "Moinho", "cor": "#d9cfb8", "tags": [] },
-  { "id": "padeiro", "nome": "Padeiro", "oficina": "Padaria", "cor": "#c98a3c", "tags": [] },
-  { "id": "acougueiro", "nome": "Açougueiro", "oficina": "Açougue", "cor": "#a8323e", "tags": ["sujo"], "ferramenta": "faca" },
+  { "id": "moleiro", "nome": "Moleiro", "oficina": "Moinho", "cor": "#d9cfb8", "tags": ["alimento"] },
+  { "id": "padeiro", "nome": "Padeiro", "oficina": "Padaria", "cor": "#c98a3c", "tags": ["alimento"] },
+  { "id": "acougueiro", "nome": "Açougueiro", "oficina": "Açougue", "cor": "#a8323e", "tags": ["sujo", "alimento"], "ferramenta": "faca" },
   { "id": "cervejeiro", "nome": "Cervejeiro", "oficina": "Cervejaria", "cor": "#b5751c", "tags": [] },
   { "id": "serrador", "nome": "Serrador", "oficina": "Serraria", "cor": "#9c6b3f", "tags": ["pesado"], "ferramenta": "machado" },
   { "id": "carpinteiro", "nome": "Carpinteiro", "oficina": "Carpintaria", "cor": "#b98a5a", "tags": ["fino"], "ferramenta": "martelo" },
@@ -20,5 +20,6 @@
   { "id": "saboeiro", "nome": "Saboeiro", "oficina": "Saboaria", "cor": "#c7a6e0", "tags": [] },
   { "id": "tecelao", "nome": "Tecelão", "oficina": "Tecelagem", "cor": "#d67fb0", "tags": ["fino"] },
   { "id": "alfaiate", "nome": "Alfaiate", "oficina": "Alfaiataria", "cor": "#9b4fb3", "tags": ["fino"] },
-  { "id": "curandeiro", "nome": "Curandeiro", "oficina": "Casa do curandeiro", "cor": "#e8f0f0", "tags": ["fino", "cura"] }
+  { "id": "curandeiro", "nome": "Curandeiro", "oficina": "Casa do curandeiro", "cor": "#e8f0f0", "tags": ["fino", "cura"] },
+  { "id": "sacerdote", "nome": "Sacerdote", "cor": "#f0e6c8", "tags": ["fino", "fe"] }
 ]

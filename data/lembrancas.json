@@ -20,5 +20,12 @@
   { "id": "foi_tratado", "nome": "Foi bem cuidado pelo curandeiro", "valor": 6, "dias": 3 },
   { "id": "curou_alguem", "nome": "Curou um doente", "valor": 6, "dias": 2, "pilha": 2 },
   { "id": "chegou_vila", "nome": "Recomeço num vilarejo novo", "valor": 12, "dias": 6 },
-  { "id": "inspirado", "nome": "Inspirado", "valor": 8, "dias": 2 }
+  { "id": "inspirado", "nome": "Inspirado", "valor": 8, "dias": 2 },
+  { "id": "boa_conversa", "nome": "Teve uma boa conversa", "valor": 3, "dias": 1, "pilha": 3 },
+  { "id": "conversa_amigo", "nome": "Conversou com um amigo", "valor": 6, "dias": 1 },
+  { "id": "discussao", "nome": "Discutiu com alguém", "valor": -4, "dias": 2, "pilha": 2 },
+  { "id": "amigo_morreu", "nome": "Um amigo morreu", "valor": -15, "dias": 6, "pilha": 2 },
+  { "id": "noite_taverna", "nome": "Passou a noite na taverna", "valor": 4, "dias": 1 },
+  { "id": "missa", "nome": "Foi à missa", "valor": 5, "dias": 1 },
+  { "id": "missa_com_velas", "nome": "Foi a uma missa bonita, com velas", "valor": 8, "dias": 1 }
 ]

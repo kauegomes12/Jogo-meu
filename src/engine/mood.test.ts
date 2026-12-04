@@ -64,7 +64,9 @@ describe('humor, crises e doenças', () => {
     const n = sim.state.civs.length;
     const tpd = sim.ctx.data.config.tempo.ticksPorDia;
     for (let d = 0; d < 12; d++) {
+      // Condições boas garantidas: todos contentes e comida sobrando.
       for (const c of sim.state.civs) c.mood = 90;
+      sim.state.settlements[0]!.stock.pao = 3000;
       runTicks(sim, tpd);
     }
     expect(sim.state.civs.length).toBeGreaterThan(n);

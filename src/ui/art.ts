@@ -252,6 +252,8 @@ const WALL: Record<string, [string, string, string]> = {
   casa: ['#8a5c34', '#a8784a', '#5b3b20'],
   oficina: ['#7d7a72', '#9c9890', '#4f4c46'],
   armazem: ['#6e4a2a', '#8c6238', '#43301b'],
+  taverna: ['#7a4426', '#9a5c36', '#4a2814'],
+  capela: ['#b4ada0', '#d6d0c4', '#7a7468'],
 };
 
 function wall(g: CanvasRenderingContext2D, tx: number, ty: number, kind: string, isWall: (x: number, y: number) => boolean, season: Season): void {
@@ -259,7 +261,7 @@ function wall(g: CanvasRenderingContext2D, tx: number, ty: number, kind: string,
   const X = tx * T;
   const Y = ty * T;
   rect(g, X, Y, T, T, fill);
-  if (kind === 'oficina') {
+  if (kind === 'oficina' || kind === 'capela') {
     // Pedras.
     for (let j = 0; j < T; j += 4) for (let i = (j / 4) % 2 ? 0 : 4; i < T; i += 8) rect(g, X + i, Y + j, 1, 4, dark);
     for (let j = 3; j < T; j += 4) rect(g, X, Y + j, T, 1, dark);
@@ -408,6 +410,35 @@ function drawFurniture(g: CanvasRenderingContext2D, f: Furniture, p: BuildingPla
       break;
     case 'estacao':
       drawStation(g, X, Y, STATION_ART[p.profession ?? ''] ?? 'bancada');
+      break;
+    case 'balcao':
+      rect(g, X, Y + 3, 16, 11, '#2e1d10');
+      rect(g, X, Y + 4, 16, 5, '#a8784a');
+      rect(g, X, Y + 9, 16, 4, '#6e4a2a');
+      if (v > 0.5) {
+        // Caneca em cima do balcão.
+        rect(g, X + 5, Y + 1, 4, 4, '#2e1d10');
+        rect(g, X + 6, Y + 2, 2, 2, '#e8c070');
+      }
+      break;
+    case 'banco':
+      rect(g, X + 1, Y + 6, 14, 5, '#2e1d10');
+      rect(g, X + 2, Y + 7, 12, 2, '#9a6e44');
+      rect(g, X + 2, Y + 11, 2, 3, '#2e1d10');
+      rect(g, X + 12, Y + 11, 2, 3, '#2e1d10');
+      break;
+    case 'altar':
+      rect(g, X + 1, Y + 2, 14, 12, '#2a2622');
+      rect(g, X + 2, Y + 3, 12, 10, '#e8e2d4');
+      rect(g, X + 2, Y + 3, 12, 2, '#b8323e');
+      rect(g, X + 7, Y + 6, 2, 6, '#d4a83a');
+      rect(g, X + 5, Y + 8, 6, 2, '#d4a83a');
+      break;
+    case 'castical':
+      rect(g, X + 6, Y + 6, 4, 8, '#2a2622');
+      rect(g, X + 7, Y + 7, 2, 6, '#d4a83a');
+      rect(g, X + 7, Y + 3, 2, 4, '#f4f0e6');
+      rect(g, X + 7, Y + 1, 2, 2, '#f2c94a');
       break;
   }
 }
@@ -710,6 +741,8 @@ export function pawnSprite(look: Look, dir: Dir, frame: number): HTMLCanvasEleme
 const ICONS: Record<string, { rows: string[]; pal: Record<string, string> }> = {
   ervas: { rows: ['........', '..G..G..', '.GLG.GL.', '..GGGG..', '...GG.G.', '...B....', '...B....', '........'], pal: { G: '#3e8a3a', L: '#7cc46a', B: '#6a4a2a' } },
   remedio: { rows: ['...OO...', '...CC...', '..OOOO..', '.OGGGGO.', '.OGWGGO.', '.OGGGGO.', '..OOOO..', '........'], pal: { O: '#2a3a2a', C: '#a8743a', G: '#5fae6a', W: '#d8f4dc' } },
+  movel: { rows: ['........', '.OOOOOO.', '.OWWWWO.', '.OOOOOO.', '.OWWWWO.', '.OOOOOO.', '.O....O.', '........'], pal: { O: '#3a2614', W: '#b08050' } },
+  vela: { rows: ['...Y....', '...F....', '..OWO...', '..OWO...', '..OWO...', '..OWO...', '.OOOOO..', '........'], pal: { Y: '#f2c94a', F: '#e0702c', O: '#5a4a3a', W: '#f4f0e6' } },
   agua: { rows: ['...O....', '..OBO...', '.OBBBO..', 'OBBWBBO.', 'OBBBWBO.', 'OBBBBBO.', '.OOOOO..', '........'], pal: { O: '#1a2a4a', B: '#4f8fd8', W: '#cfe6ff' } },
   pao: { rows: ['........', '..OOOO..', '.OTTTTO.', 'OTLTLTTO', 'OTTTTTTO', 'ODDDDDDO', '.OOOOOO.', '........'], pal: { O: '#4a2e14', T: '#cf9a52', L: '#ecc98a', D: '#a8733a' } },
   carne: { rows: ['........', '..OOOO..', '.ORRRRO.', 'ORrRRRWO', 'ORRRRRWO', '.ORRRWO.', '..OOOO..', '........'], pal: { O: '#4a1414', R: '#b8404a', r: '#e07a80', W: '#efe3d0' } },

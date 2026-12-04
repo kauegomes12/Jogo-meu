@@ -19,7 +19,7 @@ export type ChaoId = (typeof Chao)[keyof typeof Chao];
 
 export const Obj = { Nada: 0, Arvore: 1, Rocha: 2, Minerio: 3, Arbusto: 4, Poco: 5 } as const;
 
-export type PlanKind = 'armazem' | 'oficina' | 'casa';
+export type PlanKind = 'armazem' | 'oficina' | 'casa' | 'taverna' | 'capela';
 
 export interface Point {
   x: number;
@@ -42,7 +42,7 @@ export interface BuildingPlan {
   door: Point;
   /** Onde se fica para trabalhar ou mexer no estoque. */
   spot: Point;
-  /** Lugares de dormir (casas). */
+  /** Lugares de dormir (casas) ou de sentar (taverna, capela). */
   beds: Point[];
   furniture: Furniture[];
 }
@@ -69,15 +69,17 @@ export interface PlanRequest {
   profession?: string;
 }
 
-const SIZES: Record<PlanKind, [number, number]> = { armazem: [8, 6], oficina: [6, 5], casa: [6, 5] };
+const SIZES: Record<PlanKind, [number, number]> = { armazem: [8, 6], oficina: [6, 5], casa: [6, 5], taverna: [8, 6], capela: [7, 7] };
 
 export const idx = (m: LocalMap, x: number, y: number) => y * m.size + x;
 export const inMap = (m: LocalMap, x: number, y: number) => x >= 0 && y >= 0 && x < m.size && y < m.size;
 
 /** Lista de construções que a vila inicial precisa (depende só dos dados). */
 export function villageRequests(data: GameData): PlanRequest[] {
-  const out: PlanRequest[] = [{ kind: 'armazem' }];
-  for (const p of data.profissoes) if (!p.local) out.push({ kind: 'oficina', profession: p.id });
+  // O ofício da fé (sacerdote) trabalha na capela, não numa oficina.
+  const priest = data.profissoes.find((p) => p.tags.includes('fe'));
+  const out: PlanRequest[] = [{ kind: 'armazem' }, { kind: 'taverna' }, priest ? { kind: 'capela', profession: priest.id } : { kind: 'capela' }];
+  for (const p of data.profissoes) if (!p.local && p !== priest) out.push({ kind: 'oficina', profession: p.id });
   const [minH, maxH] = data.config.populacao.moradoresPorCasa;
   const houses = Math.ceil(data.config.populacao.inicial / ((minH + maxH) / 2)) + data.mundo.local.casasSobrando;
   for (let i = 0; i < houses; i++) out.push({ kind: 'casa' });
@@ -432,6 +434,37 @@ function furnish(req: PlanRequest, x0: number, y0: number, w: number, h: number,
     furniture.push({ k: 'caixote', x: ix + iw - 1, y: backY });
     furniture.push({ k: 'barril', x: ix + iw - 1, y: frontY });
     spot = { x: sx, y: backY + (doorBottom ? 1 : -1) };
+  } else if (req.kind === 'taverna') {
+    // Balcão no fundo, barris nos cantos; mesas com bancos no meio.
+    for (let i = 1; i < iw - 1; i++) furniture.push({ k: 'balcao', x: ix + i, y: backY });
+    furniture.push({ k: 'barril', x: ix, y: backY }, { k: 'barril', x: ix + iw - 1, y: backY });
+    const dir = doorBottom ? 1 : -1;
+    for (let r = 1; r < ih - 1; r++) {
+      const y = backY + dir * r;
+      for (let i = 0; i < iw; i++) {
+        if (i % 3 === 1) furniture.push({ k: 'mesa', x: ix + i, y });
+        else {
+          furniture.push({ k: 'banco', x: ix + i, y });
+          beds.push({ x: ix + i, y });
+        }
+      }
+    }
+    spot = { x: ix + (iw >> 1), y: backY + dir };
+  } else if (req.kind === 'capela') {
+    // Altar no fundo, no meio; fileiras de bancos de frente para ele, com corredor central.
+    const dir = doorBottom ? 1 : -1;
+    const mid = ix + (iw >> 1);
+    furniture.push({ k: 'altar', x: mid, y: backY });
+    furniture.push({ k: 'castical', x: mid - 1, y: backY }, { k: 'castical', x: mid + 1, y: backY });
+    for (let r = 2; r < ih; r++) {
+      const y = backY + dir * r;
+      for (let x = ix; x < ix + iw; x++) {
+        if (x === mid) continue;
+        furniture.push({ k: 'banco', x, y });
+        beds.push({ x, y });
+      }
+    }
+    spot = { x: mid, y: backY + dir };
   } else {
     for (let i = 0; i < iw; i++) {
       if (i === iw >> 1) continue;

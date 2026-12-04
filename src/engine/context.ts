@@ -34,6 +34,10 @@ export interface Mods {
   /** Somado ao limiar de crise (positivo = perde a cabeça mais cedo). */
   crisisThreshold: number;
   crisisWeight: Record<string, number>;
+  /** Necessidades que a pessoa não tem (ex.: cético e fé). */
+  noNeeds: string[];
+  /** Multiplicador da chance de uma conversa virar discussão. */
+  quarrel: number;
 }
 
 export interface Ctx {
@@ -53,6 +57,7 @@ export function computeMods(traits: string[], data: GameData): Mods {
     requires: [], health: 1, speed: 1, learn: 1, wear: 1, waste: 0,
     pantryDays: data.config.economia.despensaDias, hoardItems: 0, durability: 1, impulses: [],
     moodBase: 0, moodTraits: [], crisisThreshold: 0, crisisWeight: {},
+    noNeeds: [], quarrel: 1,
   };
   for (const tid of traits) {
     const t = data.traco.get(tid);
@@ -120,6 +125,12 @@ export function computeMods(traits: string[], data: GameData): Mods {
           break;
         case 'pesoCrise':
           m.crisisWeight[e.crise] = (m.crisisWeight[e.crise] ?? 1) * e.valor;
+          break;
+        case 'semNecessidade':
+          if (!m.noNeeds.includes(e.necessidade)) m.noNeeds.push(e.necessidade);
+          break;
+        case 'multDiscussao':
+          m.quarrel *= e.valor;
           break;
       }
     }

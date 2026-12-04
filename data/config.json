@@ -4,7 +4,8 @@
     "ticksPorDia": 600,
     "diasPorEstacao": 10,
     "horaAcordar": 0.25,
-    "horaDormir": 0.9
+    "horaDormir": 0.9,
+    "horaLazer": 0.72
   },
   "populacao": {
     "inicial": 100,
@@ -23,7 +24,7 @@
       "minerador": 4,
       "areeiro": 2,
       "carvoeiro": 3,
-      "moleiro": 4,
+      "moleiro": 3,
       "padeiro": 9,
       "acougueiro": 4,
       "cervejeiro": 2,
@@ -37,7 +38,8 @@
       "tecelao": 3,
       "alfaiate": 2,
       "erveiro": 2,
-      "curandeiro": 1
+      "curandeiro": 1,
+      "sacerdote": 1
     },
     "chancePosseInicial": {
       "roupa": 0.85,
@@ -69,8 +71,8 @@
     "despensaDias": 1,
     "capacidadeCarga": 24,
     "estoqueInicial": {
-      "pao": 1300,
-      "carne": 400,
+      "pao": 1500,
+      "carne": 450,
       "tora": 160,
       "carvao": 40,
       "trigo": 350,
@@ -97,7 +99,9 @@
       "faca": 1,
       "oculos": 2,
       "remedio": 12,
-      "ervas": 6
+      "ervas": 6,
+      "movel": 6,
+      "vela": 10
     },
     "combustivelInicialCasa": 6
   },
@@ -124,7 +128,18 @@
     "chanceFlagrante": 0.35,
     "limiarFomeRoubo": 0.3,
     "limiarFomeDoacao": 0.2,
-    "intervaloEventoCivilDias": 3
+    "intervaloEventoCivilDias": 3,
+    "intervaloConversa": 20,
+    "raioConversa": 2.5,
+    "ganhoCompanhiaPorDia": 3,
+    "chanceConversa": 0.05,
+    "chanceDiscussao": 0.08,
+    "amizade": 3,
+    "rivalidade": -3,
+    "maxLacos": 10,
+    "ganhoLazerPorDia": 1.5,
+    "ganhoLazerTaverna": 6,
+    "cervejaTavernaPorPessoaDia": 0.15
   },
   "humor": {
     "base": 55,
@@ -143,5 +158,21 @@
     "diasComidaMin": 5,
     "chancePorDia": 0.35,
     "maxPopulacao": 120
+  },
+  "conforto": {
+    "moveisPorCasa": 3,
+    "diasQuebraMovel": 40,
+    "humorBase": -3,
+    "humorPorMovel": 3
+  },
+  "fe": {
+    "ganhoMissa": 0.8,
+    "ganhoMissaSemVela": 0.55,
+    "ganhoRezaSozinho": 0.3,
+    "horasMissa": [
+      0.3,
+      0.75
+    ],
+    "duracaoMissaDias": 0.06
   }
 }

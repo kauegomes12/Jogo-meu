@@ -7,6 +7,7 @@ import { findPath } from './path';
 import { dailyConsumption, hasNeed, possessionOf, seasonMult, workSpeed } from './economy';
 import { emit, emitThrottled } from './events';
 import { applyTreatment, injure, treatedBy } from './health';
+import { itemOfCategory } from './community';
 import { onCivGone, remember } from './mood';
 import { distance, isAtHome } from './needs';
 import { coldNow } from './calendar';
@@ -150,7 +151,8 @@ function eatRaw(state: SimState, ctx: Ctx, civ: Civ, s: Stock): void {
   const consume = modsOf(ctx, civ).consume.fome ?? 1;
   let eaten = 0;
   let last = '';
-  while ((civ.needs.fome ?? 1) < 0.6) {
+  // Só o bastante para aguentar: grão cru rende muito menos do que o pão feito com ele.
+  while ((civ.needs.fome ?? 1) < 0.3) {
     const raw = Object.keys(s).filter((k) => (ctx.data.item.get(k)?.emergencia ?? 0) > 0 && s[k]! > 0);
     if (raw.length === 0) break;
     raw.sort((a, b) => s[b]! - s[a]! || (a < b ? -1 : 1));
@@ -484,6 +486,51 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       delete civ.crisis;
       emit(state, 'foi_embora', [civ.id]);
       onCivGone(state, ctx, civ, 'partida');
+      return true;
+    }
+
+    case 'tavern': {
+      // Noite na taverna. Se a cerveja não está em falta, bebe uma caneca (quem é viciado mata a vontade).
+      moveAll(civ.carried, s.stock);
+      remember(state, ctx, civ, 'noite_taverna');
+      if ((s.shortage.cerveja ?? 0) < 0.5 && take(s.stock, 'cerveja', 1) > 0) {
+        const n = data.necessidade.get('bebida');
+        if (n && hasNeed(ctx, civ, 'bebida')) civ.needs.bebida = Math.min(1, (civ.needs.bebida ?? 0) + (n.restauraPorUnidade ?? 0.5));
+        remember(state, ctx, civ, 'bebeu');
+      }
+      return true;
+    }
+
+    case 'startMass': {
+      const chapel = civ.task?.target !== undefined ? ctx.buildingById.get(civ.task.target) : undefined;
+      if (!chapel || chapel.mass) return false;
+      const vela = itemOfCategory(data, 'culto');
+      const candles = vela !== undefined && take(s.stock, vela, 2) > 0;
+      const tpd = data.config.tempo.ticksPorDia;
+      chapel.mass = { until: state.tick + Math.round(data.config.fe.duracaoMissaDias * tpd), priest: civ.id, candles, n: 0 };
+      return true;
+    }
+
+    case 'pray': {
+      // Na missa (ou logo depois dela) a fé enche muito; rezando sozinho, um pouco.
+      const fe = data.config.fe;
+      const chapel = civ.task?.target !== undefined ? ctx.buildingById.get(civ.task.target) : undefined;
+      const mass = chapel?.mass;
+      let gain = fe.ganhoRezaSozinho;
+      if (mass && state.tick <= mass.until + 10) {
+        gain = mass.candles ? fe.ganhoMissa : fe.ganhoMissaSemVela;
+        mass.n++;
+        remember(state, ctx, civ, mass.candles ? 'missa_com_velas' : 'missa');
+      }
+      if (civ.needs.fe !== undefined) civ.needs.fe = Math.min(1, civ.needs.fe + gain);
+      return true;
+    }
+
+    case 'furnish': {
+      const home = ctx.buildingById.get(civ.home);
+      const furn = itemOfCategory(data, 'mobilia');
+      if (!home || !furn || take(civ.stash, furn, 1) <= 0) return false;
+      home.comfort = Math.min(data.config.conforto.moveisPorCasa, (home.comfort ?? 0) + 1);
       return true;
     }
   }

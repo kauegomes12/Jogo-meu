@@ -36,6 +36,11 @@ export function burnHouseFuel(state: SimState, ctx: Ctx): void {
   }
 }
 
+export function inTavern(ctx: Ctx, civ: Civ): boolean {
+  const b = civ.task?.target !== undefined ? ctx.buildingById.get(civ.task.target) : undefined;
+  return !!b && b.kind === 'taverna' && isInside(ctx, b, civ.x, civ.y);
+}
+
 export function houseIsWarm(b: Building): boolean {
   return b.fuel > 0;
 }
@@ -71,6 +76,20 @@ export function updateNeeds(state: SimState, ctx: Ctx, civ: Civ): void {
         }
         break;
       }
+      case 'lazer': {
+        // Dormindo não muda; à toa (ou na taverna) descansa a cabeça; trabalhando, cansa dela.
+        if (sleeping) break;
+        const a = civ.task?.action;
+        if (a === 'ocioso' || a === 'ficar_em_casa' || a === 'lazer' || a === 'bebedeira') {
+          const soc = config.social;
+          v += (soc.ganhoLazerPorDia + (a === 'lazer' && inTavern(ctx, civ) ? soc.ganhoLazerTaverna : 0)) / tpd;
+        } else v -= (n.decaimentoPorDia * mult) / tpd;
+        break;
+      }
+      case 'companhia':
+        // Ganha-se perto de gente (social.ts); dormindo não se sente falta.
+        if (!sleeping) v -= (n.decaimentoPorDia * mult) / tpd;
+        break;
       default:
         v -= (n.decaimentoPorDia * mult) / tpd;
     }

@@ -74,7 +74,8 @@ data/          JSON do jogo: mundo, config (balanceamento), itens, profissões, 
 src/engine/    motor puro: rng, noise, world (terreno do mundo), site (local do vilarejo),
                local (mapa de perto: chão, construções, móveis), path (A*), init (fundação),
                sim (tick), needs, mood (humor, lembranças, crises), health (doenças),
-               population (forasteiros), ai (utilidade), exec (tarefas), economy (metas e receitas),
+               population (forasteiros), social (conversas, laços), community (taverna, capela, móveis),
+               ai (utilidade), exec (tarefas), economy (metas e receitas),
                data/ (schemas)
 src/text/      formatação de textos do log (pura; usada pela UI e pelas ferramentas)
 src/worker/    laço de tempo + mensagens UI <-> motor

@@ -62,7 +62,7 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
   const rng = createRng('sim:' + seed);
   const cfg = data.config;
   const state: SimState = {
-    version: 3, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1, settlements: [], buildings: [], civs: [], events: [],
+    version: 4, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1, settlements: [], buildings: [], civs: [], events: [],
     eventCount: 0, eventsByType: {}, produced: {}, felled: [], commandLog: [],
   };
   const newId = () => state.nextId++;
@@ -72,7 +72,10 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
   local.plans.forEach((p, plan) => {
     const b: Building = { id: newId(), kind: p.kind, settlement: sId, plan, residents: [], fuel: 0, ash: 0 };
     if (p.profession) b.profession = p.profession;
-    if (p.kind === 'casa') b.fuel = cfg.economia.combustivelInicialCasa;
+    if (p.kind === 'casa') {
+      b.fuel = cfg.economia.combustivelInicialCasa;
+      b.comfort = Math.floor(nextFloat(rng) * 3);
+    }
     state.buildings.push(b);
   });
   const store = state.buildings.find((b) => b.kind === 'armazem')!;
@@ -160,7 +163,7 @@ export function createCiv(
   const mods = computeMods(p.traits, data);
   const needs: Record<string, number> = {};
   for (const nd of data.necessidades) {
-    if (nd.universal || mods.extraNeeds.includes(nd.id)) needs[nd.id] = 0.6 + 0.4 * nextFloat(rng);
+    if ((nd.universal || mods.extraNeeds.includes(nd.id)) && !mods.noNeeds.includes(nd.id)) needs[nd.id] = 0.6 + 0.4 * nextFloat(rng);
   }
   needs.calor = 1;
   const possessions: Civ['possessions'] = [];
@@ -184,6 +187,6 @@ export function createCiv(
     id: state.nextId++, name: p.name, sex: p.sex, settlement: state.settlements[0]!.id, home, alive: true,
     x: 0, y: 0, profession, passion, traits: p.traits, skills, needs, health: 1,
     stash: { pao: 2 }, carried: {}, possessions, task: null, lastEvent: {}, flags: {},
-    mood: cfg.humor.base + mods.moodBase, memories: [],
+    mood: cfg.humor.base + mods.moodBase, memories: [], ties: [],
   };
 }

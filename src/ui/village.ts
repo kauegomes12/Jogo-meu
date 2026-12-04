@@ -169,6 +169,15 @@ export class VillageView {
     const p = this.local?.plans[plan];
     if (!p) return '';
     if (p.kind === 'armazem') return 'Armazém comunitário';
+    if (p.kind === 'taverna') {
+      const b = state.buildings.find((x) => x.plan === plan);
+      const n = b ? state.civs.filter((c) => c.alive && c.task?.action === 'lazer' && c.task.target === b.id).length : 0;
+      return n > 0 ? `Taverna · ${n} ${n === 1 ? 'pessoa' : 'pessoas'}` : 'Taverna';
+    }
+    if (p.kind === 'capela') {
+      const b = state.buildings.find((x) => x.plan === plan);
+      return b?.mass ? `Capela · missa agora${b.mass.candles ? ', com velas' : ''}` : 'Capela';
+    }
     if (p.kind === 'oficina') {
       const prof = this.data.profissao.get(p.profession ?? '');
       return prof?.oficina ?? `Oficina (${prof?.nome ?? '?'})`;
@@ -177,7 +186,7 @@ export class VillageView {
     const first = b?.residents.map((id) => state.civs.find((c) => c.id === id)).find((c) => c);
     if (!first) return 'Casa vazia';
     const surname = first.name.split(' ').slice(-1)[0];
-    return `Casa dos ${surname}`;
+    return `Casa dos ${surname} · móveis ${b?.comfort ?? 0}/${this.data.config.conforto.moveisPorCasa}`;
   }
 
   private lookFor(c: Civ): Look {

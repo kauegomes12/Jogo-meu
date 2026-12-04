@@ -14,6 +14,8 @@ import { createInitialState } from './init';
 import { remember } from './mood';
 import { afraidToGoOut, burnHouseFuel, rollImpulses, updateNeeds } from './needs';
 import { checkImmigration } from './population';
+import { updateSocial } from './social';
+import { updateCommunity } from './community';
 import { foodValue, fuelValue, get } from './stock';
 import type { Civ, Command, SimState } from './types';
 import { generateLocalMap } from './local';
@@ -83,6 +85,12 @@ function shouldInterrupt(sim: Simulation, civ: Civ): boolean {
     if (get(civ.stash, 'cerveja') > 0 || get(s.stock, 'cerveja') > 0) return true;
   }
   if (t.action === 'ocioso' && isNight(sim.state.tick, data.config)) return true;
+  // Hora da missa: o sacerdote larga o que fazia (só no tick em que os fiéis começam a ir).
+  if (data.profissao.get(civ.profession)?.tags.includes('fe') && !civ.crisis &&
+      !['dormir', 'celebrar', 'tratar', 'repousar', 'beber_agua'].includes(t.action)) {
+    const tpd = data.config.tempo.ticksPorDia;
+    if (data.config.fe.horasMissa.some((h) => sim.state.tick % tpd === Math.round((h - 0.04) * tpd))) return true;
+  }
   // Quem tem medo de sair (ex.: sente-se sujo) corre para casa.
   if (afraidToGoOut(sim.ctx, civ) && !['lavar', 'ficar_em_casa', 'comer', 'dormir', 'aquecer', 'beber_agua', 'tratar', 'repousar'].includes(t.action)) return true;
   return false;
@@ -125,6 +133,8 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
   }
   burnHouseFuel(state, ctx);
   checkImmigration(state, ctx);
+  updateCommunity(state, ctx);
+  updateSocial(state, ctx);
   // Árvores rebrotam (a lista está em ordem de rebrota).
   while (state.felled.length > 0 && state.felled[0]!.until <= state.tick) {
     ctx.felled.delete(state.felled.shift()!.i);

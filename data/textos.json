@@ -28,7 +28,11 @@
     "isolar": "Isolado, chorando",
     "brigar": "Brigando",
     "comilanca": "Devorando comida",
-    "ir_embora": "Indo embora do vilarejo"
+    "ir_embora": "Indo embora do vilarejo",
+    "lazer": "Na taverna",
+    "rezar": "Rezando na capela",
+    "celebrar": "Celebrando missa",
+    "mobiliar": "Levando um móvel para casa"
   },
   "motivos": {
     "noite": "é noite",
@@ -56,7 +60,11 @@
     "doente": "está doente",
     "curandeiro": "alguém está doente",
     "crise": "está em crise",
-    "tomar_remedio": "precisa de remédio"
+    "tomar_remedio": "precisa de remédio",
+    "tedio": "está entediado",
+    "fe": "precisa rezar",
+    "missa": "é hora da missa",
+    "casa_vazia": "a casa está sem móveis"
   },
   "eventos": {
     "estacao": {
@@ -213,6 +221,22 @@
     },
     "curou": {
       "texto": "{a} se recuperou de {doenca}.",
+      "importancia": 1
+    },
+    "amizade": {
+      "texto": "{a} e {b} ficaram amigos.",
+      "importancia": 2
+    },
+    "rivalidade": {
+      "texto": "{a} e {b} viraram rivais.",
+      "importancia": 2
+    },
+    "discussao": {
+      "texto": "{a} discutiu feio com {b}.",
+      "importancia": 1
+    },
+    "missa": {
+      "texto": "{a} celebrou a missa para {qtd} fiéis{velas}.",
       "importancia": 1
     }
   }

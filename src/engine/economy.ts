@@ -26,7 +26,8 @@ export function dailyConsumption(ctx: Ctx, civ: Civ, need: string): number {
 export function hasNeed(ctx: Ctx, civ: Civ, need: string): boolean {
   const n = ctx.data.necessidade.get(need);
   if (!n) return false;
-  return n.universal || modsOf(ctx, civ).extraNeeds.includes(need);
+  const m = modsOf(ctx, civ);
+  return (n.universal || m.extraNeeds.includes(need)) && !m.noNeeds.includes(need);
 }
 
 export function possessionOf(civ: Civ, item: string) {
@@ -100,6 +101,16 @@ export function recomputeTargets(state: SimState, ctx: Ctx, s: Settlement): void
   const sick = civs.filter((c) => c.disease && !c.disease.treated).length;
   for (const it of data.itens) {
     if (it.categoria === 'remedio') addT(it.id, data.config.saude.remedioPorPessoa * civs.length + sick);
+  }
+  // Taverna: cerveja a mais para as noitadas. Capela: velas para as missas. Casas: móveis que faltam.
+  addT('cerveja', data.config.social.cervejaTavernaPorPessoaDia * civs.length * eco.diasReservaConsumo);
+  const houseList = state.buildings.filter((b) => b.kind === 'casa' && b.settlement === s.id && b.residents.length > 0);
+  for (const it of data.itens) {
+    if (it.categoria === 'culto') addT(it.id, 2 * data.config.fe.horasMissa.length * eco.diasReservaConsumo);
+    if (it.categoria === 'mobilia') {
+      const missing = houseList.reduce((a, b) => a + Math.max(0, data.config.conforto.moveisPorCasa - (b.comfort ?? 0)), 0);
+      addT(it.id, Math.min(missing, 4) + 1);
+    }
   }
   const foodTarget = foodPerDay * (eco.diasReservaComida + eco.diasReservaInverno * winterReserveFactor(state, ctx));
   targets[CAT_FOOD] = foodTarget;
@@ -222,8 +233,8 @@ export function chooseOddJob(state: SimState, ctx: Ctx, s: Settlement, civ: Civ)
   let best: { recipe: ReceitaDef; score: number } | undefined;
   for (const p of ctx.data.profissoes) {
     if (p.id === civ.profession || refusingTrait(ctx, civ, p.id)) continue;
-    // Bico só em trabalho braçal de coleta, ou no ofício que a pessoa ama.
-    if (!p.tags.includes('coleta') && p.id !== civ.passion) continue;
+    // Bico só em trabalho braçal de coleta, no preparo de comida, ou no ofício que a pessoa ama.
+    if (!p.tags.includes('coleta') && !p.tags.includes('alimento') && p.id !== civ.passion) continue;
     const ch = chooseRecipe(state, ctx, s, p.id, true);
     if (!ch.ok || ch.score < limiar) continue;
     const score = ch.score * (0.5 + (civ.skills[p.id] ?? 0));

@@ -3,7 +3,8 @@
  * e dos traços (pesos vindos do JSON); escolhe-se entre as melhores com um pouco de acaso.
  * Cada decisão guarda o motivo, para o jogador entender o que está acontecendo.
  */
-import { coldAhead, coldNow, isNight, nextWakeTick } from './calendar';
+import { coldAhead, coldNow, hourOf, isNight, nextWakeTick } from './calendar';
+import { buildingOfKind, itemOfCategory, massWindow, seatIn } from './community';
 import { bedOf, modsOf, planOf, recipeTicks, spotOf, weightOf, type Ctx } from './context';
 import type { Acao, ReceitaDef, TipoCrise } from './data/schema';
 import {
@@ -12,6 +13,7 @@ import {
 import { emit, emitThrottled } from './events';
 import { needsTreatment } from './health';
 import { afraidToGoOut, isAtHome } from './needs';
+import { isRival } from './social';
 import { nextFloat, nextInt, pickWeighted } from './rng';
 import { emergencyFoodValue, foodValue, fuelValue, get, nonFoodCount, total } from './stock';
 import { Chao, idx, inMap, type Point } from './local';
@@ -67,7 +69,7 @@ export function workPlan(state: SimState, ctx: Ctx, civ: Civ, s: Settlement, r: 
 
 /** Parte final de uma tarefa de oficina, refeita quando se pegam menos insumos que o planejado. */
 export function craftTail(state: SimState, ctx: Ctx, civ: Civ, s: Settlement, r: ReceitaDef, batches: number, n: number): Step[] {
-  const shop = state.buildings.find((b) => b.kind === 'oficina' && b.settlement === s.id && b.profession === r.profissao);
+  const shop = state.buildings.find((b) => b.settlement === s.id && b.profession === r.profissao);
   const store = storehouseOf(ctx, s);
   const steps: Step[] = [];
   if (shop) steps.push(go(spotOf(ctx, shop)));
@@ -94,7 +96,9 @@ function victimsWith(state: SimState, ctx: Ctx, civ: Civ, foodOnly: boolean): Ci
 }
 
 /** Ações que ninguém faz no meio de uma crise. */
-const CRISIS_BLOCKED: ReadonlySet<Acao> = new Set<Acao>(['trabalhar', 'bico', 'buscar_posse', 'abastecer_casa', 'acumular', 'dividir']);
+const CRISIS_BLOCKED: ReadonlySet<Acao> = new Set<Acao>([
+  'trabalhar', 'bico', 'buscar_posse', 'abastecer_casa', 'acumular', 'dividir', 'celebrar', 'mobiliar',
+]);
 
 /** Um canto afastado (longe da casa e das ruas) para se isolar. */
 function lonelySpot(state: SimState, ctx: Ctx, civ: Civ): Point {
@@ -145,7 +149,8 @@ function crisisTask(state: SimState, ctx: Ctx, civ: Civ, tipo: TipoCrise): Task 
         if (!o.alive || o.id === civ.id || o.settlement !== civ.settlement) continue;
         const k = o.task?.steps[o.task.i]?.k;
         if (k === 'move') continue;
-        const d = (o.x - civ.x) * (o.x - civ.x) + (o.y - civ.y) * (o.y - civ.y);
+        // Um rival por perto é o alvo preferido.
+        const d = ((o.x - civ.x) * (o.x - civ.x) + (o.y - civ.y) * (o.y - civ.y)) * (isRival(ctx, civ, o.id) ? 0.1 : 1);
         if (d < bd) {
           bd = d;
           target = o;
@@ -187,7 +192,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   const C = civ.needs.calor ?? 1;
   const H = civ.needs.higiene ?? 1;
   // Comida crua (grão, caça) só conta quando a fome aperta.
-  const storeFood = foodValue(s.stock, data) + ((civ.needs.fome ?? 1) < 0.35 ? emergencyFoodValue(s.stock, data) : 0);
+  const storeFood = foodValue(s.stock, data) + ((civ.needs.fome ?? 1) < 0.25 ? emergencyFoodValue(s.stock, data) : 0);
   const stashFood = foodValue(civ.stash, data);
   const afraid = afraidToGoOut(ctx, civ);
   const crit = (need: string) => data.necessidade.get(need)?.critico ?? 0;
@@ -433,6 +438,57 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
           atHouse(ctx.buildingById.get(target.home)!), { k: 'op', op: { t: 'give', target: target.id } },
         ], { target: target.id }));
     }
+  }
+
+  // --- Missa: o sacerdote celebra; os fiéis vão ---
+  const chapel = buildingOfKind(state, s.id, 'capela');
+  const mass = chapel && !night ? massWindow(state, ctx) : undefined;
+  if (chapel && mass) {
+    const prof = data.profissao.get(civ.profession);
+    if (prof?.tags.includes('fe') && !chapel.mass && state.tick < mass.end - T(0.02)) {
+      add('celebrar', 1.3, 'missa', true, () =>
+        task('celebrar', 'missa', [
+          go(spotOf(ctx, chapel)), { k: 'op', op: { t: 'startMass' } }, { k: 'wait', n: T(cfg.fe.duracaoMissaDias) },
+        ], { target: chapel.id }));
+    }
+  }
+  const Fe = civ.needs.fe;
+  if (chapel && Fe !== undefined) {
+    if (mass && Fe < 0.5 && state.tick < mass.end - T(0.03)) {
+      add('rezar', 0.5 + (1 - Fe) * 0.8, 'missa', true, () =>
+        task('rezar', 'missa', [
+          go(seatIn(state, ctx, chapel, civ.id)),
+          { k: 'wait', n: Math.max(1, mass.end - state.tick) },
+          { k: 'op', op: { t: 'pray' } },
+        ], { target: chapel.id }));
+    } else if (!night && Fe < 0.2) {
+      add('rezar', (1 - Fe) * 0.7, 'fe', true, () =>
+        task('rezar', 'fe', [go(seatIn(state, ctx, chapel, civ.id)), { k: 'wait', n: T(0.04) }, { k: 'op', op: { t: 'pray' } }],
+          { target: chapel.id }));
+    }
+  }
+
+  // --- Lazer: à noitinha, a taverna ---
+  const tavern = buildingOfKind(state, s.id, 'taverna');
+  const Lz = civ.needs.lazer;
+  if (tavern && Lz !== undefined && !night && ((hourOf(state.tick, cfg) >= cfg.tempo.horaLazer && Lz < 0.5) || Lz < 0.15)) {
+    add('lazer', 0.3 + (1 - Lz) * 0.6, 'tedio', true, () =>
+      task('lazer', 'tedio', [
+        go(seatIn(state, ctx, tavern, civ.id)),
+        { k: 'op', op: { t: 'tavern' } },
+        { k: 'wait', n: nextInt(state.rng, T(0.05), T(0.08)) },
+      ], { target: tavern.id }));
+  }
+
+  // --- Conforto: levar um móvel para casa ---
+  const comfort = home.comfort ?? 0;
+  const furn = itemOfCategory(data, 'mobilia');
+  if (furn && !night && home.kind === 'casa' && comfort < cfg.conforto.moveisPorCasa && get(s.stock, furn) > 0 &&
+      !home.residents.some((r) => r !== civ.id && ctx.civById.get(r)?.task?.action === 'mobiliar')) {
+    add('mobiliar', 0.25 + 0.1 * (cfg.conforto.moveisPorCasa - comfort), 'casa_vazia', true, () =>
+      task('mobiliar', 'casa_vazia', [
+        atStore(), { k: 'op', op: { t: 'fetch', item: furn, units: 1 } }, atHome(), { k: 'op', op: { t: 'furnish' } },
+      ]));
   }
 
   // --- Medo de sair / ócio ---
