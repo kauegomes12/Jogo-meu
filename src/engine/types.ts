@@ -14,7 +14,11 @@ export interface Possession {
 }
 
 export type Step =
-  | { k: 'move'; x: number; y: number }
+  /**
+   * Andar até um tile (ou até o lado dele, com `adj`, para árvores e rochas).
+   * O caminho é calculado na primeira vez e guardado aqui, para o estado continuar sendo a verdade.
+   */
+  | { k: 'move'; x: number; y: number; adj?: boolean; path?: number[] }
   | { k: 'wait'; n: number }
   | { k: 'work'; recipe: string; n: number }
   | { k: 'sleep'; until: number }
@@ -23,7 +27,7 @@ export type Step =
 export type Op =
   | { t: 'deposit' }
   | { t: 'takeInputs'; recipe: string; batches: number }
-  | { t: 'produce'; recipe: string }
+  | { t: 'produce'; recipe: string; site?: number }
   | { t: 'eat'; from: 'stash' | 'store' }
   | { t: 'wash' }
   | { t: 'fetch'; item: string; units: number }
@@ -77,8 +81,8 @@ export interface Building {
   id: number;
   kind: BuildingKind;
   settlement: number;
-  x: number;
-  y: number;
+  /** Índice da planta no mapa local (geometria, porta, móveis). */
+  plan: number;
   profession?: string;
   residents: number[];
   fuel: number;
@@ -98,7 +102,7 @@ export interface Settlement {
   targets: Stock;
   /** Falta relativa por item, 0..1. */
   shortage: Stock;
-  /** Tiles (índices) bons para cada local de coleta, do mais perto ao mais longe. */
+  /** Tiles do mapa local (índices) para cada local de coleta, do mais perto ao mais longe. */
   sites: Record<string, number[]>;
   /** Quantos civis estão trabalhando em cada receita agora. */
   workers: Record<string, number>;
@@ -122,7 +126,7 @@ export interface CommandRecord {
 }
 
 export interface SimState {
-  version: 1;
+  version: 2;
   seed: string;
   tick: number;
   rng: RngState;
@@ -135,5 +139,7 @@ export interface SimState {
   eventCount: number;
   eventsByType: Record<string, number>;
   produced: Record<string, number>;
+  /** Árvores derrubadas no mapa local: tile e tick em que rebrotam (ordem de derrubada). */
+  felled: { i: number; until: number }[];
   commandLog: CommandRecord[];
 }

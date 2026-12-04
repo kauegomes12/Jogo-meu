@@ -73,13 +73,15 @@ scope.onmessage = (e) => {
       lastEventSent = 0;
       speed = 0;
       pending = [];
-      const { world } = sim.ctx;
+      const { world, local, data } = sim.ctx;
       const biome = world.biome.slice();
       const ore = world.ore.slice();
-      scope.postMessage({ type: 'world', seed: msg.seed, width: world.width, height: world.height, biome, ore }, [
-        biome.buffer,
-        ore.buffer,
-      ]);
+      const ground = local.ground.slice();
+      const obj = local.obj.slice();
+      scope.postMessage({
+        type: 'world', seed: msg.seed, width: world.width, height: world.height, biome, ore,
+        local: { size: local.size, ground, obj, plans: local.plans, worldX: local.worldX, worldY: local.worldY, escala: data.mundo.local.escala },
+      }, [biome.buffer, ore.buffer, ground.buffer, obj.buffer]);
       sendSnapshot();
       last = performance.now();
       timer ??= setInterval(loop, LOOP_MS);

@@ -1,13 +1,15 @@
 /** Execução das tarefas: passos que consomem tempo (andar, trabalhar, dormir) e operações instantâneas. */
 import { craftTail, settlementOf } from './ai';
 import { isNight } from './calendar';
-import { modsOf, type Ctx } from './context';
+import { modsOf, recipeTicks, type Ctx } from './context';
+import { idx, standTiles } from './local';
+import { findPath } from './path';
 import { dailyConsumption, hasNeed, possessionOf, seasonMult, workSpeed } from './economy';
 import { emit, emitThrottled } from './events';
 import { distance, isAtHome } from './needs';
 import { chance, nextFloat, nextInt, pickWeighted, roundStochastic } from './rng';
 import { add, foodValue, get, moveAll, nonFoodCount, take } from './stock';
-import type { Civ, Op, SimState, Stock } from './types';
+import type { Civ, Op, SimState, Step, Stock } from './types';
 
 export function executeTask(state: SimState, ctx: Ctx, civ: Civ): void {
   let guard = 0;
@@ -20,19 +22,14 @@ export function executeTask(state: SimState, ctx: Ctx, civ: Civ): void {
     }
     switch (st.k) {
       case 'move': {
-        const d = distance(civ.x, civ.y, st.x, st.y);
-        if (d < 1e-6) {
+        if (!advance(ctx, civ, st)) {
+          // Sem caminho: desiste da tarefa (a IA escolhe outra coisa).
+          civ.task = null;
+          return;
+        }
+        if (st.path && st.path.length === 0 && civ.x === st.x && civ.y === st.y) {
           t.i++;
           continue;
-        }
-        const speed = ctx.data.config.movimento.velocidade * modsOf(ctx, civ).speed;
-        if (d <= speed) {
-          civ.x = st.x;
-          civ.y = st.y;
-          t.i++;
-        } else {
-          civ.x += ((st.x - civ.x) / d) * speed;
-          civ.y += ((st.y - civ.y) / d) * speed;
         }
         return;
       }
@@ -66,6 +63,52 @@ export function executeTask(state: SimState, ctx: Ctx, civ: Civ): void {
         continue;
     }
   }
+}
+
+/**
+ * Anda um tick ao longo do caminho (calculado na primeira vez). O passo termina com o civil
+ * no centro do tile final e `path` vazio. Devolve false se não há caminho.
+ */
+function advance(ctx: Ctx, civ: Civ, st: Extract<Step, { k: 'move' }>): boolean {
+  const L = ctx.local;
+  if (!st.path) {
+    const start = idx(L, Math.floor(civ.x), Math.floor(civ.y));
+    const target = idx(L, Math.floor(st.x), Math.floor(st.y));
+    const goals = st.adj ? standTiles(L, target) : [target];
+    const path = findPath(L, start, goals);
+    if (!path) return false;
+    st.path = path;
+    // Ao lado de árvore/rocha, o destino real é o tile onde se fica de pé.
+    const end = path.length > 0 ? path[path.length - 1]! : start;
+    st.x = (end % L.size) + 0.5;
+    st.y = Math.floor(end / L.size) + 0.5;
+    if (path.length === 0) {
+      civ.x = st.x;
+      civ.y = st.y;
+      return true;
+    }
+  }
+  let budget = ctx.data.config.movimento.velocidade * modsOf(ctx, civ).speed;
+  while (budget > 1e-9 && st.path.length > 0) {
+    const next = st.path[0]!;
+    const tx = (next % L.size) + 0.5;
+    const ty = Math.floor(next / L.size) + 0.5;
+    // Ruas aceleram, mato e lavoura atrasam.
+    const cost = L.cost[idx(L, Math.floor(civ.x), Math.floor(civ.y))] || 10;
+    const speedHere = (budget * 10) / cost;
+    const d = distance(civ.x, civ.y, tx, ty);
+    if (d <= speedHere) {
+      civ.x = tx;
+      civ.y = ty;
+      st.path.shift();
+      budget -= (d * cost) / 10;
+    } else {
+      civ.x += ((tx - civ.x) / d) * speedHere;
+      civ.y += ((ty - civ.y) / d) * speedHere;
+      budget = 0;
+    }
+  }
+  return true;
 }
 
 function foodItems(ctx: Ctx, s: Stock): string[] {
@@ -153,7 +196,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
         add(civ.carried, inp, q * k);
       }
       if (k < op.batches && civ.task) {
-        const n = Math.max(1, Math.ceil(r.ticks / workSpeed(ctx, civ, m, r)));
+        const n = Math.max(1, Math.ceil(recipeTicks(ctx, r) / workSpeed(ctx, civ, m, r)));
         civ.task.steps = civ.task.steps.slice(0, civ.task.i + 1).concat(craftTail(state, ctx, civ, s, r, k, n));
       }
       return true;
@@ -178,6 +221,11 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
         }
         if ((state.produced[out] ?? 0) === 0) emit(state, 'primeira_producao', [civ.id], { item: out });
         state.produced[out] = (state.produced[out] ?? 0) + n;
+      }
+      // Lenhador derruba a árvore no fim da viagem; ela rebrota depois de alguns dias.
+      if (op.site !== undefined && (r.saidas.tora ?? 0) > 0 && !ctx.felled.has(op.site)) {
+        ctx.felled.add(op.site);
+        state.felled.push({ i: op.site, until: state.tick + Math.round(data.mundo.local.diasRebrotaArvore * data.config.tempo.ticksPorDia) });
       }
       // Desgaste da ferramenta.
       const tool = data.profissao.get(r.profissao)?.ferramenta;

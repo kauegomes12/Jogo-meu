@@ -1,5 +1,5 @@
 import { coldNow } from './calendar';
-import { modsOf, type Ctx } from './context';
+import { isInside, modsOf, type Ctx } from './context';
 import { hasCategoryPossession, hasNeed } from './economy';
 import { emit, emitThrottled } from './events';
 import { chance } from './rng';
@@ -13,8 +13,7 @@ export function distance(ax: number, ay: number, bx: number, by: number): number
 }
 
 export function isAtHome(ctx: Ctx, civ: Civ): boolean {
-  const h = ctx.buildingById.get(civ.home)!;
-  return distance(civ.x, civ.y, h.x + 0.5, h.y + 0.5) < 0.6;
+  return isInside(ctx, ctx.buildingById.get(civ.home)!, civ.x, civ.y);
 }
 
 export function isSleeping(civ: Civ): boolean {

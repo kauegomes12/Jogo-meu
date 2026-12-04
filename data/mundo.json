@@ -19,5 +19,21 @@
     "raioCampos": 14,
     "raioRecursos": 32,
     "sitiosPorLocal": 40
+  },
+  "local": {
+    "tamanho": 128,
+    "escala": 0.6,
+    "distorcao": 1.6,
+    "densidadeMata": 0.45,
+    "arvoresSoltas": 0.03,
+    "densidadeRochas": 0.18,
+    "densidadeMinerio": 0.35,
+    "raioVila": 36,
+    "raioLavouras": 34,
+    "canteiros": 16,
+    "casasSobrando": 3,
+    "sitiosPorLocal": 250,
+    "diasRebrotaArvore": 20,
+    "anelRuas": 12
   }
 }

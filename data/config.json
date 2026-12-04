@@ -1,7 +1,7 @@
 {
   "tempo": {
     "ticksPorSegundo": 10,
-    "ticksPorDia": 120,
+    "ticksPorDia": 600,
     "diasPorEstacao": 10,
     "horaAcordar": 0.25,
     "horaDormir": 0.9
@@ -44,20 +44,20 @@
     }
   },
   "movimento": {
-    "velocidade": 1.0
+    "velocidade": 0.6
   },
   "trabalho": {
-    "lotesPorViagem": 3,
+    "lotesPorViagem": 4,
     "multSemFerramenta": 0.5,
     "periciaBase": 0.5,
     "periciaPeso": 0.8,
-    "aprendizadoPorTick": 0.0015,
+    "aprendizadoPorTick": 0.0003,
     "multPaixao": 1.25,
     "permitirBico": true,
     "limiarBico": 0.15
   },
   "economia": {
-    "ticksEntreMetas": 12,
+    "ticksEntreMetas": 60,
     "diasReservaComida": 5,
     "diasReservaInverno": 10,
     "diasReservaCombustivel": 4,

@@ -20,19 +20,22 @@ Abra no navegador o endereço que aparecer (normalmente http://localhost:5173).
 | Ação | Como |
 |---|---|
 | Pausar / continuar | Espaço ou ⏸ |
-| Velocidade 1x / 2x / 5x | Teclas 1, 2, 3 |
+| Velocidade 1x / 3x / 6x | Teclas 1, 2, 3 |
 | Mover o mapa | Arrastar |
 | Zoom | Roda do mouse |
 | Ver uma pessoa | Clicar nela no mapa, no nome no log ou na aba **Gente** |
 | Mudar o ofício de alguém | Painel da pessoa → seletor **Ofício** (ela pode recusar) |
-| Centralizar no vilarejo | C |
+| Centralizar no armazém | C |
+| Mapa do mundo / voltar à vila | M ou botão no canto do mapa |
+| Ir até quem está com problema | Clicar num alerta (canto do mapa) |
 | Mundo novo | Campo **seed** + **Novo mundo** (mesma seed = mesmo mundo) |
 
 ### O que observar
 
 - **Aba Economia:** estoque, meta e situação de cada item. "Falta X", "faltam padeiros" ou "ninguém é oculista" mostram onde uma cadeia travou.
 - **Log de acontecimentos:** roubos, flagrantes, bebedeiras, gente trancada em casa sem sabão, faltas no armazém.
-- **O inverno** chega por volta do 6º minuto em 1x: sem lenha e sem comida estocada, as pessoas sofrem.
+- **Alertas** no canto do mapa: fome, frio, gente trancada, comida acabando, cadeias travadas. Clique para ir até as pessoas.
+- **O tempo:** 1 dia = 1 minuto em 1x. O inverno chega no 30º dia (≈ 5 min em 6x): sem lenha e sem comida estocada, as pessoas sofrem.
 
 ## Para desenvolvedores
 

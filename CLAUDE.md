@@ -61,8 +61,8 @@ npm install                                   # dependências
 npm run dev                                   # jogo no navegador (Vite)
 npm test                                      # todos os testes (inclui determinismo, arquitetura e balanceamento)
 npm run typecheck                             # TS do projeto + TS do motor sem DOM
-npm run sim -- --seed 42 --minutos 10         # simulação headless com log (--nivel 1..3)
-npm run sim -- --seeds 1-10 --minutos 10 --resumo   # resumo de várias seeds (balanceamento)
+npm run sim -- --seed 42 --minutos 10         # simulação headless com log (--nivel 1..3); 1 minuto = 1 dia
+npm run sim -- --seeds 1-10 --minutos 40 --resumo   # resumo de várias seeds, um ano (balanceamento)
 npm run build                                 # build de produção
 ```
 
@@ -71,11 +71,14 @@ npm run build                                 # build de produção
 ```
 data/          JSON do jogo: mundo, config (balanceamento), itens, profissões, receitas,
                necessidades, traços, nomes, textos (modelos do log)
-src/engine/    motor puro: rng, noise, world (terreno), init (fundação), sim (tick),
-               needs, ai (utilidade), exec (tarefas), economy (metas e receitas), data/ (schemas)
+src/engine/    motor puro: rng, noise, world (terreno do mundo), site (local do vilarejo),
+               local (mapa de perto: chão, construções, móveis), path (A*), init (fundação),
+               sim (tick), needs, ai (utilidade), exec (tarefas), economy (metas e receitas),
+               data/ (schemas)
 src/text/      formatação de textos do log (pura; usada pela UI e pelas ferramentas)
 src/worker/    laço de tempo + mensagens UI <-> motor
-src/ui/        DOM + Canvas
+src/ui/        DOM + Canvas: village (vista de perto), map (mundo), art (pixel art procedural),
+               panels (fichas), main (alertas, log, entrada)
 tools/         simulação headless (`npm run sim`)
 ```
 

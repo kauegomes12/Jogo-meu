@@ -14,7 +14,8 @@ import { createInitialState } from './init';
 import { afraidToGoOut, burnHouseFuel, rollImpulses, updateNeeds } from './needs';
 import { foodValue, fuelValue, get } from './stock';
 import type { Civ, Command, SimState } from './types';
-import { generateWorld, type World } from './world';
+import { generateLocalMap } from './local';
+import { generateWorld } from './world';
 
 export interface Simulation {
   state: SimState;
@@ -23,16 +24,17 @@ export interface Simulation {
 
 export function createSimulation(seed: string, data: GameData = defaultGameData()): Simulation {
   const world = generateWorld(seed, data.mundo);
-  const state = createInitialState(seed, data, world);
-  const ctx = createContext(state, data, world);
+  const local = generateLocalMap(world, data, seed);
+  const state = createInitialState(seed, data, local);
+  const ctx = createContext(state, data, world, local);
   for (const s of state.settlements) recomputeTargets(state, ctx, s);
   return { state, ctx };
 }
 
 /** Recria o contexto para um estado existente (ex.: snapshot carregado). */
-export function attach(state: SimState, data: GameData = defaultGameData(), world?: World): Simulation {
-  const w = world ?? generateWorld(state.seed, data.mundo);
-  return { state, ctx: createContext(state, data, w) };
+export function attach(state: SimState, data: GameData = defaultGameData()): Simulation {
+  const world = generateWorld(state.seed, data.mundo);
+  return { state, ctx: createContext(state, data, world, generateLocalMap(world, data, state.seed)) };
 }
 
 export function applyCommand(sim: Simulation, cmd: Command): void {
@@ -116,6 +118,10 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
     checkShortages(sim);
   }
   burnHouseFuel(state, ctx);
+  // Árvores rebrotam (a lista está em ordem de rebrota).
+  while (state.felled.length > 0 && state.felled[0]!.until <= state.tick) {
+    ctx.felled.delete(state.felled.shift()!.i);
+  }
 
   for (const civ of state.civs) {
     if (!civ.alive) continue;

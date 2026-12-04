@@ -51,6 +51,25 @@ export const MundoSchema = z.object({
     raioRecursos: z.number().int().positive(),
     sitiosPorLocal: z.number().int().positive(),
   }),
+  /** Mapa de perto do vilarejo (1 tile ≈ 2 m). */
+  local: z.object({
+    tamanho: z.number().int().min(48).max(512),
+    /** Tiles do mundo por tile local (o mapa local é uma miniatura dos arredores). */
+    escala: z.number().positive(),
+    /** Quanto as bordas dos biomas são distorcidas, em tiles do mundo. */
+    distorcao: z.number().nonnegative(),
+    densidadeMata: z.number().min(0).max(1),
+    arvoresSoltas: z.number().min(0).max(1),
+    densidadeRochas: z.number().min(0).max(1),
+    densidadeMinerio: z.number().min(0).max(1),
+    raioVila: z.number().int().positive(),
+    anelRuas: z.number().int().positive(),
+    raioLavouras: z.number().int().positive(),
+    canteiros: z.number().int().positive(),
+    casasSobrando: z.number().int().nonnegative(),
+    sitiosPorLocal: z.number().int().positive(),
+    diasRebrotaArvore: z.number().positive(),
+  }),
 });
 
 // ---------- Itens, profissões, receitas ----------
@@ -71,6 +90,8 @@ export const ItemSchema = z.object({
 export const ProfissaoSchema = z.object({
   id,
   nome: z.string(),
+  /** Nome da oficina, mostrado no mapa (ex.: Padaria). */
+  oficina: z.string().optional(),
   cor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   tags: z.array(id).default([]),
   ferramenta: id.optional(),
@@ -83,7 +104,8 @@ export const ReceitaSchema = z.object({
   profissao: id,
   entradas: qtdMap.default({}),
   saidas: qtdMap,
-  ticks: z.number().int().positive(),
+  /** Duração de um lote, em horas do jogo (24 por dia). */
+  horas: z.number().positive(),
   /** Multiplicador da quantidade produzida por estação (padrão 1). */
   estacoes: z.partialRecord(z.enum(ESTACOES), z.number().nonnegative()).default({}),
 });

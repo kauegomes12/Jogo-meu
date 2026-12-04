@@ -1,8 +1,9 @@
 /** Mensagens entre a UI (thread principal) e o worker da simulação. */
 import type { EconomyRow } from '../engine/economy';
+import type { BuildingPlan } from '../engine/local';
 import type { Command, SimEvent, SimState } from '../engine/types';
 
-export type Speed = 0 | 1 | 2 | 5;
+export type Speed = 0 | 1 | 3 | 6;
 
 export type ToWorker =
   | { type: 'init'; seed: string }
@@ -16,6 +17,16 @@ export interface WorldMsg {
   height: number;
   biome: Uint8Array;
   ore: Uint8Array;
+  /** Mapa de perto do vilarejo (estático; árvores derrubadas vêm no estado). */
+  local: {
+    size: number;
+    ground: Uint8Array;
+    obj: Uint8Array;
+    plans: BuildingPlan[];
+    worldX: number;
+    worldY: number;
+    escala: number;
+  };
 }
 
 export interface SnapshotMsg {

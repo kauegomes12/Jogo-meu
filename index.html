@@ -13,8 +13,8 @@
       <div class="speed" role="group" aria-label="Velocidade">
         <button data-speed="0" title="Pausar (espaço)">⏸</button>
         <button data-speed="1" title="1x (tecla 1)">1x</button>
-        <button data-speed="2" title="2x (tecla 2)">2x</button>
-        <button data-speed="5" title="5x (tecla 3)">5x</button>
+        <button data-speed="3" title="3x (tecla 2)">3x</button>
+        <button data-speed="6" title="6x (tecla 3)">6x</button>
       </div>
       <div id="summary"></div>
       <form id="seed-form" title="Mesma seed = mesmo mundo">
@@ -25,7 +25,10 @@
     <main>
       <section id="map-area">
         <canvas id="map"></canvas>
-        <div id="map-hint">Arraste para mover · roda para zoom · clique numa pessoa · C centraliza</div>
+        <canvas id="world"></canvas>
+        <div id="alerts"></div>
+        <button id="view-toggle">Mapa do mundo (M)</button>
+        <div id="map-hint"></div>
         <div id="tile-info"></div>
       </section>
       <aside id="side">

@@ -2,8 +2,9 @@
  * Contexto de execução: dados, terreno e caches derivados do estado.
  * Nada aqui é estado do jogo; tudo pode ser reconstruído a partir de (seed, dados, estado).
  */
-import type { Acao } from './data/schema';
+import type { Acao, ReceitaDef } from './data/schema';
 import type { GameData } from './data/load';
+import { restSpot, type BuildingPlan, type LocalMap, type Point } from './local';
 import type { Building, Civ, SimState } from './types';
 import type { World } from './world';
 
@@ -32,6 +33,9 @@ export interface Mods {
 export interface Ctx {
   data: GameData;
   world: World;
+  local: LocalMap;
+  /** Tiles com árvore derrubada (espelho de state.felled, para consulta rápida). */
+  felled: Set<number>;
   civById: Map<number, Civ>;
   buildingById: Map<number, Building>;
   mods: Map<number, Mods>;
@@ -106,8 +110,11 @@ export function computeMods(traits: string[], data: GameData): Mods {
   return m;
 }
 
-export function createContext(state: SimState, data: GameData, world: World): Ctx {
-  const ctx: Ctx = { data, world, civById: new Map(), buildingById: new Map(), mods: new Map() };
+export function createContext(state: SimState, data: GameData, world: World, local: LocalMap): Ctx {
+  const ctx: Ctx = {
+    data, world, local, felled: new Set(state.felled.map((f) => f.i)),
+    civById: new Map(), buildingById: new Map(), mods: new Map(),
+  };
   for (const c of state.civs) {
     ctx.civById.set(c.id, c);
     ctx.mods.set(c.id, computeMods(c.traits, data));
@@ -136,4 +143,31 @@ export function refusingTrait(ctx: Ctx, civ: Civ, profession: string): string | 
     }
   }
   return undefined;
+}
+
+export function planOf(ctx: Ctx, b: Building): BuildingPlan {
+  return ctx.local.plans[b.plan]!;
+}
+
+/** Ponto de uso de uma construção (balcão do armazém, estação de trabalho). */
+export function spotOf(ctx: Ctx, b: Building): Point {
+  return planOf(ctx, b).spot;
+}
+
+/** Cama (ou canto do chão) de um civil na própria casa. */
+export function bedOf(ctx: Ctx, civ: Civ): Point {
+  const home = ctx.buildingById.get(civ.home)!;
+  const n = Math.max(0, home.residents.indexOf(civ.id));
+  return restSpot(planOf(ctx, home), n);
+}
+
+/** O ponto (x, y) está dentro da construção (paredes incluídas)? */
+export function isInside(ctx: Ctx, b: Building, x: number, y: number): boolean {
+  const p = planOf(ctx, b);
+  return x >= p.x && y >= p.y && x < p.x + p.w && y < p.y + p.h;
+}
+
+/** Ticks de um lote de receita (a duração nos dados é em horas do jogo). */
+export function recipeTicks(ctx: Ctx, r: ReceitaDef): number {
+  return (r.horas * ctx.data.config.tempo.ticksPorDia) / 24;
 }

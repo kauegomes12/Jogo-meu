@@ -1,6 +1,5 @@
-/** Mapa em Canvas 2D: terreno pré-renderizado, construções e pessoas, com zoom e arraste. */
-import type { GameData } from '../engine/data/load';
-import type { Civ, SimState } from '../engine/types';
+/** Mapa do mundo em Canvas 2D: terreno pré-renderizado e a área do vilarejo, com zoom e arraste. */
+import type { SimState } from '../engine/types';
 import { BIOME_NAMES, type BiomeId } from '../engine/world';
 import type { WorldMsg } from '../worker/protocol';
 
@@ -21,20 +20,13 @@ export interface Camera {
   zoom: number;
 }
 
-export class MapView {
+export class WorldView {
   readonly canvas: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
   private terrain: HTMLCanvasElement | undefined;
   private world: WorldMsg | undefined;
-  cam: Camera = { x: 256, y: 256, zoom: 8 };
-  selected: number | undefined;
-  /** Posições anteriores e atuais, para interpolar entre snapshots. */
-  private prev = new Map<number, { x: number; y: number }>();
-  private cur = new Map<number, { x: number; y: number }>();
-  private snapAt = 0;
-  private snapInterval = 100;
-
-  constructor(canvas: HTMLCanvasElement, private data: GameData) {
+  cam: Camera = { x: 256, y: 256, zoom: 2 };
+  constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d')!;
   }
@@ -69,15 +61,6 @@ export class MapView {
     this.terrain = c;
   }
 
-  onSnapshot(state: SimState): void {
-    const now = performance.now();
-    this.snapInterval = Math.min(500, Math.max(16, now - this.snapAt));
-    this.snapAt = now;
-    this.prev = this.cur;
-    this.cur = new Map();
-    for (const c of state.civs) this.cur.set(c.id, { x: c.x, y: c.y });
-  }
-
   centerOn(x: number, y: number): void {
     this.cam.x = x;
     this.cam.y = y;
@@ -104,36 +87,6 @@ export class MapView {
     const after = this.screenToWorld(px, py);
     this.cam.x += before.x - after.x;
     this.cam.y += before.y - after.y;
-  }
-
-  /** Desvio visual fixo por pessoa, para quem está no mesmo lugar não ficar empilhado. */
-  private jitter(id: number): { dx: number; dy: number } {
-    const h = Math.imul(id, 2654435761) >>> 0;
-    return { dx: ((h & 0xff) / 255 - 0.5) * 0.6, dy: (((h >>> 8) & 0xff) / 255 - 0.5) * 0.6 };
-  }
-
-  civPosition(c: Civ): { x: number; y: number } {
-    const cur = this.cur.get(c.id) ?? c;
-    const prev = this.prev.get(c.id) ?? cur;
-    const a = Math.min(1, (performance.now() - this.snapAt) / this.snapInterval);
-    const j = this.jitter(c.id);
-    return { x: prev.x + (cur.x - prev.x) * a + j.dx, y: prev.y + (cur.y - prev.y) * a + j.dy };
-  }
-
-  pickCiv(state: SimState, px: number, py: number): number | undefined {
-    const p = this.screenToWorld(px, py);
-    let best: number | undefined;
-    let bestD = Math.max(0.6, 10 / this.cam.zoom);
-    for (const c of state.civs) {
-      if (!c.alive) continue;
-      const q = this.civPosition(c);
-      const d = Math.hypot(q.x - p.x, q.y - p.y);
-      if (d < bestD) {
-        bestD = d;
-        best = c.id;
-      }
-    }
-    return best;
   }
 
   tileName(px: number, py: number): string {
@@ -163,62 +116,20 @@ export class MapView {
     g.imageSmoothingEnabled = false;
     g.drawImage(this.terrain, 0, 0);
 
-    // Construções.
+    // Área do vilarejo (o mapa de perto).
     const s = state.settlements[0];
-    for (const b of state.buildings) {
-      if (b.kind === 'armazem') {
-        g.fillStyle = '#6b3f1d';
-        g.fillRect(b.x - 0.25, b.y - 0.25, 1.5, 1.5);
-        g.fillStyle = '#e3b341';
-        g.fillRect(b.x + 0.2, b.y + 0.2, 0.6, 0.6);
-      } else if (b.kind === 'oficina') {
-        const p = this.data.profissao.get(b.profession ?? '');
-        g.fillStyle = '#3b3027';
-        g.fillRect(b.x + 0.05, b.y + 0.05, 0.9, 0.9);
-        g.fillStyle = p?.cor ?? '#888';
-        g.fillRect(b.x + 0.2, b.y + 0.2, 0.6, 0.6);
-      } else {
-        g.fillStyle = b.fuel > 0 ? '#b5835a' : '#7d6a5c';
-        g.fillRect(b.x + 0.15, b.y + 0.25, 0.7, 0.6);
-        g.fillStyle = '#5a2e1e';
-        g.beginPath();
-        g.moveTo(b.x + 0.05, b.y + 0.3);
-        g.lineTo(b.x + 0.5, b.y + 0.02);
-        g.lineTo(b.x + 0.95, b.y + 0.3);
-        g.fill();
-      }
-    }
-
-    // Pessoas.
-    const r = Math.max(0.12, Math.min(0.28, 2.5 / this.cam.zoom));
-    let selectedPos: { x: number; y: number } | undefined;
-    for (const c of state.civs) {
-      if (!c.alive) continue;
-      const p = this.civPosition(c);
-      g.fillStyle = this.data.profissao.get(c.profession)?.cor ?? '#fff';
-      g.beginPath();
-      g.arc(p.x, p.y, r, 0, Math.PI * 2);
-      g.fill();
-      if (this.cam.zoom >= 10) {
-        g.lineWidth = 0.04;
-        g.strokeStyle = '#000a';
-        g.stroke();
-      }
-      if (c.id === this.selected) selectedPos = p;
-    }
-    if (selectedPos) {
+    if (s && this.world) {
+      const half = (this.world.local.size * this.world.local.escala) / 2;
       g.lineWidth = 2 / z;
-      g.strokeStyle = '#fff';
-      g.beginPath();
-      g.arc(selectedPos.x, selectedPos.y, r + 4 / z, 0, Math.PI * 2);
-      g.stroke();
+      g.strokeStyle = '#ffd257';
+      g.strokeRect(s.x + 0.5 - half, s.y + 0.5 - half, half * 2, half * 2);
     }
 
     // Nome do vilarejo.
     if (s) {
       g.setTransform(1, 0, 0, 1, 0, 0);
       const sx = ox + (s.x + 0.5) * z;
-      const sy = oy + (s.y - 7) * z;
+      const sy = oy + (s.y - (this.world?.local.size ?? 0) * (this.world?.local.escala ?? 0) / 2 - 2) * z;
       g.font = `${Math.round(13 * dpr)}px system-ui, sans-serif`;
       g.textAlign = 'center';
       g.fillStyle = '#000a';

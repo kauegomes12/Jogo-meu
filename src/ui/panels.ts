@@ -3,6 +3,7 @@ import type { GameData } from '../engine/data/load';
 import { isBlocked, type EconomyRow } from '../engine/economy';
 import type { Civ, SimState } from '../engine/types';
 import { itemName } from '../text/format';
+import { itemIconUrl } from './art';
 
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -25,7 +26,7 @@ function stockList(data: GameData, s: Record<string, number>): string {
 }
 
 /** Cabeçalho da pessoa (nome e seletor de ofício). Só é refeito quando muda a pessoa ou o ofício. */
-export function personHeader(data: GameData, c: Civ): string {
+export function personHeader(data: GameData, c: Civ, portrait: string): string {
   const options = data.profissoes
     .map((p) => `<option value="${p.id}" ${p.id === c.profession ? 'selected' : ''}>${esc(p.nome)}</option>`)
     .join('');
@@ -33,8 +34,10 @@ export function personHeader(data: GameData, c: Civ): string {
     ? ''
     : `<div class="dead">Morreu de ${esc(c.death?.cause ?? '?')}</div>`;
   return `
+    <div class="person-top"><img class="portrait" src="${portrait}" alt="" /><div>
     <h2>${esc(c.name)}</h2>
-    ${status}
+    <div class="sub">${esc(data.profissao.get(c.profession)?.nome ?? '')}</div>
+    ${status}</div></div>
     <div class="row"><span>Ofício</span>
       <select id="prof-select" ${c.alive ? '' : 'disabled'} title="Mudar o ofício desta pessoa">${options}</select>
     </div>`;
@@ -141,7 +144,7 @@ export function economyPanel(data: GameData, state: SimState, rows: EconomyRow[]
       const food = it.categoria === 'comida';
       const status = r.status === 'ok' ? '' : r.status === 'em produção' ? `${r.workers} produzindo` : r.status;
       const alert = isBlocked(r);
-      html += `<tr><td>${esc(it.nome)}</td><td class="num">${r.stock}</td><td class="num">${food ? '—' : r.target}</td>
+      html += `<tr><td><img class="icon" src="${itemIconUrl(it.id)}" alt="" />${esc(it.nome)}</td><td class="num">${r.stock}</td><td class="num">${food ? '—' : r.target}</td>
         <td><span class="short"><i style="width:${Math.round(r.shortage * 100)}%"></i></span></td>
         <td class="status ${alert ? 'alert' : ''}">${esc(status)}</td></tr>`;
     }

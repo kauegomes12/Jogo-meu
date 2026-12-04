@@ -35,7 +35,7 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 ## Roteiro de fatias
 
 - [x] **1. Mundo e primeiro vilarejo.** Mundo procedural (512×512), vilarejo de ~100 civis, ~20 profissões, ~28 itens, ~22 traços em JSON, economia de receitas com armazém e metas, estações, fome, frio, roubo e morte, tempo real, painéis, simulação headless.
-- [ ] **2. Ver a vila de perto.** Mapa local do vilarejo (gerado a partir do mundo), casas com paredes, portas e móveis, árvores cortadas que rebrotam, pessoas andando com desvio de obstáculos, pixel art própria, alertas, log agrupado. O mapa do mundo continua para as fases seguintes.
+- [x] **2. Ver a vila de perto.** Mapa local do vilarejo (gerado a partir do mundo), casas com paredes, portas e móveis, árvores cortadas que rebrotam, pessoas andando com desvio de obstáculos, pixel art própria, alertas, log agrupado. O mapa do mundo continua para as fases seguintes.
 - [ ] **3. Necessidades e humor.** Sede, saúde (doenças, curandeiro, ervas), conforto, lazer (taverna), companhia, segurança, fé, status; humor somando tudo; **crises de humor conforme o defeito** (bebedeira, briga, greve, roubo, ir embora).
 - [ ] **4. Dinheiro, salários e guarda.** Carteiras, oficinas com dono que paga salário, mercado com preços pela falta, dinheiro conservado (nunca surge do nada), troca de emprego por salário conforme a personalidade. Impostos pagam a **guarda** (armas do ferreiro), que pega ladrões; guarda corrupto ou covarde.
 - [ ] **5. Vários vilarejos.** 4 a 6 vilarejos, carroceiros, comércio com dinheiro, migração, rotas. **Bandidos** surgem de expulsos e famintos; milícia de civis, feridos.
@@ -55,10 +55,20 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - **Crises só quando são reais:** "passando fome", "trancado em casa" e "sem cerveja" só aparecem no log quando não há o recurso no vilarejo.
 - **Abstração aceita:** a cinza das lareiras volta ao armazém quando alguém leva lenha para casa.
 
+## Decisões tomadas na Fatia 2
+
+- **Tempo:** 1 dia = 1 minuto em 1x (600 ticks); velocidades 1x/3x/6x. Estação = 10 dias, ano = 40 min em 1x (≈ 7 min em 6x). O jogo começa ao amanhecer. A duração das receitas está em horas de jogo (`horas`), não em ticks.
+- **Mapa local como miniatura do mundo:** 128×128 tiles (~2 m cada), gerado a partir dos biomas ao redor do ponto do vilarejo (0,6 tile do mundo por tile local, com distorção para bordas naturais). O mapa local é derivado de (seed, dados) e não vai no estado; só as árvores cortadas (`state.felled`) vão.
+- **Plantas fixas:** casas, oficinas e armazém ficam em plantas estáticas (`local.plans`); cada construção no estado guarda só o índice da planta. A geometria passa para o estado quando houver construção (Fatia 7).
+- **Caminhos no estado:** o A* (custos inteiros, sem cortar quina, desempate fixo) roda quando a pessoa começa a andar e o caminho fica guardado no passo da tarefa. Rua é mais rápida que mato.
+- **Comer de dia sem voltar para casa:** quem carrega comida come onde está; à noite come em casa. Sem isso, a caminhada no mapa grande matava de fome.
+- **Árvores:** o lenhador derruba a árvore no último lote da viagem; ela rebrota em 20 dias.
+- **Arte própria, no código:** pixel art procedural (tiles de 16 px, pessoas 16×18 com aparência tirada do id). Sem arquivos de imagem por enquanto.
+- **Escala do mundo:** a área do vilarejo cobre ~77 tiles do mapa do mundo. Fica assim até a Fatia 5 (vários vilarejos), quando a escala do mundo será revista.
+
 ## Decisões adiadas de propósito
 
 - **Dinheiro e mercado:** a Fatia 1 usa um armazém comunitário com metas calculadas pelas necessidades (Fatia 4).
 - **Nível de detalhe na simulação** (detalhar só onde o jogador olha): adiado até medirmos lentidão real.
-- **Pathfinding:** a Fatia 1 usa linha reta e só escolhe locais de trabalho alcançáveis sem cruzar água; A* entra na Fatia 2.
 - **Construção:** as casas e oficinas iniciais já existem; tudo que é consumido ou se desgasta é produzido.
 - **Framework de UI, ECS:** só quando uma fatia provar a necessidade.

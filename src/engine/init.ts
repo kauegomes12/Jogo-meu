@@ -3,120 +3,26 @@ import { computeMods } from './context';
 import type { GameData } from './data/load';
 import { LOCAIS, type TracoDef } from './data/schema';
 import { createRng, chance, nextFloat, nextInt, pick, pickWeighted, shuffle, type RngState } from './rng';
+import { distanceField, matchesLocalTile, restSpot, standTiles, type LocalMap, type Point } from './local';
 import type { Building, Civ, Settlement, SimState } from './types';
-import { Biome, clearLine, isBlocking, matchesLocal, type World } from './world';
 
-interface Site {
-  x: number;
-  y: number;
-  score: number;
-}
-
-/**
- * Nota de um local para fundar um vilarejo: terra fértil e floresta por perto, todos os
- * recursos alcançáveis, água doce ao lado. (A mesma função servirá aos colonos na Fatia 4.)
- */
-export function scoreSite(world: World, data: GameData, cx: number, cy: number): number {
-  const v = data.mundo.vilarejo;
-  const ci = cy * world.width + cx;
-  const b = world.biome[ci];
-  if (b !== Biome.Planicie && b !== Biome.Campo) return -Infinity;
-  const R = v.raioRecursos;
-  const nearest: Record<string, number> = {};
-  let fertile = 0;
-  let forest = 0;
-  let water = false;
-  let blockedCore = 0;
-  for (let dy = -R; dy <= R; dy++) {
-    const y = cy + dy;
-    if (y < 0 || y >= world.height) continue;
-    for (let dx = -R; dx <= R; dx++) {
-      const x = cx + dx;
-      if (x < 0 || x >= world.width) continue;
-      const d2 = dx * dx + dy * dy;
-      if (d2 > R * R) continue;
-      const i = y * world.width + x;
-      const bi = world.biome[i];
-      if (d2 <= v.raioNucleo * v.raioNucleo && isBlocking(world, i)) blockedCore++;
-      if (d2 <= v.raioCampos * v.raioCampos) {
-        if (bi === Biome.Planicie) fertile++;
-        if (bi === Biome.Floresta) forest++;
-      }
-      if (d2 <= 9 && bi === Biome.Agua) water = true;
-      for (const l of LOCAIS) {
-        if (matchesLocal(world, i, l) && (nearest[l] === undefined || d2 < nearest[l]!)) nearest[l] = d2;
-      }
-    }
-  }
-  let score = 0;
-  for (const l of LOCAIS) {
-    const d2 = nearest[l];
-    if (d2 === undefined) score -= 10;
-    else score += 2 - Math.sqrt(d2) / R;
-  }
-  score += Math.min(fertile, 200) / 50 + Math.min(forest, 120) / 60 + (water ? 1.5 : 0) - blockedCore * 0.2;
-  return score;
-}
-
-export function chooseVillageSite(world: World, data: GameData): Site {
-  const margin = data.mundo.vilarejo.margemBorda;
-  let best: Site = { x: world.width >> 1, y: world.height >> 1, score: -Infinity };
-  for (let y = margin; y < world.height - margin; y += 6) {
-    for (let x = margin; x < world.width - margin; x += 6) {
-      const sc = scoreSite(world, data, x, y);
-      if (sc > best.score) best = { x, y, score: sc };
-    }
-  }
-  return best;
-}
-
-/** Tiles de cada local de coleta, alcançáveis em linha reta, do mais perto ao mais longe. */
-export function findSites(world: World, data: GameData, cx: number, cy: number): Record<string, number[]> {
-  const v = data.mundo.vilarejo;
+/** Tiles de cada local de coleta no mapa local, alcançáveis a partir do armazém, do mais perto ao mais longe. */
+export function findSites(data: GameData, local: LocalMap, from: Point): Record<string, number[]> {
+  const dist = distanceField(local, from);
   const out: Record<string, number[]> = {};
+  const N = local.size * local.size;
   for (const l of LOCAIS) {
-    const R = l === 'planicie' ? v.raioCampos : v.raioRecursos;
-    const minD2 = v.raioNucleo * v.raioNucleo;
-    const found: { i: number; d2: number }[] = [];
-    for (let dy = -R; dy <= R; dy++) {
-      for (let dx = -R; dx <= R; dx++) {
-        const x = cx + dx;
-        const y = cy + dy;
-        if (x < 0 || y < 0 || x >= world.width || y >= world.height) continue;
-        const d2 = dx * dx + dy * dy;
-        if (d2 > R * R || d2 <= minD2) continue;
-        const i = y * world.width + x;
-        if (!matchesLocal(world, i, l)) continue;
-        found.push({ i, d2 });
-      }
+    const found: { i: number; d: number }[] = [];
+    for (let i = 0; i < N; i++) {
+      if (!matchesLocalTile(local, i, l)) continue;
+      let d = Infinity;
+      for (const t of standTiles(local, i)) if (dist[t]! >= 0 && dist[t]! < d) d = dist[t]!;
+      if (d < Infinity) found.push({ i, d });
     }
-    found.sort((a, b) => a.d2 - b.d2 || a.i - b.i);
-    const list: number[] = [];
-    for (const f of found) {
-      if (list.length >= v.sitiosPorLocal) break;
-      if (clearLine(world, cx, cy, f.i % world.width, Math.floor(f.i / world.width))) list.push(f.i);
-    }
-    out[l] = list;
+    found.sort((a, b) => a.d - b.d || a.i - b.i);
+    out[l] = found.slice(0, data.mundo.local.sitiosPorLocal).map((f) => f.i);
   }
   return out;
-}
-
-function coreTiles(world: World, cx: number, cy: number, radius: number): { x: number; y: number }[] {
-  const tiles: { x: number; y: number; d2: number }[] = [];
-  for (let dy = -radius; dy <= radius; dy++) {
-    for (let dx = -radius; dx <= radius; dx++) {
-      const d2 = dx * dx + dy * dy;
-      if (d2 > radius * radius) continue;
-      const x = cx + dx;
-      const y = cy + dy;
-      if (isBlocking(world, y * world.width + x)) continue;
-      // Deixa ruas: só tiles de paridade par (exceto o centro).
-      if (d2 > 0 && ((dx + dy) & 1) !== 0) continue;
-      tiles.push({ x, y, d2 });
-    }
-  }
-  tiles.sort((a, b) => a.d2 - b.d2 || a.y - b.y || a.x - b.x);
-  return tiles;
 }
 
 function pickTraits(rng: RngState, data: GameData): string[] {
@@ -152,46 +58,37 @@ function allocate(weights: Record<string, number>, n: number): string[] {
   return out;
 }
 
-export function createInitialState(seed: string, data: GameData, world: World): SimState {
+export function createInitialState(seed: string, data: GameData, local: LocalMap): SimState {
   const rng = createRng('sim:' + seed);
   const cfg = data.config;
   const state: SimState = {
-    version: 1, seed, tick: 0, rng, nextId: 1, settlements: [], buildings: [], civs: [], events: [],
-    eventCount: 0, eventsByType: {}, produced: {}, commandLog: [],
+    version: 2, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1, settlements: [], buildings: [], civs: [], events: [],
+    eventCount: 0, eventsByType: {}, produced: {}, felled: [], commandLog: [],
   };
   const newId = () => state.nextId++;
-
-  const site = chooseVillageSite(world, data);
   const sId = newId();
-  const tiles = coreTiles(world, site.x, site.y, data.mundo.vilarejo.raioNucleo + 2);
-  let ti = 0;
-  const nextTile = () => {
-    const t = tiles[ti++];
-    if (!t) throw new Error('Sem espaço para construções no vilarejo');
-    return t;
-  };
-  const building = (kind: Building['kind'], profession?: string): Building => {
-    const t = nextTile();
-    const b: Building = { id: newId(), kind, settlement: sId, x: t.x, y: t.y, residents: [], fuel: 0, ash: 0 };
-    if (profession) b.profession = profession;
-    state.buildings.push(b);
-    return b;
-  };
 
-  const store = building('armazem');
-  for (const p of data.profissoes) if (!p.local) building('oficina', p.id);
+  // Uma construção no estado para cada planta da vila (mesma ordem).
+  local.plans.forEach((p, plan) => {
+    const b: Building = { id: newId(), kind: p.kind, settlement: sId, plan, residents: [], fuel: 0, ash: 0 };
+    if (p.profession) b.profession = p.profession;
+    if (p.kind === 'casa') b.fuel = cfg.economia.combustivelInicialCasa;
+    state.buildings.push(b);
+  });
+  const store = state.buildings.find((b) => b.kind === 'armazem')!;
+  const housesList = state.buildings.filter((b) => b.kind === 'casa');
 
   const settlement: Settlement = {
     id: sId,
     name: pick(rng, data.nomes.vilarejos),
-    x: site.x,
-    y: site.y,
+    x: local.worldX,
+    y: local.worldY,
     storehouse: store.id,
     stock: { ...cfg.economia.estoqueInicial },
     premium: {},
     targets: {},
     shortage: {},
-    sites: findSites(world, data, site.x, site.y),
+    sites: findSites(data, local, local.plans[store.plan]!.spot),
     workers: {},
     lastShortageEvent: {},
   };
@@ -214,14 +111,15 @@ export function createInitialState(seed: string, data: GameData, world: World): 
     people.push({ traits: pickTraits(rng, data), sex, name });
   }
 
-  // Casas.
+  // Casas: famílias de tamanho sorteado; se as casas acabarem, o resto se espreme nas existentes.
   const order = shuffle(rng, people.map((_, i) => i));
   const [minH, maxH] = cfg.populacao.moradoresPorCasa;
   const homes: number[] = new Array(n);
+  let hi = 0;
   for (let i = 0; i < order.length; ) {
     const size = Math.min(order.length - i, nextInt(rng, minH, maxH));
-    const house = building('casa');
-    house.fuel = cfg.economia.combustivelInicialCasa;
+    const house = housesList[hi % housesList.length]!;
+    hi++;
     for (let k = 0; k < size; k++) homes[order[i + k]!] = house.id;
     i += size;
   }
@@ -264,10 +162,13 @@ export function createInitialState(seed: string, data: GameData, world: World): 
     const house = state.buildings.find((b) => b.id === homes[i])!;
     const civ: Civ = {
       id: newId(), name: p.name, sex: p.sex, settlement: sId, home: house.id, alive: true,
-      x: house.x + 0.5, y: house.y + 0.5, profession, passion, traits: p.traits, skills, needs, health: 1,
+      x: 0, y: 0, profession, passion, traits: p.traits, skills, needs, health: 1,
       stash: { pao: 2 }, carried: {}, possessions, task: null, lastEvent: {}, flags: {},
     };
     house.residents.push(civ.id);
+    const spot = restSpot(local.plans[house.plan]!, house.residents.length - 1);
+    civ.x = spot.x + 0.5;
+    civ.y = spot.y + 0.5;
     state.civs.push(civ);
   }
   return state;

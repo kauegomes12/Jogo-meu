@@ -4,7 +4,7 @@
  * Cada decisão guarda o motivo, para o jogador entender o que está acontecendo.
  */
 import { coldAhead, coldNow, isNight, nextWakeTick } from './calendar';
-import { modsOf, weightOf, type Ctx } from './context';
+import { bedOf, modsOf, planOf, recipeTicks, spotOf, weightOf, type Ctx } from './context';
 import type { Acao, ReceitaDef } from './data/schema';
 import {
   chooseOddJob, chooseRecipe, dailyConsumption, hasNeed, missingDurables, workSpeed,
@@ -13,7 +13,8 @@ import { emit, emitThrottled } from './events';
 import { afraidToGoOut } from './needs';
 import { nextFloat, nextInt, pickWeighted } from './rng';
 import { emergencyFoodValue, foodValue, fuelValue, get, nonFoodCount, total } from './stock';
-import type { Building, Civ, Settlement, SimState, Step, Task } from './types';
+import { Chao, idx, inMap, type Point } from './local';
+import type { Building, Civ, Op, Settlement, SimState, Step, Task } from './types';
 
 interface Candidate {
   action: Acao;
@@ -23,8 +24,8 @@ interface Candidate {
   plan: () => Task | null;
 }
 
-const center = (b: Building) => ({ x: b.x + 0.5, y: b.y + 0.5 });
-const moveTo = (b: Building): Step => ({ k: 'move', ...center(b) });
+/** Passo de andar até o centro de um tile. Sempre um objeto novo: o caminho calculado fica guardado nele. */
+const go = (p: Point): Step => ({ k: 'move', x: p.x + 0.5, y: p.y + 0.5 });
 
 export function storehouseOf(ctx: Ctx, s: Settlement): Building {
   return ctx.buildingById.get(s.storehouse)!;
@@ -41,19 +42,23 @@ function task(action: Acao, reason: string, steps: Step[], extra: Partial<Task> 
 export function workPlan(state: SimState, ctx: Ctx, civ: Civ, s: Settlement, r: ReceitaDef, action: Acao, reason: string): Task | null {
   const prof = ctx.data.profissao.get(r.profissao)!;
   const lotes = ctx.data.config.trabalho.lotesPorViagem;
-  const n = Math.max(1, Math.ceil(r.ticks / workSpeed(ctx, civ, modsOf(ctx, civ), r)));
+  const n = Math.max(1, Math.ceil(recipeTicks(ctx, r) / workSpeed(ctx, civ, modsOf(ctx, civ), r)));
   const store = storehouseOf(ctx, s);
   const steps: Step[] = [];
   if (prof.local) {
-    const sites = s.sites[prof.local] ?? [];
+    const all = s.sites[prof.local] ?? [];
+    const sites = prof.local === 'floresta' ? all.filter((i) => !ctx.felled.has(i)) : all;
     if (sites.length === 0) return null;
     const idx = sites[Math.floor(nextFloat(state.rng) * Math.min(12, sites.length))]!;
-    const w = ctx.world.width;
-    steps.push({ k: 'move', x: (idx % w) + 0.5, y: Math.floor(idx / w) + 0.5 });
-    for (let i = 0; i < lotes; i++) steps.push({ k: 'work', recipe: r.id, n }, { k: 'op', op: { t: 'produce', recipe: r.id } });
-    steps.push(moveTo(store), { k: 'op', op: { t: 'deposit' } });
+    const L = ctx.local.size;
+    steps.push({ k: 'move', x: (idx % L) + 0.5, y: Math.floor(idx / L) + 0.5, adj: true });
+    for (let i = 0; i < lotes; i++) {
+      const op: Op = i === lotes - 1 ? { t: 'produce', recipe: r.id, site: idx } : { t: 'produce', recipe: r.id };
+      steps.push({ k: 'work', recipe: r.id, n }, { k: 'op', op });
+    }
+    steps.push(go(spotOf(ctx, store)), { k: 'op', op: { t: 'deposit' } });
   } else {
-    steps.push(moveTo(store), { k: 'op', op: { t: 'takeInputs', recipe: r.id, batches: lotes } });
+    steps.push(go(spotOf(ctx, store)), { k: 'op', op: { t: 'takeInputs', recipe: r.id, batches: lotes } });
     steps.push(...craftTail(state, ctx, civ, s, r, lotes, n));
   }
   return task(action, reason, steps, { recipe: r.id });
@@ -64,9 +69,9 @@ export function craftTail(state: SimState, ctx: Ctx, civ: Civ, s: Settlement, r:
   const shop = state.buildings.find((b) => b.kind === 'oficina' && b.settlement === s.id && b.profession === r.profissao);
   const store = storehouseOf(ctx, s);
   const steps: Step[] = [];
-  if (shop) steps.push(moveTo(shop));
+  if (shop) steps.push(go(spotOf(ctx, shop)));
   for (let i = 0; i < batches; i++) steps.push({ k: 'work', recipe: r.id, n }, { k: 'op', op: { t: 'produce', recipe: r.id } });
-  steps.push(moveTo(store), { k: 'op', op: { t: 'deposit' } });
+  steps.push(go(spotOf(ctx, store)), { k: 'op', op: { t: 'deposit' } });
   return steps;
 }
 
@@ -94,6 +99,11 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   const s = settlementOf(state, civ);
   const store = storehouseOf(ctx, s);
   const home = ctx.buildingById.get(civ.home)!;
+  const atStore = () => go(spotOf(ctx, store));
+  const atHome = () => go(bedOf(ctx, civ));
+  const atHouse = (b: Building) => go(spotOf(ctx, b));
+  /** Duração como fração do dia, em ticks. */
+  const T = (frac: number) => Math.max(1, Math.round(cfg.tempo.ticksPorDia * frac));
   const night = isNight(state.tick, cfg);
   const F = civ.needs.fome ?? 1;
   const E = civ.needs.energia ?? 1;
@@ -122,12 +132,12 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     const victims = victimsWith(state, ctx, civ, false);
     const fromStore = total(s.stock) > 0 && (victims.length === 0 || nextFloat(state.rng) < 0.5);
     if (fromStore) {
-      add('roubar', 2, 'impulso', true, () => task('roubar', 'impulso', [moveTo(store), { k: 'op', op: { t: 'pilfer' } }, moveTo(home)]));
+      add('roubar', 2, 'impulso', true, () => task('roubar', 'impulso', [atStore(), { k: 'op', op: { t: 'pilfer' } }, atHome()]));
     } else if (victims.length > 0) {
       const v = victims[Math.floor(nextFloat(state.rng) * victims.length)]!;
       const vh = ctx.buildingById.get(v.home)!;
       add('roubar', 2, 'impulso', true, () =>
-        task('roubar', 'impulso', [moveTo(vh), { k: 'op', op: { t: 'steal', victim: v.id } }, moveTo(home)], { target: v.id }));
+        task('roubar', 'impulso', [atHouse(vh), { k: 'op', op: { t: 'steal', victim: v.id } }, atHome()], { target: v.id }));
     }
   }
   if (civ.flags.impulso_bebedeira) {
@@ -137,7 +147,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
       add('bebedeira', 2, 'impulso', where === 'store', () => {
         emit(state, 'bebedeira', [civ.id]);
         return task('bebedeira', 'impulso', [
-          moveTo(where === 'stash' ? home : store),
+          where === 'stash' ? atHome() : atStore(),
           { k: 'op', op: { t: 'drink', from: where, units: 4 } },
           { k: 'sleep', until: state.tick + Math.round(cfg.tempo.ticksPorDia / 4) },
         ]);
@@ -148,10 +158,10 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   // --- Sono ---
   if (night) {
     add('dormir', 1 + (1 - E), 'noite', false, () =>
-      task('dormir', 'noite', [moveTo(home), { k: 'sleep', until: nextWakeTick(state.tick, cfg) }]));
+      task('dormir', 'noite', [atHome(), { k: 'sleep', until: nextWakeTick(state.tick, cfg) }]));
   } else if (E < 0.25) {
     add('dormir', (1 - E) * 1.1, 'cansaco', false, () =>
-      task('dormir', 'cansaco', [moveTo(home), { k: 'sleep', until: state.tick + Math.round(cfg.tempo.ticksPorDia / 4) }]));
+      task('dormir', 'cansaco', [atHome(), { k: 'sleep', until: state.tick + Math.round(cfg.tempo.ticksPorDia / 4) }]));
   }
 
   // --- Comer ---
@@ -160,17 +170,18 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     const urgency = (1 - F) * 1.6 + (F < 0.3 ? 1 : 0) + (F < crit('fome') ? 0.6 : 0) + (night ? 1.2 : 0);
     if (stashFood > 0) {
       add('comer', urgency, 'fome', false, () =>
-        task('comer', 'fome', [moveTo(home), { k: 'op', op: { t: 'eat', from: 'stash' } }]));
+        // Durante o dia come a merenda que leva consigo; à noite, em casa.
+        task('comer', 'fome', [...(night ? [atHome()] : []), { k: 'op', op: { t: 'eat', from: 'stash' } }, { k: 'wait', n: T(1 / 48) }]));
     } else if (storeFood > 0 && (!afraid || F < 0.2)) {
       add('comer', urgency + (afraid ? 1 : 0), afraid ? 'desespero' : 'fome', !afraid, () =>
-        task('comer', 'fome', [moveTo(store), { k: 'op', op: { t: 'eat', from: 'store' } }]));
+        task('comer', 'fome', [atStore(), { k: 'op', op: { t: 'eat', from: 'store' } }]));
     }
   }
 
   // --- Frio ---
   const cold = coldNow(state.tick, cfg);
   if (cold > 0 && C < 0.6) {
-    add('aquecer', (1 - C) * 1.5, 'frio', false, () => task('aquecer', 'frio', [moveTo(home), { k: 'wait', n: 15 }]));
+    add('aquecer', (1 - C) * 1.5, 'frio', false, () => task('aquecer', 'frio', [atHome(), { k: 'wait', n: T(1 / 8) }]));
   }
   const ahead = coldAhead(state.tick, cfg);
   if (ahead > 0 && home.fuel < cfg.clima.combustivelCasaPorDia * ahead * 3 && fuelValue(s.stock, data) >= 1) {
@@ -179,21 +190,21 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     );
     if (!someoneOnIt) {
       add('abastecer_casa', 0.6 + (C < 0.5 ? 0.4 : 0), 'casa_fria', true, () =>
-        task('abastecer_casa', 'casa_fria', [moveTo(store), { k: 'op', op: { t: 'fuelHouse' } }, moveTo(home)]));
+        task('abastecer_casa', 'casa_fria', [atStore(), { k: 'op', op: { t: 'fuelHouse' } }, atHome()]));
     }
   }
 
   // --- Higiene ---
   const soapUnits = Math.max(1, Math.ceil(3 * (m.consume.higiene ?? 1)));
-  const fetchSoap: Step[] = [moveTo(store), { k: 'op', op: { t: 'fetch', item: 'sabao', units: soapUnits } }];
+  const fetchSoap: Step[] = [atStore(), { k: 'op', op: { t: 'fetch', item: 'sabao', units: soapUnits } }];
   const canFetchSoap = !afraid && get(civ.stash, 'sabao') <= 0 && get(s.stock, 'sabao') > 0;
   if (H < 0.5) {
     const reason = afraid ? 'medo_germes' : 'sujo';
     add('lavar', (1 - H) * 0.9, reason, canFetchSoap, () =>
-      task('lavar', reason, [...(canFetchSoap ? fetchSoap : []), moveTo(home), { k: 'op', op: { t: 'wash' } }, { k: 'wait', n: 3 }]));
+      task('lavar', reason, [...(canFetchSoap ? fetchSoap : []), atHome(), { k: 'op', op: { t: 'wash' } }, { k: 'wait', n: T(1 / 40) }]));
   } else if (canFetchSoap && H < 0.8) {
     // Repõe o sabão de casa antes de precisar.
-    add('lavar', 0.3, 'sujo', true, () => task('lavar', 'sujo', [...fetchSoap, moveTo(home)]));
+    add('lavar', 0.3, 'sujo', true, () => task('lavar', 'sujo', [...fetchSoap, atHome()]));
   }
 
   // --- Bebida (vício) ---
@@ -201,10 +212,10 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     const B = civ.needs.bebida ?? 1;
     if (get(civ.stash, 'cerveja') > 0) {
       add('beber', (1 - B) * 1.4, 'abstinencia', false, () =>
-        task('beber', 'abstinencia', [moveTo(home), { k: 'op', op: { t: 'drink', from: 'stash', units: 2 } }]));
+        task('beber', 'abstinencia', [atHome(), { k: 'op', op: { t: 'drink', from: 'stash', units: 2 } }]));
     } else if (get(s.stock, 'cerveja') > 0) {
       add('beber', (1 - B) * 1.4, 'abstinencia', true, () =>
-        task('beber', 'abstinencia', [moveTo(store), { k: 'op', op: { t: 'drink', from: 'store', units: 2 } }]));
+        task('beber', 'abstinencia', [atStore(), { k: 'op', op: { t: 'drink', from: 'store', units: 2 } }]));
     }
   }
 
@@ -215,7 +226,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
       const cat = data.item.get(item)?.categoria;
       const reason = cat === 'ferramenta' ? 'sem_ferramenta' : cat === 'vestuario' ? 'sem_roupa' : 'sem_oculos';
       add('buscar_posse', 0.7, reason, true, () =>
-        task('buscar_posse', reason, [moveTo(store), { k: 'op', op: { t: 'getPossession', item } }]));
+        task('buscar_posse', reason, [atStore(), { k: 'op', op: { t: 'getPossession', item } }]));
       break;
     }
   }
@@ -245,11 +256,11 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     if (stashFood < pantryTarget * 0.5 && storeFood > 0) {
       const greedy = m.pantryDays > cfg.economia.despensaDias;
       add('acumular', greedy ? 0.35 : 0.25, greedy ? 'ganancia' : 'despensa', true, () =>
-        task('acumular', greedy ? 'ganancia' : 'despensa', [moveTo(store), { k: 'op', op: { t: 'hoard' } }, moveTo(home)]));
+        task('acumular', greedy ? 'ganancia' : 'despensa', [atStore(), { k: 'op', op: { t: 'hoard' } }, atHome()]));
     }
     if (m.hoardItems > 0 && nonFoodCount(civ.stash, data) < m.hoardItems && total(s.stock) > 0) {
       add('acumular', 0.3, 'ganancia', true, () =>
-        task('acumular', 'ganancia', [moveTo(store), { k: 'op', op: { t: 'hoard' } }, moveTo(home)]));
+        task('acumular', 'ganancia', [atStore(), { k: 'op', op: { t: 'hoard' } }, atHome()]));
     }
   }
 
@@ -260,7 +271,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
       add('roubar', (1 - F) * 1.2, 'fome', true, () => {
         const v = pickWeighted(state.rng, victims, (o) => foodValue(o.stash, data))!;
         return task('roubar', 'fome', [
-          moveTo(ctx.buildingById.get(v.home)!), { k: 'op', op: { t: 'steal', victim: v.id } }, moveTo(home),
+          atHouse(ctx.buildingById.get(v.home)!), { k: 'op', op: { t: 'steal', victim: v.id } }, atHome(),
         ], { target: v.id });
       });
     }
@@ -272,22 +283,29 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     if (target) {
       add('dividir', 0.15, 'generosidade', true, () =>
         task('dividir', 'generosidade', [
-          moveTo(ctx.buildingById.get(target.home)!), { k: 'op', op: { t: 'give', target: target.id } },
+          atHouse(ctx.buildingById.get(target.home)!), { k: 'op', op: { t: 'give', target: target.id } },
         ], { target: target.id }));
     }
   }
 
   // --- Medo de sair / ócio ---
   if (afraid) {
-    add('ficar_em_casa', 0.5, 'medo_germes', false, () => task('ficar_em_casa', 'medo_germes', [moveTo(home), { k: 'wait', n: 20 }]));
+    add('ficar_em_casa', 0.5, 'medo_germes', false, () => task('ficar_em_casa', 'medo_germes', [atHome(), { k: 'wait', n: T(1 / 6) }]));
   }
   add('ocioso', 0.12, 'nada', true, () => {
-    const hx = home.x + 0.5 + nextInt(state.rng, -3, 3);
-    const hy = home.y + 0.5 + nextInt(state.rng, -3, 3);
-    const w = ctx.world;
-    const x = Math.min(w.width - 1, Math.max(0, hx));
-    const y = Math.min(w.height - 1, Math.max(0, hy));
-    return task('ocioso', 'nada', [{ k: 'move', x, y }, { k: 'wait', n: nextInt(state.rng, 6, 14) }]);
+    // Passeia perto da porta de casa.
+    const door = planOf(ctx, home).door;
+    const L = ctx.local;
+    let dest = bedOf(ctx, civ);
+    for (let tries = 0; tries < 6; tries++) {
+      const x = door.x + nextInt(state.rng, -5, 5);
+      const y = door.y + nextInt(state.rng, -5, 5);
+      if (inMap(L, x, y) && L.cost[idx(L, x, y)]! > 0 && L.ground[idx(L, x, y)] !== Chao.Piso) {
+        dest = { x, y };
+        break;
+      }
+    }
+    return task('ocioso', 'nada', [go(dest), { k: 'wait', n: nextInt(state.rng, T(0.05), T(0.12)) }]);
   });
 
   if (afraid) {
