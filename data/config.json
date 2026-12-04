@@ -61,7 +61,7 @@
   "economia": {
     "ticksEntreMetas": 60,
     "diasReservaComida": 5,
-    "diasReservaInverno": 10,
+    "diasReservaInverno": 14,
     "diasReservaCombustivel": 4,
     "diasReservaConsumo": 4,
     "lotesReservaInsumo": 3,
@@ -96,7 +96,7 @@
       "martelo": 1,
       "faca": 1,
       "oculos": 2,
-      "remedio": 6,
+      "remedio": 12,
       "ervas": 6
     },
     "combustivelInicialCasa": 6

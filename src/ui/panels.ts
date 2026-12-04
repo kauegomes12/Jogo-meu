@@ -1,6 +1,8 @@
 /** Painéis HTML: pessoa selecionada, economia, lista de gente. Só leem o snapshot. */
 import type { GameData } from '../engine/data/load';
+import { computeMods } from '../engine/context';
 import { isBlocked, type EconomyRow } from '../engine/economy';
+import { crisisThreshold, moodParts } from '../engine/mood';
 import type { Civ, SimState } from '../engine/types';
 import { itemName } from '../text/format';
 import { itemIconUrl } from './art';
@@ -32,7 +34,9 @@ export function personHeader(data: GameData, c: Civ, portrait: string): string {
     .join('');
   const status = c.alive
     ? ''
-    : `<div class="dead">Morreu de ${esc(c.death?.cause ?? '?')}</div>`;
+    : c.departed !== undefined
+      ? '<div class="dead">Foi embora do vilarejo</div>'
+      : `<div class="dead">Morreu de ${esc(c.death?.cause ?? '?')}</div>`;
   return `
     <div class="person-top"><img class="portrait" src="${portrait}" alt="" /><div>
     <h2>${esc(c.name)}</h2>
@@ -70,6 +74,33 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
     doing = `<div><b>${esc(action)}</b>${what}</div><div class="why">porque ${esc(why)}</div>`;
   }
 
+  // Humor: barra, alertas (crise, doença, inspiração) e de onde vem cada ponto.
+  const mods = computeMods(c.traits, data);
+  const thr = crisisThreshold(data, mods);
+  const mood = Math.round(c.mood);
+  const moodCls = c.mood < thr ? 'low' : c.mood < data.config.humor.limiarAlerta ? 'mid' : '';
+  const flags: string[] = [];
+  if (c.crisis) {
+    const cr = data.crise.get(c.crisis.id);
+    flags.push(`<div class="flag bad">Em crise: ${esc(cr?.nome ?? c.crisis.id)} — por causa de: ${esc(c.crisis.reason)}</div>`);
+  } else if (c.alive && c.mood < thr) {
+    flags.push(`<div class="flag bad">À beira de uma crise (abaixo de ${Math.round(thr)})</div>`);
+  }
+  if (c.disease) {
+    const d = data.doenca.get(c.disease.id);
+    flags.push(`<div class="flag sick">Doente: ${esc(d?.nome ?? c.disease.id)} ${c.disease.treated ? '(tratada, melhorando)' : '(sem tratamento)'}</div>`);
+  }
+  if (c.inspiredUntil !== undefined) flags.push('<div class="flag good">Inspirado: trabalha bem mais rápido</div>');
+  const parts = moodParts(data, mods, c)
+    .filter((p) => Math.abs(p.value) >= 0.5)
+    .sort((a, b) => a.value - b.value)
+    .map((p) => `<div class="mp ${p.value < 0 ? 'neg' : 'pos'}"><span>${esc(p.label)}</span><b>${p.value > 0 ? '+' : ''}${Math.round(p.value)}</b></div>`)
+    .join('');
+  const moodHtml = `
+    <div class="bar" title="Abaixo de ${Math.round(thr)} pode entrar em crise"><span>Humor</span><div class="track"><div class="fill ${moodCls}" style="width:${mood}%"></div><i class="thr" style="left:${Math.round(thr)}%"></i></div><span class="v">${mood}</span></div>
+    ${flags.join('')}
+    <div class="moodparts"><div class="mp"><span>Base</span><b>${data.config.humor.base}</b></div>${parts}</div>`;
+
   const needs = data.necessidades
     .filter((n) => c.needs[n.id] !== undefined)
     .map((n) => bar(n.nome, c.needs[n.id]!, n.id === 'calor' ? 'Cai no frio fora de casa ou em casa sem lenha' : ''))
@@ -105,6 +136,7 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
     <div class="chips">${traits}</div>
     <h3>Agora</h3>
     <div class="doing">${doing}</div>
+    ${c.alive ? `<h3>Humor</h3>${moodHtml}` : ''}
     <h3>Estado</h3>
     ${needs}
     ${bar('Saúde', c.health)}
@@ -118,7 +150,7 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
 
 const GROUPS: [string, string[]][] = [
   ['Comida e bebida', ['comida', 'bebida']],
-  ['Lenha e higiene', ['combustivel', 'higiene']],
+  ['Lenha, higiene e remédio', ['combustivel', 'higiene', 'remedio']],
   ['Bens duráveis', ['ferramenta', 'vestuario', 'acessorio']],
   ['Insumos', ['insumo']],
   ['Matérias-primas', ['bruto']],
@@ -160,7 +192,10 @@ export function economyPanel(data: GameData, state: SimState, rows: EconomyRow[]
 
 export function peopleList(data: GameData, state: SimState, filter: string): string {
   const f = filter.trim().toLowerCase();
+  // Os mais infelizes primeiro (quem está perto de uma crise); quem morreu ou foi embora no fim.
   const items = state.civs
+    .slice()
+    .sort((a, b) => Number(b.alive) - Number(a.alive) || a.mood - b.mood || a.id - b.id)
     .filter((c) => {
       if (!f) return true;
       const prof = data.profissao.get(c.profession)?.nome ?? '';
@@ -170,7 +205,10 @@ export function peopleList(data: GameData, state: SimState, filter: string): str
     .map((c) => {
       const p = data.profissao.get(c.profession);
       const defect = c.traits.map((t) => data.traco.get(t)).find((t) => t?.categoria === 'defeito');
-      return `<li data-civ="${c.id}"><span class="dot" style="background:${p?.cor}"></span>${esc(c.name)} <span class="sub">— ${esc(p?.nome ?? '')}, ${esc(defect?.nome.toLowerCase() ?? '')}${c.alive ? '' : ' · morto'}</span></li>`;
+      const gone = c.departed !== undefined ? ' · foi embora' : c.alive ? '' : ' · morto';
+      const mood = c.alive ? `<span class="mood ${c.crisis ? 'bad' : c.mood < data.config.humor.limiarAlerta ? 'mid' : ''}" title="Humor">${Math.round(c.mood)}</span>` : '';
+      const tags = `${c.crisis ? ' · em crise' : ''}${c.disease ? ' · doente' : ''}`;
+      return `<li data-civ="${c.id}">${mood}<span class="dot" style="background:${p?.cor}"></span>${esc(c.name)} <span class="sub">— ${esc(p?.nome ?? '')}, ${esc(defect?.nome.toLowerCase() ?? '')}${tags}${gone}</span></li>`;
     })
     .join('');
   return `<ul>${items || '<li class="empty">ninguém</li>'}</ul>`;

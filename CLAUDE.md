@@ -70,10 +70,11 @@ npm run build                                 # build de produção
 
 ```
 data/          JSON do jogo: mundo, config (balanceamento), itens, profissões, receitas,
-               necessidades, traços, nomes, textos (modelos do log)
+               necessidades, traços, lembranças, crises, doenças, nomes, textos (modelos do log)
 src/engine/    motor puro: rng, noise, world (terreno do mundo), site (local do vilarejo),
                local (mapa de perto: chão, construções, móveis), path (A*), init (fundação),
-               sim (tick), needs, ai (utilidade), exec (tarefas), economy (metas e receitas),
+               sim (tick), needs, mood (humor, lembranças, crises), health (doenças),
+               population (forasteiros), ai (utilidade), exec (tarefas), economy (metas e receitas),
                data/ (schemas)
 src/text/      formatação de textos do log (pura; usada pela UI e pelas ferramentas)
 src/worker/    laço de tempo + mensagens UI <-> motor

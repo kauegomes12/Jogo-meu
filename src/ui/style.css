@@ -98,3 +98,17 @@ tr.group td { color: var(--accent); font-size: 11px; text-transform: uppercase; 
 #tab-gente input { width: 100%; margin-bottom: 8px; }
 #tab-gente li { cursor: pointer; padding: 3px 0; list-style: none; }
 #tab-gente ul { padding: 0; margin: 0; }
+
+.bar .track { position: relative; }
+.bar .track i.thr { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #e5675ccc; }
+.flag { font-size: 12px; padding: 3px 8px; border-radius: 4px; margin: 4px 0; }
+.flag.bad { background: #e5675c22; color: #ffb4a8; }
+.flag.sick { background: #4caf5022; color: #9fdca2; }
+.flag.good { background: #e3b34122; color: #f3e2b4; }
+.moodparts { font-size: 12px; margin-top: 4px; }
+.moodparts .mp { display: flex; justify-content: space-between; padding: 1px 0; color: var(--muted); }
+.moodparts .mp.neg b { color: var(--bad); }
+.moodparts .mp.pos b { color: var(--good); }
+#tab-gente .mood { display: inline-block; min-width: 26px; text-align: right; margin-right: 6px; font-variant-numeric: tabular-nums; color: var(--good); font-size: 12px; }
+#tab-gente .mood.mid { color: var(--accent); }
+#tab-gente .mood.bad { color: var(--bad); }

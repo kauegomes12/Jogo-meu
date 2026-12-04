@@ -195,6 +195,7 @@ export function renderGround(m: GroundInput, season: Season, progress: number): 
       const o = m.obj[i];
       if (o === Obj.Rocha || o === Obj.Minerio) drawRock(g, X + 8, Y + 14, o === Obj.Minerio, hash(tx, ty, 40), season);
       if (o === Obj.Arbusto) drawBush(g, X + 8, Y + 12, hash(tx, ty, 41), season);
+      if (o === Obj.Poco) drawWell(g, X, Y, season);
     }
   }
   for (const p of m.plans) for (const f of p.furniture) drawFurniture(g, f, p);
@@ -325,12 +326,32 @@ function drawBush(g: CanvasRenderingContext2D, x: number, y: number, v: number, 
   if (v < 0.3 && season !== 'inverno') rect(g, x + 1, y - 2, 1, 1, '#c84a4a');
 }
 
+/** Poço de pedra com telhadinho de madeira e balde. */
+function drawWell(g: CanvasRenderingContext2D, X: number, Y: number, season: Season): void {
+  const O = '#1e1a16';
+  // Sombra e anel de pedra.
+  rect(g, X + 1, Y + 13, 14, 2, 'rgba(0,0,0,0.25)');
+  rect(g, X + 1, Y + 6, 14, 8, O);
+  rect(g, X + 2, Y + 7, 12, 6, '#8d8a84');
+  for (let i = 0; i < 4; i++) rect(g, X + 2 + i * 3, Y + 9 + (i % 2), 2, 1, '#6c6963');
+  rect(g, X + 3, Y + 7, 10, 2, season === 'inverno' ? '#cfe2f0' : '#2c4f7c');
+  rect(g, X + 4, Y + 7, 3, 1, season === 'inverno' ? '#ffffff' : '#4f7fb4');
+  // Postes, telhado e balde.
+  rect(g, X + 2, Y + 1, 1, 6, '#5a3c20');
+  rect(g, X + 13, Y + 1, 1, 6, '#5a3c20');
+  rect(g, X + 1, Y - 1, 14, 2, O);
+  rect(g, X + 2, Y - 1, 12, 1, season === 'inverno' ? '#e8eef2' : '#8a4a2a');
+  rect(g, X + 3, Y + 2, 10, 1, '#3a2614');
+  rect(g, X + 8, Y + 3, 1, 2, '#3a2614');
+  rect(g, X + 7, Y + 5, 3, 2, '#7a5a34');
+}
+
 // ---------- Móveis ----------
 
 const STATION_ART: Record<string, string> = {
   moleiro: 'mo', padeiro: 'forno', acougueiro: 'cepo', cervejeiro: 'tina', serrador: 'serra',
   carpinteiro: 'bancada', fundidor: 'fornalha', ferreiro: 'bigorna', vidreiro: 'fornalha', oculista: 'lupa',
-  saboeiro: 'caldeirao', tecelao: 'tear', alfaiate: 'costura', carvoeiro: 'carvoaria',
+  saboeiro: 'caldeirao', tecelao: 'tear', alfaiate: 'costura', carvoeiro: 'carvoaria', curandeiro: 'caldeirao',
 };
 
 function drawFurniture(g: CanvasRenderingContext2D, f: Furniture, p: BuildingPlan): void {
@@ -687,6 +708,9 @@ export function pawnSprite(look: Look, dir: Dir, frame: number): HTMLCanvasEleme
 // =====================================================================
 
 const ICONS: Record<string, { rows: string[]; pal: Record<string, string> }> = {
+  ervas: { rows: ['........', '..G..G..', '.GLG.GL.', '..GGGG..', '...GG.G.', '...B....', '...B....', '........'], pal: { G: '#3e8a3a', L: '#7cc46a', B: '#6a4a2a' } },
+  remedio: { rows: ['...OO...', '...CC...', '..OOOO..', '.OGGGGO.', '.OGWGGO.', '.OGGGGO.', '..OOOO..', '........'], pal: { O: '#2a3a2a', C: '#a8743a', G: '#5fae6a', W: '#d8f4dc' } },
+  agua: { rows: ['...O....', '..OBO...', '.OBBBO..', 'OBBWBBO.', 'OBBBWBO.', 'OBBBBBO.', '.OOOOO..', '........'], pal: { O: '#1a2a4a', B: '#4f8fd8', W: '#cfe6ff' } },
   pao: { rows: ['........', '..OOOO..', '.OTTTTO.', 'OTLTLTTO', 'OTTTTTTO', 'ODDDDDDO', '.OOOOOO.', '........'], pal: { O: '#4a2e14', T: '#cf9a52', L: '#ecc98a', D: '#a8733a' } },
   carne: { rows: ['........', '..OOOO..', '.ORRRRO.', 'ORrRRRWO', 'ORRRRRWO', '.ORRRWO.', '..OOOO..', '........'], pal: { O: '#4a1414', R: '#b8404a', r: '#e07a80', W: '#efe3d0' } },
   tora: { rows: ['........', '.OOOOOO.', 'OBBBBBRO', 'OBbBBBRO', 'OBBBBBRO', '.OOOOOO.', '........', '........'], pal: { O: '#2e1d10', B: '#7a5230', b: '#94673e', R: '#c9a26b' } },

@@ -36,7 +36,8 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 
 - [x] **1. Mundo e primeiro vilarejo.** Mundo procedural (512×512), vilarejo de ~100 civis, ~20 profissões, ~28 itens, ~22 traços em JSON, economia de receitas com armazém e metas, estações, fome, frio, roubo e morte, tempo real, painéis, simulação headless.
 - [x] **2. Ver a vila de perto.** Mapa local do vilarejo (gerado a partir do mundo), casas com paredes, portas e móveis, árvores cortadas que rebrotam, pessoas andando com desvio de obstáculos, pixel art própria, alertas, log agrupado. O mapa do mundo continua para as fases seguintes.
-- [ ] **3. Necessidades e humor.** Sede, saúde (doenças, curandeiro, ervas), conforto, lazer (taverna), companhia, segurança, fé, status; humor somando tudo; **crises de humor conforme o defeito** (bebedeira, briga, greve, roubo, ir embora).
+- [x] **3a. Humor e crises.** Humor somando necessidades, lembranças, traços e saúde; **crises conforme o defeito** (greve, isolamento, bebedeira, briga, furto, comilança, ir embora); inspiração; forasteiros chegam quando a vila vai bem; sede e poços; doenças (gripe, disenteria, ferimento) com contágio em casa; erveiro e curandeiro.
+- [ ] **3b. Convívio e fé.** Taverna (lazer), conversas (companhia, base das relações da Fatia 6), conforto (casa cheia, móveis), capela e sacerdote (fé, traços devoto/cético).
 - [ ] **4. Dinheiro, salários e guarda.** Carteiras, oficinas com dono que paga salário, mercado com preços pela falta, dinheiro conservado (nunca surge do nada), troca de emprego por salário conforme a personalidade. Impostos pagam a **guarda** (armas do ferreiro), que pega ladrões; guarda corrupto ou covarde.
 - [ ] **5. Vários vilarejos.** 4 a 6 vilarejos, carroceiros, comércio com dinheiro, migração, rotas. **Bandidos** surgem de expulsos e famintos; milícia de civis, feridos.
 - [ ] **6. Laços e famílias.** Opinião e memória, amizade, rivalidade, traição em cascata, casamentos, nascimentos, envelhecimento. Replay exportável.
@@ -65,6 +66,17 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - **Árvores:** o lenhador derruba a árvore no último lote da viagem; ela rebrota em 20 dias.
 - **Arte própria, no código:** pixel art procedural (tiles de 16 px, pessoas 16×18 com aparência tirada do id). Sem arquivos de imagem por enquanto.
 - **Escala do mundo:** a área do vilarejo cobre ~77 tiles do mapa do mundo. Fica assim até a Fatia 5 (vários vilarejos), quando a escala do mundo será revista.
+
+## Decisões tomadas na Fatia 3a
+
+- **Humor = base + partes com rótulo.** Cada parte (necessidade baixa, lembrança, traço, dor, doença) tem um texto, que aparece na ficha e explica a crise no log ("entrou em greve (foi roubado)"). O humor anda aos poucos até o alvo (40 pontos/dia), para não pular.
+- **Lembranças em dados** (`lembrancas.json`): valor, duração e quantas vezes se somam. O código só diz *quando* cada uma acontece; a lista das que ele usa é validada ao carregar.
+- **Crises em dados** (`crises.json`): peso base, duração e tipo de comportamento (vocabulário do código). Os defeitos multiplicam os pesos (`pesoCrise`) e mexem no limiar (`limiarCrise`). Depois da crise vem o desabafo (+20 por 3 dias), o que evita crises em sequência.
+- **Ir embora tem contrapeso:** forasteiros chegam (no máximo um por dia) quando o humor médio e a comida estão bons e há casa com vaga; vêm para o ofício mais em falta.
+- **Status ficou para a Fatia 4** (precisa de dinheiro) e **segurança virou lembrança** ("foi roubado", "ladrão em casa"); a guarda vem com os impostos.
+- **Sede sem item:** bebe-se de graça nos poços. A sede custa só tempo de caminhada, e por isso a posição dos poços importa.
+- **Uma doença por vez**, com duração sorteada. O remédio para o dano e encurta o que falta. Quem está de cama espera o curandeiro; sem curandeiro, vai buscar remédio sozinho.
+- **Estoque inicial maior:** o começo da primavera já era apertado. Com as necessidades novas tomando tempo, o aperto virava uma espiral (fome → humor → greve → mais fome).
 
 ## Decisões adiadas de propósito
 

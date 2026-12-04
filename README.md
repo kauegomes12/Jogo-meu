@@ -34,7 +34,9 @@ Abra no navegador o endereço que aparecer (normalmente http://localhost:5173).
 
 - **Aba Economia:** estoque, meta e situação de cada item. "Falta X", "faltam padeiros" ou "ninguém é oculista" mostram onde uma cadeia travou.
 - **Log de acontecimentos:** roubos, flagrantes, bebedeiras, gente trancada em casa sem sabão, faltas no armazém.
-- **Alertas** no canto do mapa: fome, frio, gente trancada, comida acabando, cadeias travadas. Clique para ir até as pessoas.
+- **Alertas** no canto do mapa: fome, frio, gente trancada, doentes sem remédio, gente infeliz ou em crise, comida acabando, cadeias travadas. Clique para ir até as pessoas.
+- **Humor:** na ficha da pessoa, a barra de humor e cada motivo (+ e −). Abaixo da linha vermelha ela pode entrar em crise, e o tipo depende do defeito: o preguiçoso faz greve, o briguento parte para a briga, o covarde pode ir embora. A aba **Gente** lista os mais infelizes primeiro.
+- **Doenças:** gripe no inverno, disenteria com sujeira (sem sabão). O erveiro colhe ervas, o curandeiro faz remédio e visita quem está de cama.
 - **O tempo:** 1 dia = 1 minuto em 1x. O inverno chega no 30º dia (≈ 5 min em 6x): sem lenha e sem comida estocada, as pessoas sofrem.
 
 ## Para desenvolvedores

@@ -182,6 +182,15 @@ function computeAlerts(st: SimState): Alert[] {
   if (cold.length) out.push({ level: 'red', text: `${plural(cold.length, 'pessoa', 'pessoas')} com frio em casa sem lenha`, people: cold });
   const locked = flagged('trancado');
   if (locked.length) out.push({ level: 'red', text: `${plural(locked.length, 'pessoa trancada', 'pessoas trancadas')} em casa (sem sabão)`, people: locked });
+  const inCrisis = alive.filter((c) => c.crisis).map((c) => c.id);
+  if (inCrisis.length) out.push({ level: 'red', text: `${plural(inCrisis.length, 'pessoa em crise', 'pessoas em crise')}`, people: inCrisis });
+  const edge = alive.filter((c) => !c.crisis && c.mood < data.config.humor.limiarAlerta).map((c) => c.id);
+  if (edge.length) out.push({ level: 'yel', text: `${plural(edge.length, 'pessoa infeliz', 'pessoas infelizes')}, perto de uma crise`, people: edge });
+  const sick = alive.filter((c) => c.disease && !c.disease.treated).map((c) => c.id);
+  if (sick.length >= 3 || (sick.length && (s.stock.remedio ?? 0) <= 0)) {
+    const noMed = (s.stock.remedio ?? 0) <= 0;
+    out.push({ level: noMed ? 'red' : 'yel', text: `${plural(sick.length, 'doente', 'doentes')} sem tratamento${noMed ? ' — sem remédio no armazém' : ''}`, people: sick });
+  }
   const thirsty = flagged('abstinencia');
   if (thirsty.length) out.push({ level: 'yel', text: `${plural(thirsty.length, 'pessoa', 'pessoas')} sem cerveja`, people: thirsty });
   const food = Object.keys(s.stock).reduce((a, k) => a + s.stock[k]! * (data.item.get(k)?.nutricao ?? 0), 0);
@@ -197,6 +206,8 @@ function computeAlerts(st: SimState): Alert[] {
   }
   const recent = st.civs.filter((c) => !c.alive && c.death && st.tick - c.death.tick < data.config.tempo.ticksPorDia);
   for (const c of recent.slice(0, 2)) out.push({ level: 'red', text: `${c.name} morreu (${c.death!.cause})`, people: [c.id] });
+  const left = st.civs.filter((c) => c.departed !== undefined && st.tick - c.departed < data.config.tempo.ticksPorDia);
+  for (const c of left.slice(0, 2)) out.push({ level: 'red', text: `${c.name} foi embora do vilarejo`, people: [c.id] });
   return out;
 }
 
@@ -264,7 +275,9 @@ function renderTopbar(): void {
   document.querySelectorAll<HTMLButtonElement>('.speed button').forEach((b) => {
     b.classList.toggle('active', Number(b.dataset.speed) === speed);
   });
-  const alive = state.civs.filter((c) => c.alive).length;
+  const living = state.civs.filter((c) => c.alive);
+  const alive = living.length;
+  const moodAvg = living.reduce((a, c) => a + c.mood, 0) / Math.max(1, alive);
   const food = Object.keys(s.stock).reduce((a, k) => a + s.stock[k]! * (data.item.get(k)?.nutricao ?? 0), 0);
   const fuel = Object.keys(s.stock).reduce((a, k) => a + s.stock[k]! * (data.item.get(k)?.combustivel ?? 0), 0);
   const foodDays = food / Math.max(1, alive);
@@ -272,10 +285,12 @@ function renderTopbar(): void {
   const stock = (k: string) => s.stock[k] ?? 0;
   $('#summary').innerHTML = `
     <span class="res" title="Pessoas vivas">👤<b>${alive}</b></span>
+    <span class="res ${moodAvg < data.config.humor.limiarAlerta ? 'warn' : ''}" title="Humor médio do vilarejo (0 a 100)">☺<b>${Math.round(moodAvg)}</b></span>
     ${res('pao', `${foodDays.toFixed(1)} dias`, 'Comida no armazém (dias para todos)', foodDays < 2)}
     ${res('tora', `${Math.round(fuel)}`, 'Lenha e carvão no armazém (valor de queima)')}
     ${res('sabao', `${stock('sabao')}`, 'Sabão no armazém', stock('sabao') <= 0)}
     ${res('cerveja', `${stock('cerveja')}`, 'Cerveja no armazém', stock('cerveja') <= 0)}
+    ${res('remedio', `${stock('remedio')}`, 'Remédio no armazém', stock('remedio') <= 0)}
     <span class="res ${short > 0 ? 'warn' : ''}" title="Itens em falta que ninguém consegue produzir (falta insumo ou ninguém tem o ofício)">⛓<b>${short}</b> travadas</span>`;
 }
 

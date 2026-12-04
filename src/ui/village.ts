@@ -161,7 +161,7 @@ export class VillageView {
     if (plan >= 0) return this.buildingName(state, plan);
     const o = m.obj[i];
     const felled = state.felled.some((f) => f.i === i);
-    const obj = o === Obj.Arvore ? (felled ? ' · toco (vai rebrotar)' : ' · árvore') : o === Obj.Rocha ? ' · rocha' : o === Obj.Minerio ? ' · minério de ferro' : o === Obj.Arbusto ? ' · arbusto' : '';
+    const obj = o === Obj.Arvore ? (felled ? ' · toco (vai rebrotar)' : ' · árvore') : o === Obj.Rocha ? ' · rocha' : o === Obj.Minerio ? ' · minério de ferro' : o === Obj.Arbusto ? ' · arbusto' : o === Obj.Poco ? ' · poço' : '';
     return `${GROUND_NAMES[m.ground[i]!] ?? ''}${obj}`;
   }
 
@@ -348,8 +348,11 @@ export class VillageView {
   }
 
   private bubbleFor(c: Civ, sleeping: boolean): string | undefined {
+    if (c.crisis) return 'crise';
     if (sleeping) return 'zz';
     if (c.flags.fome_grave) return 'pao';
+    if ((c.needs.sede ?? 1) < 0.15) return 'agua';
+    if (c.disease && !c.disease.treated) return 'doente';
     if (c.flags.frio_grave) return 'frio';
     if (c.flags.trancado) return 'sabao';
     if (c.flags.abstinencia) return 'cerveja';
@@ -375,7 +378,15 @@ export class VillageView {
     g.fillStyle = '#f4f0e6';
     g.fillRect(x + s, y + s, 10 * s, 9 * s);
     g.fillRect(x + 2 * s, y + 10 * s, s, 2 * s);
-    if (kind === 'frio') {
+    if (kind === 'crise') {
+      g.fillStyle = '#e0483c';
+      g.fillRect(x + 5 * s, y + 2 * s, 2 * s, 5 * s);
+      g.fillRect(x + 5 * s, y + 8 * s, 2 * s, s);
+    } else if (kind === 'doente') {
+      g.fillStyle = '#4caf50';
+      g.fillRect(x + 5 * s, y + 2 * s, 2 * s, 7 * s);
+      g.fillRect(x + 2.5 * s, y + 4.5 * s, 7 * s, 2 * s);
+    } else if (kind === 'frio') {
       g.fillStyle = '#6fa8dc';
       g.fillRect(x + 5.5 * s, y + 2 * s, s, 7 * s);
       g.fillRect(x + 2.5 * s, y + 5 * s, 7 * s, s);
