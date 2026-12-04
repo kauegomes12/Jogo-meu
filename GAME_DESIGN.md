@@ -34,16 +34,17 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 
 ## Roteiro de fatias
 
-- [x] **1. Mundo e primeiro vilarejo.** Mundo procedural grande (recursos no terreno); um vilarejo com ~100 civis; ~20 profissões, ~35 itens, ~22 traços em JSON; economia genérica de receitas com armazém comunitário e metas de estoque; perícia, desgaste de ferramentas, estações, fome, frio, roubo e morte; tempo real com pausa e 1x/2x/5x; mapa com zoom, painel do civil, painel de economia, log; realocar profissão; simulação headless.
-- [ ] **2. Vários vilarejos.** 4 a 6 vilarejos em geografias diferentes, rios, carroceiros, comércio por troca entre armazéns, migração, rotas.
-- [ ] **3. Laços e famílias.** Opinião e memória ("ele me roubou"), amizade, rivalidade, traição em cascata, casamentos, nascimentos, envelhecimento. Replay exportável.
-- [ ] **4. Construção e crescimento.** NPCs constroem casas e oficinas, colonos fundam vilarejos, aldeia → vila → cidade por limites definidos em dados: **cidades emergem**.
-- [ ] **5. Autoridade e regras.** Líderes, legitimidade, políticas (racionamento, punição de roubo) e reação conforme a personalidade. Save/load.
-- [ ] **6. Economia monetária e mercado.** Dinheiro, preços e salários sobre o mesmo sistema de receitas.
-- [ ] **7. Culturas e geopolítica.** Culturas que divergem, reinos, diplomacia, guerra como consequência.
-- [ ] **8. Invenção e eras.** NPCs inventores destravam receitas novas; a indústria chega e, com ela, o plástico.
-- [ ] **9. Jogar como alguém.** De plebeu a governante.
-- [ ] **Futuro.** Novas espécies e civilizações.
+- [x] **1. Mundo e primeiro vilarejo.** Mundo procedural (512×512), vilarejo de ~100 civis, ~20 profissões, ~28 itens, ~22 traços em JSON, economia de receitas com armazém e metas, estações, fome, frio, roubo e morte, tempo real, painéis, simulação headless.
+- [ ] **2. Ver a vila de perto.** Mapa local do vilarejo (gerado a partir do mundo), casas com paredes, portas e móveis, árvores cortadas que rebrotam, pessoas andando com desvio de obstáculos, pixel art própria, alertas, log agrupado. O mapa do mundo continua para as fases seguintes.
+- [ ] **3. Necessidades e humor.** Sede, saúde (doenças, curandeiro, ervas), conforto, lazer (taverna), companhia, segurança, fé, status; humor somando tudo; **crises de humor conforme o defeito** (bebedeira, briga, greve, roubo, ir embora).
+- [ ] **4. Dinheiro, salários e guarda.** Carteiras, oficinas com dono que paga salário, mercado com preços pela falta, dinheiro conservado (nunca surge do nada), troca de emprego por salário conforme a personalidade. Impostos pagam a **guarda** (armas do ferreiro), que pega ladrões; guarda corrupto ou covarde.
+- [ ] **5. Vários vilarejos.** 4 a 6 vilarejos, carroceiros, comércio com dinheiro, migração, rotas. **Bandidos** surgem de expulsos e famintos; milícia de civis, feridos.
+- [ ] **6. Laços e famílias.** Opinião e memória, amizade, rivalidade, traição em cascata, casamentos, nascimentos, envelhecimento. Replay exportável.
+- [ ] **7. Construção e crescimento.** NPCs constroem; aldeia → vila → cidade por limites em dados: **cidades emergem**.
+- [ ] **8. Autoridade e leis.** Líderes, legitimidade, políticas (imposto, racionamento, punição), reação conforme a personalidade. Save/load.
+- [ ] **9. Reinos, diplomacia e guerra.** Culturas, reinos, diplomacia; exércitos tirados da economia (soldado não planta), abastecimento, guerra como consequência.
+- [ ] **10. Invenção e eras.** Inventores destravam receitas; a indústria chega e, com ela, o plástico.
+- [ ] **11. Jogar como alguém.** De plebeu a governante. **Futuro:** novas espécies e civilizações.
 
 ## Decisões tomadas na Fatia 1
 
@@ -56,8 +57,7 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 
 ## Decisões adiadas de propósito
 
-- **Dinheiro e mercado:** a Fatia 1 usa um armazém comunitário com metas calculadas pelas necessidades (Fatia 6).
-- **Mapa em duas escalas** (mapa-múndi + local): descartado. Mapa único de 512×512 tiles (~100 m cada) até a geopolítica pedir uma camada maior.
+- **Dinheiro e mercado:** a Fatia 1 usa um armazém comunitário com metas calculadas pelas necessidades (Fatia 4).
 - **Nível de detalhe na simulação** (detalhar só onde o jogador olha): adiado até medirmos lentidão real.
 - **Pathfinding:** a Fatia 1 usa linha reta e só escolhe locais de trabalho alcançáveis sem cruzar água; A* entra na Fatia 2.
 - **Construção:** as casas e oficinas iniciais já existem; tudo que é consumido ou se desgasta é produzido.
