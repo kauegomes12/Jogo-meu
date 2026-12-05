@@ -4,7 +4,8 @@
  * Cada parte do humor tem um rótulo, para o jogador (e o log) saberem o porquê.
  */
 import type { Mods } from './context';
-import { modsOf, type Ctx } from './context';
+import { isHome, modsOf, type Ctx } from './context';
+import { leaveFamily, wealthRatio } from './family';
 import type { GameData } from './data/load';
 import type { Lembranca } from './data/schema';
 import { emit } from './events';
@@ -31,9 +32,9 @@ export function remember(state: SimState, ctx: Ctx, civ: Civ, id: Lembranca): vo
 
 /**
  * Partes do humor de uma pessoa (positivas e negativas), sem a base.
- * `comfort` = móveis da casa onde mora (undefined = não conta).
+ * `comfort` = móveis da casa onde mora; `wealth` = riqueza da família em relação à do meio (undefined = não conta).
  */
-export function moodParts(data: GameData, mods: Mods, civ: Civ, comfort?: number): MoodPart[] {
+export function moodParts(data: GameData, mods: Mods, civ: Civ, comfort?: number, wealth?: number): MoodPart[] {
   const parts: MoodPart[] = [];
   for (const t of mods.moodTraits) parts.push({ label: data.traco.get(t.trait)?.nome ?? t.trait, value: t.valor });
   for (const n of data.necessidades) {
@@ -52,6 +53,12 @@ export function moodParts(data: GameData, mods: Mods, civ: Civ, comfort?: number
     const v = cf.humorBase + cf.humorPorMovel * comfort;
     if (v !== 0) parts.push({ label: v < 0 ? 'Casa sem conforto' : 'Casa confortável', value: v });
   }
+  if (wealth !== undefined) {
+    const d = data.config.dinheiro;
+    // Abaixo de 70% da família do meio pesa (pobreza); acima de 150% alegra (prosperidade).
+    if (wealth < 0.7) parts.push({ label: wealth <= 0.05 ? 'Família sem dinheiro' : 'Família pobre', value: -d.humorPobreza * Math.min(1.5, (0.7 - wealth) / 0.2) });
+    else if (wealth > 1.5) parts.push({ label: 'Família próspera', value: d.humorRiqueza * Math.min(1, (wealth - 1.5) / 0.5) });
+  }
   for (const m of civ.memories) {
     const def = data.lembranca.get(m.id);
     if (def) parts.push({ label: def.nome + (m.n > 1 ? ` (×${m.n})` : ''), value: def.valor * m.n });
@@ -59,9 +66,9 @@ export function moodParts(data: GameData, mods: Mods, civ: Civ, comfort?: number
   return parts;
 }
 
-export function moodTarget(data: GameData, mods: Mods, civ: Civ, comfort?: number): number {
+export function moodTarget(data: GameData, mods: Mods, civ: Civ, comfort?: number, wealth?: number): number {
   let v = data.config.humor.base;
-  for (const p of moodParts(data, mods, civ, comfort)) v += p.value;
+  for (const p of moodParts(data, mods, civ, comfort, wealth)) v += p.value;
   return Math.min(100, Math.max(0, v));
 }
 
@@ -71,9 +78,9 @@ export function crisisThreshold(data: GameData, mods: Mods): number {
 }
 
 /** O pior motivo do humor agora (para explicar a crise). */
-export function worstReason(data: GameData, mods: Mods, civ: Civ, comfort?: number): string {
+export function worstReason(data: GameData, mods: Mods, civ: Civ, comfort?: number, wealth?: number): string {
   let worst: MoodPart | undefined;
-  for (const p of moodParts(data, mods, civ, comfort)) if (p.value < 0 && (!worst || p.value < worst.value)) worst = p;
+  for (const p of moodParts(data, mods, civ, comfort, wealth)) if (p.value < 0 && (!worst || p.value < worst.value)) worst = p;
   return worst ? worst.label.toLowerCase() : 'tudo junto';
 }
 
@@ -86,7 +93,7 @@ export function updateMood(state: SimState, ctx: Ctx, civ: Civ): void {
 
   for (let i = civ.memories.length - 1; i >= 0; i--) if (civ.memories[i]!.until <= state.tick) civ.memories.splice(i, 1);
 
-  const target = moodTarget(data, m, civ, homeComfort(ctx, civ));
+  const target = moodTarget(data, m, civ, homeComfort(ctx, civ), wealthOf(state, ctx, civ));
   const step = h.velocidadePorDia / tpd;
   if (civ.mood < target) civ.mood = Math.min(target, civ.mood + step);
   else civ.mood = Math.max(target, civ.mood - step);
@@ -119,7 +126,13 @@ export function updateMood(state: SimState, ctx: Ctx, civ: Civ): void {
 /** Móveis da casa de um civil (só casas contam). */
 export function homeComfort(ctx: Ctx, civ: Civ): number | undefined {
   const h = ctx.buildingById.get(civ.home);
-  return h && h.kind === 'casa' ? (h.comfort ?? 0) : undefined;
+  return h && isHome(h) ? (h.comfort ?? 0) : undefined;
+}
+
+/** Riqueza da família em relação à do meio do vilarejo (undefined antes do primeiro cálculo). */
+export function wealthOf(state: SimState, ctx: Ctx, civ: Civ): number | undefined {
+  const s = state.settlements.find((x) => x.id === civ.settlement);
+  return s && s.medianWealth > 0 ? wealthRatio(ctx, civ, s.medianWealth) : undefined;
 }
 
 /** Sorteia o tipo de crise pelos pesos (os defeitos multiplicam). A tarefa é montada pela IA. */
@@ -137,7 +150,7 @@ function startCrisis(state: SimState, ctx: Ctx, civ: Civ): void {
     id: c.id,
     until: state.tick + Math.round(c.dias * ctx.data.config.tempo.ticksPorDia),
     started: false,
-    reason: worstReason(ctx.data, m, civ, homeComfort(ctx, civ)),
+    reason: worstReason(ctx.data, m, civ, homeComfort(ctx, civ), wealthOf(state, ctx, civ)),
   };
   civ.task = null;
 }
@@ -155,4 +168,5 @@ export function onCivGone(state: SimState, ctx: Ctx, civ: Civ, kind: 'morte' | '
     else if (kind === 'morte') remember(state, ctx, o, 'morte_vila');
   }
   forgetCiv(state, ctx, civ, kind === 'morte');
+  leaveFamily(state, ctx, civ, kind);
 }

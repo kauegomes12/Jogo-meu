@@ -38,6 +38,14 @@ function summarize(sim: Simulation): string {
   lines.push(`Vilarejo ${s.name} @ (${s.x},${s.y}) — ${formatTime(data, state.tick)}`);
   lines.push(`Vivos: ${alive}/${state.civs.length}  Mortes: ${deaths.map((d) => `${d.name} (${d.departed !== undefined ? 'foi embora' : d.death?.cause})`).join(', ') || 'nenhuma'}`);
   lines.push(`Comida: ${foodValue(s.stock, data).toFixed(0)}/${s.targets[CAT_FOOD]} nutrição   Combustível: ${fuelValue(s.stock, data).toFixed(0)}/${s.targets[CAT_FUEL]}`);
+  const fams = state.families.filter((f) => !f.gone && !f.lord);
+  const lord = state.families.find((f) => f.lord)!;
+  const money = fams.map((f) => f.money).sort((a, b) => a - b);
+  const total = state.families.reduce((a, f) => a + f.money, 0);
+  const broke = fams.filter((f) => f.money < 20).length;
+  lines.push(`Dinheiro: total ${total} (entrou ${state.moneyIn}, saiu ${state.moneyOut})  senhor ${lord.money}  famílias ${fams.length}: mín ${money[0] ?? 0} meio ${money[money.length >> 1] ?? 0} máx ${money[money.length - 1] ?? 0}, quase sem nada ${broke}  aluguel ${fams.filter((f) => f.rent).length}`);
+  const price = (k: string) => (s.prices[k] ?? 0).toFixed(1);
+  lines.push(`Preços: pão ${price('pao')} carne ${price('carne')} trigo ${price('trigo')} tora ${price('tora')} sabão ${price('sabao')} roupa ${price('roupa')} machado ${price('machado')}`);
   const byType = Object.entries(state.eventsByType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' ');
   lines.push(`Eventos: ${byType}`);
   const rows = economyReport(state, ctx, s).filter((r) => r.status !== 'ok');

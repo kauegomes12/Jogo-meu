@@ -12,7 +12,7 @@
     "lavar": "Lavando-se",
     "beber": "Bebendo",
     "abastecer_casa": "Levando lenha para casa",
-    "buscar_posse": "Buscando no armazém",
+    "buscar_posse": "Comprando na feira",
     "trabalhar": "Trabalhando",
     "bico": "Fazendo um bico",
     "acumular": "Levando coisas para casa",
@@ -32,7 +32,8 @@
     "lazer": "Na taverna",
     "rezar": "Rezando na capela",
     "celebrar": "Celebrando missa",
-    "mobiliar": "Levando um móvel para casa"
+    "mobiliar": "Levando um móvel para casa",
+    "comprar": "Fazendo compras na feira"
   },
   "motivos": {
     "noite": "é noite",
@@ -55,7 +56,7 @@
     "preguica": "não quer trabalhar",
     "medo_germes": "tem medo de germes",
     "nada": "nada para fazer",
-    "compulsao": "não consegue deixar nada no armazém",
+    "compulsao": "não consegue deixar nada na feira",
     "sede": "está com sede",
     "doente": "está doente",
     "curandeiro": "alguém está doente",
@@ -64,7 +65,9 @@
     "tedio": "está entediado",
     "fe": "precisa rezar",
     "missa": "é hora da missa",
-    "casa_vazia": "a casa está sem móveis"
+    "casa_vazia": "a casa está sem móveis",
+    "despensa_vazia": "a despensa da família está acabando",
+    "sem_dinheiro": "a família não tem dinheiro"
   },
   "eventos": {
     "estacao": {
@@ -84,11 +87,11 @@
       "importancia": 3
     },
     "furto_armazem": {
-      "texto": "{a} furtou {qtd} {item} do armazém ({motivo}).",
+      "texto": "{a} furtou {qtd} {item} da feira ({motivo}).",
       "importancia": 2
     },
     "acumulo": {
-      "texto": "{a} levou {qtd} {item} do armazém para casa ({motivo}).",
+      "texto": "{a} comprou {qtd} {item} na feira para estocar em casa ({motivo}).",
       "importancia": 2
     },
     "doacao": {
@@ -132,11 +135,11 @@
       "importancia": 1
     },
     "falta_critica": {
-      "texto": "O armazém ficou sem {item}!",
+      "texto": "A feira ficou sem {item}!",
       "importancia": 3
     },
     "falta": {
-      "texto": "Acabou {item} no armazém.",
+      "texto": "Acabou {item} na feira.",
       "importancia": 2
     },
     "primeira_producao": {
@@ -144,7 +147,7 @@
       "importancia": 1
     },
     "recebeu_posse": {
-      "texto": "{a} pegou {item} no armazém.",
+      "texto": "{a} pegou {item} na feira.",
       "importancia": 1
     },
     "posse_gasta": {
@@ -172,11 +175,11 @@
       "importancia": 3
     },
     "crise_furto": {
-      "texto": "{a} perdeu o controle e furtou {qtd} {item} do armazém ({motivo}).",
+      "texto": "{a} perdeu o controle e furtou {qtd} {item} da feira ({motivo}).",
       "importancia": 3
     },
     "crise_comilanca": {
-      "texto": "{a} devorou {qtd} {item} do armazém, de tanta angústia ({motivo}).",
+      "texto": "{a} devorou {qtd} {item} da feira, de tanta angústia ({motivo}).",
       "importancia": 3
     },
     "crise_ir_embora": {
@@ -238,6 +241,54 @@
     "missa": {
       "texto": "{a} celebrou a missa para {qtd} fiéis{velas}.",
       "importancia": 1
+    },
+    "encalhe": {
+      "texto": "O senhor comprou o encalhe da feira: {qtd} mercadorias por {valor} moedas.",
+      "importancia": 1
+    },
+    "sem_salario": {
+      "texto": "{a} trabalhou para {familia} e não recebeu o salário.",
+      "importancia": 2
+    },
+    "esmola": {
+      "texto": "{a}, sem dinheiro e com fome, pediu esmola ao senhor e ganhou {item}.",
+      "importancia": 2
+    },
+    "casa_comprada": {
+      "texto": "A família {familia} comprou a casa onde mora, de {dono}, por {valor} moedas.",
+      "importancia": 2
+    },
+    "casa_alugada": {
+      "texto": "{a} alugou uma casa de {dono} por {valor} moedas por dia.",
+      "importancia": 2
+    },
+    "aluguel_atrasado": {
+      "texto": "A família {familia} está com o aluguel atrasado; {dono} ameaça despejar.",
+      "importancia": 2
+    },
+    "despejo": {
+      "texto": "Despejo: {dono} pôs a família {familia} ({qtd} pessoas) na rua, e ela deixou o vilarejo.",
+      "importancia": 3
+    },
+    "faltam_casas": {
+      "texto": "Forasteiros queriam morar aqui, mas não há casa vazia.",
+      "importancia": 2
+    },
+    "talha": {
+      "texto": "O senhor recolheu {valor} moedas de talha das famílias.",
+      "importancia": 1
+    },
+    "esmola_lenha": {
+      "texto": "{a}, sem dinheiro para lenha, pediu ao senhor e ganhou {qtd} toras.",
+      "importancia": 2
+    },
+    "esmola_moedas": {
+      "texto": "O senhor deu {valor} moedas de esmola a {qtd} famílias pobres.",
+      "importancia": 1
+    },
+    "presente_senhor": {
+      "texto": "{a} não tinha dinheiro e ganhou do senhor: {item}.",
+      "importancia": 2
     }
   }
 }

@@ -25,15 +25,17 @@ Abra no navegador o endereço que aparecer (normalmente http://localhost:5173).
 | Zoom | Roda do mouse |
 | Ver uma pessoa | Clicar nela no mapa, no nome no log ou na aba **Gente** |
 | Mudar o ofício de alguém | Painel da pessoa → seletor **Ofício** (ela pode recusar) |
-| Centralizar no armazém | C |
+| Centralizar na feira | C |
 | Mapa do mundo / voltar à vila | M ou botão no canto do mapa |
 | Ir até quem está com problema | Clicar num alerta (canto do mapa) |
 | Mundo novo | Campo **seed** + **Novo mundo** (mesma seed = mesmo mundo) |
 
 ### O que observar
 
-- **Aba Economia:** estoque, meta e situação de cada item. "Falta X", "faltam padeiros" ou "ninguém é oculista" mostram onde uma cadeia travou.
-- **Log de acontecimentos:** roubos, flagrantes, bebedeiras, gente trancada em casa sem sabão, faltas no armazém.
+- **Dinheiro e feira:** cada família tem uma casa, um bolso e a despensa de casa. O que se produz vai à **feira**, em nome de quem produziu; quem compra paga ao dono. Artesão com dinheiro trabalha por conta própria e paga o uso da oficina ao dono; sem dinheiro, trabalha por salário para o mestre (ou para o senhor). O curandeiro cobra a visita, o sacerdote vive das ofertas da missa, a taverna cobra a entrada.
+- **O senhor da vila** mora no solar, é dono do armazém e fica com uma taxa de cada venda e a **talha** sobre o dinheiro parado. Ele compra o que encalha na feira e, com o cofre cheio, dá esmola aos mais pobres (comida, lenha, remédio, a ferramenta de trabalho). Forasteiros só vêm se houver casa vazia: compram ou alugam; quem não paga o aluguel é despejado.
+- **Aba Economia:** dinheiro do vilarejo, preço de cada item na feira, quanto disso é do senhor, e a situação de cada cadeia. "Falta X", "faltam padeiros" ou "ninguém é oculista" mostram onde uma cadeia travou.
+- **Log de acontecimentos:** roubos, flagrantes, bebedeiras, gente trancada em casa sem sabão, faltas na feira, esmolas, despejos, casas compradas.
 - **Alertas** no canto do mapa: fome, frio, gente trancada, doentes sem remédio, gente infeliz ou em crise, comida acabando, cadeias travadas. Clique para ir até as pessoas.
 - **Humor:** na ficha da pessoa, a barra de humor e cada motivo (+ e −). Abaixo da linha vermelha ela pode entrar em crise, e o tipo depende do defeito: o preguiçoso faz greve, o briguento parte para a briga, o covarde pode ir embora. A aba **Gente** lista os mais infelizes primeiro.
 - **Doenças:** gripe no inverno, disenteria com sujeira (sem sabão). O erveiro colhe ervas, o curandeiro faz remédio e visita quem está de cama.

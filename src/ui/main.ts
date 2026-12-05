@@ -189,13 +189,13 @@ function computeAlerts(st: SimState): Alert[] {
   const sick = alive.filter((c) => c.disease && !c.disease.treated).map((c) => c.id);
   if (sick.length >= 3 || (sick.length && (s.stock.remedio ?? 0) <= 0)) {
     const noMed = (s.stock.remedio ?? 0) <= 0;
-    out.push({ level: noMed ? 'red' : 'yel', text: `${plural(sick.length, 'doente', 'doentes')} sem tratamento${noMed ? ' — sem remédio no armazém' : ''}`, people: sick });
+    out.push({ level: noMed ? 'red' : 'yel', text: `${plural(sick.length, 'doente', 'doentes')} sem tratamento${noMed ? ' — sem remédio na feira' : ''}`, people: sick });
   }
   const thirsty = flagged('abstinencia');
   if (thirsty.length) out.push({ level: 'yel', text: `${plural(thirsty.length, 'pessoa', 'pessoas')} sem cerveja`, people: thirsty });
   const food = Object.keys(s.stock).reduce((a, k) => a + s.stock[k]! * (data.item.get(k)?.nutricao ?? 0), 0);
   const days = food / Math.max(1, alive.length);
-  if (days < 3) out.push({ level: days < 1 ? 'red' : 'yel', text: `Comida no armazém para ${days.toFixed(1)} dias`, tab: 'economia' });
+  if (days < 3) out.push({ level: days < 1 ? 'red' : 'yel', text: `Comida na feira para ${days.toFixed(1)} dias`, tab: 'economia' });
   const season = seasonOf(st.tick, data.config);
   const fuel = Object.keys(s.stock).reduce((a, k) => a + s.stock[k]! * (data.item.get(k)?.combustivel ?? 0), 0);
   if ((season === 'outono' || season === 'inverno') && fuel < (s.targets['cat:combustivel'] ?? 0) * 0.5) {
@@ -283,14 +283,18 @@ function renderTopbar(): void {
   const foodDays = food / Math.max(1, alive);
   const short = economy.filter(isBlocked).length;
   const stock = (k: string) => s.stock[k] ?? 0;
+  const fams = state.families.filter((f) => !f.gone && !f.lord && f.members.length > 0);
+  const poorFams = fams.filter((f) => f.money < 20).length;
+  const lordMoney = state.families.find((f) => f.lord)?.money ?? 0;
   $('#summary').innerHTML = `
     <span class="res" title="Pessoas vivas">👤<b>${alive}</b></span>
     <span class="res ${moodAvg < data.config.humor.limiarAlerta ? 'warn' : ''}" title="Humor médio do vilarejo (0 a 100)">☺<b>${Math.round(moodAvg)}</b></span>
-    ${res('pao', `${foodDays.toFixed(1)} dias`, 'Comida no armazém (dias para todos)', foodDays < 2)}
-    ${res('tora', `${Math.round(fuel)}`, 'Lenha e carvão no armazém (valor de queima)')}
-    ${res('sabao', `${stock('sabao')}`, 'Sabão no armazém', stock('sabao') <= 0)}
-    ${res('cerveja', `${stock('cerveja')}`, 'Cerveja no armazém', stock('cerveja') <= 0)}
-    ${res('remedio', `${stock('remedio')}`, 'Remédio no armazém', stock('remedio') <= 0)}
+    ${res('pao', `${foodDays.toFixed(1)} dias`, 'Comida à venda na feira (dias para todos)', foodDays < 2)}
+    ${res('tora', `${Math.round(fuel)}`, 'Lenha e carvão à venda na feira (valor de queima)')}
+    ${res('sabao', `${stock('sabao')}`, 'Sabão à venda na feira', stock('sabao') <= 0)}
+    ${res('cerveja', `${stock('cerveja')}`, 'Cerveja à venda na feira', stock('cerveja') <= 0)}
+    ${res('remedio', `${stock('remedio')}`, 'Remédio à venda na feira', stock('remedio') <= 0)}
+    <span class="res ${poorFams > living.length / 8 ? 'warn' : ''}" title="Moedas: família do meio (por pessoa) · famílias quase sem dinheiro · cofre do senhor">🪙<b>${s.medianWealth}</b>/pessoa · ${poorFams} pobres · senhor ${lordMoney}</span>
     <span class="res ${short > 0 ? 'warn' : ''}" title="Itens em falta que ninguém consegue produzir (falta insumo ou ninguém tem o ofício)">⛓<b>${short}</b> travadas</span>`;
 }
 

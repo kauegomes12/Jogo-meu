@@ -38,10 +38,12 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - [x] **2. Ver a vila de perto.** Mapa local do vilarejo (gerado a partir do mundo), casas com paredes, portas e móveis, árvores cortadas que rebrotam, pessoas andando com desvio de obstáculos, pixel art própria, alertas, log agrupado. O mapa do mundo continua para as fases seguintes.
 - [x] **3a. Humor e crises.** Humor somando necessidades, lembranças, traços e saúde; **crises conforme o defeito** (greve, isolamento, bebedeira, briga, furto, comilança, ir embora); inspiração; forasteiros chegam quando a vila vai bem; sede e poços; doenças (gripe, disenteria, ferimento) com contágio em casa; erveiro e curandeiro.
 - [x] **3b. Convívio e fé.** Taverna (lazer), conversas que viram amizades e rivalidades (base da Fatia 6), conforto (móveis do carpinteiro), capela e sacerdote (missa com velas, fé, traços devoto/cético/sociável/solitário).
-- [ ] **4. Dinheiro, salários e guarda.** Carteiras, oficinas com dono que paga salário, mercado com preços pela falta, dinheiro conservado (nunca surge do nada), troca de emprego por salário conforme a personalidade. Impostos pagam a **guarda** (armas do ferreiro), que pega ladrões; guarda corrupto ou covarde.
+- [x] **4a. Famílias, dinheiro e feira.** Cada família tem casa, bolso e despensa; o senhor da vila mora no solar e é dono do armazém. Feira diária com lotes por dono e preço pela falta; artesãos por conta própria (pagam o uso da oficina) ou empregados (salário por lote); serviços pagos (curandeiro, missa, taverna); casas compradas ou alugadas, despejo; talha e esmola do senhor; pobreza e prosperidade no humor.
+- [ ] **4b. Impostos, guarda e prisão.** Impostos como política (talha, taxa da feira, dízimo), a **guarda** paga por eles (armas do ferreiro) pega ladrões e leva à prisão; guarda corrupto ou covarde; o senhor generoso ou avarento conforme a personalidade. Troca de emprego por salário.
+- [ ] **4c. Construção.** Alguém precisa construir: o senhor, uma família com dinheiro ou o próprio forasteiro constrói a casa (tábuas, pedra, trabalho); quem construiu pode vender ou alugar. Exige geometria do mapa dinâmica no estado (hoje as plantas são fixas). Feira grande periódica com mercadores de fora fica para a Fatia 5.
 - [ ] **5. Vários vilarejos.** 4 a 6 vilarejos, carroceiros, comércio com dinheiro, migração, rotas. **Bandidos** surgem de expulsos e famintos; milícia de civis, feridos.
 - [ ] **6. Laços e famílias.** Opinião e memória, amizade, rivalidade, traição em cascata, casamentos, nascimentos, envelhecimento. Replay exportável.
-- [ ] **7. Construção e crescimento.** NPCs constroem; aldeia → vila → cidade por limites em dados: **cidades emergem**.
+- [ ] **7. Crescimento.** Aldeia → vila → cidade por limites em dados (usa a construção da 4c): **cidades emergem**.
 - [ ] **8. Autoridade e leis.** Líderes, legitimidade, políticas (imposto, racionamento, punição), reação conforme a personalidade. Save/load.
 - [ ] **9. Reinos, diplomacia e guerra.** Culturas, reinos, diplomacia; exércitos tirados da economia (soldado não planta), abastecimento, guerra como consequência.
 - [ ] **10. Invenção e eras.** Inventores destravam receitas; a indústria chega e, com ela, o plástico.
@@ -92,9 +94,22 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - **Velas rendem bem** (1 gordura → 6 velas), para a capela não tirar a gordura do sabão.
 - **Resultado em 12 seeds (um ano, sem tocar em nada):** 11 saudáveis (0 a 8 mortes ou partidas, forasteiros chegando, 3 a 35 crises). A seed 10, que antes da fatia morria inteira por falta de sabão e doença, agora mantém 75 de 100.
 
+## Decisões tomadas na Fatia 4a
+
+- **Nada é de graça, tudo tem dono.** O armazém comunitário acabou: cada família tem casa, bolso e despensa, e o que produz vai à feira em lotes com o nome dela. Quem compra paga ao dono; o lote do produtor sai antes do lote do senhor (o produtor vende primeiro).
+- **Preço base = horas de trabalho.** O preço base de cada item sai das receitas (horas × salário-hora + insumos), sem tabela de preços à mão. O preço da feira vai de 0,5× (sobrando) a 2× (faltando tudo) o preço base, e anda aos poucos. Exemplos: pão ~8, machado ~200, roupa ~180.
+- **Artesão por conta própria primeiro.** A primeira versão dava ao dono da oficina toda a produção (os outros eram empregados): o dono da padaria virou dono de todo o pão e de metade do dinheiro em 30 dias. Agora quem pode pagar os insumos trabalha por conta e paga ao dono **15% do valor das horas** pelo uso da oficina; quem não pode trabalha por **salário por lote** (80% do valor das horas) para o mestre; por último, para o senhor.
+- **O senhor faz o dinheiro circular** (puxado da 4b, porque sem isso o dinheiro empoçava): fica com 5% de cada venda e cobra a **talha** (2% ao dia do dinheiro acima de 200 por pessoa); compra o encalhe da feira com desconto; e o que passa da reserva dele (4000) vira **esmola** às famílias mais pobres. Quem está sem dinheiro e passando necessidade ganha do senhor comida, lenha, remédio e a ferramenta de trabalho (ele compra dos produtores para dar). Sem a esmola de lenha, as famílias de lavradores, sem trabalho no inverno, morriam de frio em casa às dezenas.
+- **Taverna sem falir ninguém.** A primeira versão cobrava entrada + cerveja de todo mundo, todo dia: o dono da taverna ficou com quase todo o dinheiro. Agora só paga quem tem folga além de 3 dias de comida; quem está apertado senta e conversa de graça. A cerveja ficou mais barata (8 canecas por lote).
+- **Casas:** cada família começa dona da sua casa; as casas vazias são do senhor. Forasteiro só vem se houver casa vazia: com dinheiro, compra; senão, aluga do dono. Inquilino que junta dinheiro compra a casa. Sem pagar por 6 dias, a família é despejada e vai embora. Sem casa vazia, aparece "forasteiros queriam morar aqui, mas não há casa".
+- **Herança:** família que acaba (todos morreram) deixa casa, oficina, dinheiro e despensa para o senhor. Quem vai embora leva a sua parte do dinheiro.
+- **Despensa com freio:** cada família quer 3 dias de comida em casa; com a feira quase sem comida, só o do dia, para sobrar para os outros.
+- **Humor pelo dinheiro:** família com menos de 70% do dinheiro da família do meio pesa no humor (até −9); com mais de 150%, alegra (até +6).
+- **Resultado em 12 seeds (um ano, sem tocar em nada):** 10 saudáveis (de 1 a 10 mortes ou partidas, 6 a 50 crises, dinheiro circulando: família do meio com 110 a 390 moedas, nenhuma moeda criada ou perdida). A seed 12 perde 17 de 102. **A seed 10 piorou:** na 3b mantinha 75 de 100; agora a cadeia do pão não dá conta no inverno, a feira fica sem comida e a vila morre de fome e frio (nem a esmola resolve sem comida à venda). É o ponto fraco a atacar no começo da 4b (provavelmente padeiros demais presos em crises e despensas segurando comida).
+- **Ficou de fora:** feira grande com mercadores de fora (Fatia 5), construção (4c), impostos como política e guarda (4b), troca de emprego pelo salário, empréstimos e dívidas.
+
 ## Decisões adiadas de propósito
 
-- **Dinheiro e mercado:** a Fatia 1 usa um armazém comunitário com metas calculadas pelas necessidades (Fatia 4).
 - **Nível de detalhe na simulação** (detalhar só onde o jogador olha): adiado até medirmos lentidão real.
 - **Construção:** as casas e oficinas iniciais já existem; tudo que é consumido ou se desgasta é produzido.
 - **Framework de UI, ECS:** só quando uma fatia provar a necessidade.

@@ -143,7 +143,7 @@ export function loadGameData(raw: RawData): GameData {
     }
   }
   for (const p of profissoes) {
-    if (receitasPorProfissao.get(p.id)!.length === 0) errors.push(`profissoes.json: "${p.id}" não tem nenhuma receita`);
+    if (receitasPorProfissao.get(p.id)!.length === 0 && !p.tags.includes('nobre')) errors.push(`profissoes.json: "${p.id}" não tem nenhuma receita`);
   }
   // Princípio "tudo é feito por alguém": todo item precisa ser produzido por alguma receita.
   for (const it of itens) {

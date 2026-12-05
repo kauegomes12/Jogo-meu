@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { defaultGameData } from './data/bundle';
+import { totalMoney } from './market';
 import { createSimulation, runTicks } from './sim';
 
 const data = defaultGameData();
@@ -13,14 +14,22 @@ const ONE_YEAR = 4 * data.config.tempo.diasPorEstacao * data.config.tempo.ticksP
 const STORY = ['morte', 'roubo', 'flagrante', 'furto_armazem', 'acumulo', 'doacao', 'trancado', 'bebedeira',
   'abstinencia', 'fome_grave', 'frio_grave', 'falta_critica', 'falta', 'adoeceu', 'contagio', 'tratou', 'forasteiro',
   'crise_greve', 'crise_isolamento', 'crise_bebedeira', 'crise_briga', 'crise_furto', 'crise_comilanca', 'crise_ir_embora',
-  'amizade', 'rivalidade', 'discussao', 'missa'];
+  'amizade', 'rivalidade', 'discussao', 'missa', 'esmola', 'esmola_lenha', 'sem_salario', 'casa_comprada', 'casa_alugada',
+  'despejo'];
 
 describe('vilarejo vivo (um ano sem intervenção)', () => {
   const seeds = ['1', '2', '3', '4', '5'];
   for (const seed of seeds) {
     it(`seed ${seed}: histórias de pelo menos 4 tipos e o vilarejo sobrevive`, () => {
       const sim = createSimulation(seed, data);
+      const money0 = totalMoney(sim.state);
       runTicks(sim, ONE_YEAR);
+      // As moedas só entram com forasteiros e só saem com quem vai embora.
+      expect(totalMoney(sim.state) + sim.state.moneyOut - sim.state.moneyIn, 'moedas').toBe(money0);
+      // O dinheiro circula: o senhor não fica com quase tudo e há famílias com dinheiro.
+      const lord = sim.state.families.find((f) => f.lord)!;
+      expect(lord.money, 'cofre do senhor').toBeLessThan(totalMoney(sim.state) * 0.7);
+      expect(sim.state.families.filter((f) => !f.gone && !f.lord && f.money >= 100).length, 'famílias com dinheiro').toBeGreaterThan(5);
       const types = STORY.filter((t) => (sim.state.eventsByType[t] ?? 0) > 0);
       expect(types.length, `tipos: ${types.join(', ')}`).toBeGreaterThanOrEqual(4);
       // O vilarejo não morre: no máximo 15% de mortes num ano sem ninguém cuidar.

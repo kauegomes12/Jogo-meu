@@ -1,10 +1,12 @@
 import { coldNow } from './calendar';
-import { isInside, modsOf, type Ctx } from './context';
+import { isHome, isInside, modsOf, type Ctx } from './context';
 import { hasCategoryPossession, hasNeed } from './economy';
 import { emit, emitThrottled } from './events';
 import { updateDisease } from './health';
 import { onCivGone, updateMood } from './mood';
 import { chance } from './rng';
+import { familyOf } from './family';
+import { canBuyFood, canGet } from './market';
 import { foodValue, get } from './stock';
 import type { Building, Civ, SimState } from './types';
 
@@ -29,7 +31,7 @@ export function burnHouseFuel(state: SimState, ctx: Ctx): void {
   if (cold <= 0) return;
   const perTick = (ctx.data.config.clima.combustivelCasaPorDia * cold) / ctx.data.config.tempo.ticksPorDia;
   for (const b of state.buildings) {
-    if (b.kind !== 'casa' || b.fuel <= 0) continue;
+    if (!isHome(b) || b.fuel <= 0) continue;
     const burn = Math.min(b.fuel, perTick);
     b.fuel -= burn;
     b.ash += burn * 0.5;
@@ -149,10 +151,11 @@ export function updateNeeds(state: SimState, ctx: Ctx, civ: Civ): void {
 function announceStates(state: SimState, ctx: Ctx, civ: Civ): void {
   const gap = ctx.data.config.social.intervaloEventoCivilDias * ctx.data.config.tempo.ticksPorDia;
   const s = state.settlements.find((x) => x.id === civ.settlement)!;
+  const fam = familyOf(ctx, civ);
   const watch: [string, string, () => boolean][] = [
-    ['fome', 'fome_grave', () => foodValue(civ.stash, ctx.data) <= 0 && foodValue(s.stock, ctx.data) <= 0],
+    ['fome', 'fome_grave', () => foodValue(fam.stock, ctx.data) <= 0 && !canBuyFood(ctx, s, fam)],
     ['calor', 'frio_grave', () => !houseIsWarm(ctx.buildingById.get(civ.home)!)],
-    ['bebida', 'abstinencia', () => get(civ.stash, 'cerveja') <= 0 && get(s.stock, 'cerveja') <= 0],
+    ['bebida', 'abstinencia', () => get(fam.stock, 'cerveja') <= 0 && canGet(ctx, s, fam, 'cerveja') <= 0],
   ];
   for (const [need, ev, real] of watch) {
     const v = civ.needs[need];

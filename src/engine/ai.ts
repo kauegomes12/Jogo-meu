@@ -5,17 +5,19 @@
  */
 import { coldAhead, coldNow, hourOf, isNight, nextWakeTick } from './calendar';
 import { buildingOfKind, itemOfCategory, massWindow, seatIn } from './community';
-import { bedOf, modsOf, planOf, recipeTicks, spotOf, weightOf, type Ctx } from './context';
+import { bedOf, isHome, modsOf, planOf, recipeTicks, spotOf, weightOf, type Ctx } from './context';
+import { familyOf, foodScarce, membersOf, pantryTarget } from './family';
+import { canBuyFood, canGet, dailyFoodCost, foodByValue, lordCanGive, ownedBy, priceOf } from './market';
 import type { Acao, ReceitaDef, TipoCrise } from './data/schema';
 import {
-  chooseOddJob, chooseRecipe, dailyConsumption, hasNeed, missingDurables, workSpeed,
+  chooseOddJob, chooseRecipe, hasNeed, missingDurables, workSpeed,
 } from './economy';
 import { emit, emitThrottled } from './events';
 import { needsTreatment } from './health';
 import { afraidToGoOut, isAtHome } from './needs';
 import { isRival } from './social';
 import { nextFloat, nextInt, pickWeighted } from './rng';
-import { emergencyFoodValue, foodValue, fuelValue, get, nonFoodCount, total } from './stock';
+import { foodValue, fuelValue, get, nonFoodCount, total } from './stock';
 import { Chao, idx, inMap, type Point } from './local';
 import type { Building, Civ, Op, Settlement, SimState, Step, Task } from './types';
 
@@ -78,21 +80,31 @@ export function craftTail(state: SimState, ctx: Ctx, civ: Civ, s: Settlement, r:
   return steps;
 }
 
-function findStarving(state: SimState, ctx: Ctx, civ: Civ): Civ | undefined {
+/** Alguém de outra família passando fome, sem comida em casa e sem dinheiro para comprar. */
+function findStarving(state: SimState, ctx: Ctx, civ: Civ, s: Settlement): Civ | undefined {
   const limiar = ctx.data.config.social.limiarFomeDoacao;
   for (const o of state.civs) {
-    if (!o.alive || o.id === civ.id || o.settlement !== civ.settlement) continue;
-    if ((o.needs.fome ?? 1) < limiar && foodValue(o.stash, ctx.data) < 0.5) return o;
+    if (!o.alive || o.family === civ.family || o.settlement !== civ.settlement) continue;
+    if ((o.needs.fome ?? 1) >= limiar) continue;
+    const of = familyOf(ctx, o);
+    if (foodValue(of.stock, ctx.data) < 0.5 && !canBuyFood(ctx, s, of)) return o;
   }
   return undefined;
 }
 
+/** Gente de outras famílias com algo em casa (comida, se `foodOnly`). */
 function victimsWith(state: SimState, ctx: Ctx, civ: Civ, foodOnly: boolean): Civ[] {
-  return state.civs.filter(
-    (o) =>
-      o.alive && o.id !== civ.id && o.settlement === civ.settlement &&
-      (foodOnly ? foodValue(o.stash, ctx.data) > 0 : total(o.stash) > 0),
-  );
+  return state.civs.filter((o) => {
+    if (!o.alive || o.family === civ.family || o.settlement !== civ.settlement) return false;
+    const st = familyOf(ctx, o).stock;
+    return foodOnly ? foodValue(st, ctx.data) > 0 : total(st) > 0;
+  });
+}
+
+/** Onde a família consegue cerveja: em casa, na feira (comprando), ou em lugar nenhum. */
+function beerSource(ctx: Ctx, s: Settlement, civ: Civ): 'home' | 'store' | undefined {
+  const fam = familyOf(ctx, civ);
+  return get(fam.stock, 'cerveja') > 0 ? 'home' : canGet(ctx, s, fam, 'cerveja') > 0 ? 'store' : undefined;
 }
 
 /** Ações que ninguém faz no meio de uma crise. */
@@ -132,11 +144,11 @@ function crisisTask(state: SimState, ctx: Ctx, civ: Civ, tipo: TipoCrise): Task 
       emit(state, 'crise_isolamento', [civ.id], { motivo });
       return task('isolar', 'crise', [go(lonelySpot(state, ctx, civ)), { k: 'wait', n: Math.round(tpd / 5) }]);
     case 'bebedeira': {
-      const where = get(civ.stash, 'cerveja') > 0 ? 'stash' : get(s.stock, 'cerveja') > 0 ? 'store' : undefined;
+      const where = beerSource(ctx, s, civ);
       if (!where) return null;
       emit(state, 'crise_bebedeira', [civ.id], { motivo });
       return task('bebedeira', 'crise', [
-        where === 'stash' ? atHome() : atStore(),
+        where === 'home' ? atHome() : atStore(),
         { k: 'op', op: { t: 'drink', from: where, units: 5 } },
         { k: 'sleep', until: state.tick + Math.round(tpd / 4) },
       ]);
@@ -166,7 +178,7 @@ function crisisTask(state: SimState, ctx: Ctx, civ: Civ, tipo: TipoCrise): Task 
       if (total(s.stock) <= 0) return null;
       return task('roubar', 'crise', [atStore(), { k: 'op', op: { t: 'pilfer' } }, { k: 'op', op: { t: 'pilfer' } }, atHome()]);
     case 'comilanca':
-      if (foodValue(s.stock, data) <= 0) return null;
+      if (!canBuyFood(ctx, s, familyOf(ctx, civ))) return null;
       return task('comilanca', 'crise', [atStore(), { k: 'op', op: { t: 'binge' } }]);
     case 'ir_embora':
       emit(state, 'crise_ir_embora', [civ.id], { motivo });
@@ -191,9 +203,16 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   const E = civ.needs.energia ?? 1;
   const C = civ.needs.calor ?? 1;
   const H = civ.needs.higiene ?? 1;
-  // Comida crua (grão, caça) só conta quando a fome aperta.
-  const storeFood = foodValue(s.stock, data) + ((civ.needs.fome ?? 1) < 0.25 ? emergencyFoodValue(s.stock, data) : 0);
-  const stashFood = foodValue(civ.stash, data);
+  const fam = familyOf(ctx, civ);
+  /** A família consegue levar isto da feira (é dela ou pode pagar)? */
+  const canBuy = (item: string) => canGet(ctx, s, fam, item) > 0;
+  // Comida na feira ao alcance: comprando; com muita fome e sem dinheiro, a esmola do senhor; em desespero, crua.
+  const storeFood = canBuyFood(ctx, s, fam) ||
+    (F < 0.2 && foodByValue(ctx, s).some((k) => lordCanGive(ctx, s, k))) ||
+    (F < 0.25 && foodByValue(ctx, s, true).some(canBuy));
+  const stashFood = foodValue(fam.stock, data);
+  /** Moedas de alguns dias de comida da família (reserva antes de gastar com outras coisas). */
+  const foodReserve = (days: number) => dailyFoodCost(ctx, s) * fam.members.length * days;
   const afraid = afraidToGoOut(ctx, civ);
   const crit = (need: string) => data.necessidade.get(need)?.critico ?? 0;
   const cands: Candidate[] = [];
@@ -242,13 +261,13 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   if (sickDef && needsTreatment(ctx, civ)) {
     const healers = state.civs.some((o) => o.alive && o.id !== civ.id && o.settlement === s.id &&
       data.profissao.get(o.profession)?.tags.includes('cura'));
-    if (get(civ.stash, 'remedio') > 0) {
+    if (get(fam.stock, 'remedio') > 0) {
       add('tratar', 1, 'tomar_remedio', false, () => task('tratar', 'tomar_remedio', [{ k: 'op', op: { t: 'medicate' } }]));
-    } else if (get(s.stock, 'remedio') > 0) {
+    } else if (canBuy('remedio') || lordCanGive(ctx, s, 'remedio')) {
       // Quem está de cama espera o curandeiro; sem curandeiro (ou sem precisar de cama), vai buscar.
       const score = sickDef.repouso && healers ? 0.3 : 0.8;
       add('tratar', score, 'tomar_remedio', true, () =>
-        task('tratar', 'tomar_remedio', [atStore(), { k: 'op', op: { t: 'fetch', item: 'remedio', units: 1 } }, { k: 'op', op: { t: 'medicate' } }]));
+        task('tratar', 'tomar_remedio', [atStore(), { k: 'op', op: { t: 'fetch', item: 'remedio', units: 1, gift: true } }, { k: 'op', op: { t: 'medicate' } }]));
     }
   }
   if (sickDef?.repouso) {
@@ -256,15 +275,15 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   }
   // Curandeiro visita doentes de cama.
   if (!night && data.profissao.get(civ.profession)?.tags.includes('cura')) {
-    const hasMed = get(civ.stash, 'remedio') > 0;
-    if (hasMed || get(s.stock, 'remedio') > 0) {
+    const hasMed = get(fam.stock, 'remedio') > 0;
+    if (hasMed || canBuy('remedio') || lordCanGive(ctx, s, 'remedio')) {
       const patient = state.civs.find((o) =>
         o.alive && o.id !== civ.id && o.settlement === s.id && needsTreatment(ctx, o) && isAtHome(ctx, o) &&
         !state.civs.some((h) => h.id !== civ.id && h.task?.action === 'tratar' && h.task.target === o.id));
       if (patient) {
         add('tratar', 0.85, 'curandeiro', true, () =>
           task('tratar', 'curandeiro', [
-            ...(hasMed ? [] : [atStore(), { k: 'op', op: { t: 'fetch', item: 'remedio', units: 1 } } as Step]),
+            ...(hasMed ? [] : [atStore(), { k: 'op', op: { t: 'fetch', item: 'remedio', units: 1, gift: true } } as Step]),
             go(bedOf(ctx, patient)), { k: 'op', op: { t: 'treat', patient: patient.id } },
           ], { target: patient.id }));
       }
@@ -272,7 +291,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   }
 
   // Anuncia quando o medo de sair começa.
-  const lockedIn = afraid && get(civ.stash, 'sabao') <= 0 && get(s.stock, 'sabao') <= 0;
+  const lockedIn = afraid && get(fam.stock, 'sabao') <= 0 && !canBuy('sabao');
   if (lockedIn && !civ.flags.trancado) {
     civ.flags.trancado = true;
     emitThrottled(state, civ, 'trancado', cfg.social.intervaloEventoCivilDias * cfg.tempo.ticksPorDia, [civ.id]);
@@ -294,12 +313,12 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   }
   if (civ.flags.impulso_bebedeira) {
     civ.flags.impulso_bebedeira = false;
-    const where = get(civ.stash, 'cerveja') > 0 ? 'stash' : get(s.stock, 'cerveja') > 0 ? 'store' : undefined;
+    const where = beerSource(ctx, s, civ);
     if (where) {
       add('bebedeira', 2, 'impulso', where === 'store', () => {
         emit(state, 'bebedeira', [civ.id]);
         return task('bebedeira', 'impulso', [
-          where === 'stash' ? atHome() : atStore(),
+          where === 'home' ? atHome() : atStore(),
           { k: 'op', op: { t: 'drink', from: where, units: 4 } },
           { k: 'sleep', until: state.tick + Math.round(cfg.tempo.ticksPorDia / 4) },
         ]);
@@ -323,8 +342,8 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     if (stashFood > 0) {
       add('comer', urgency, 'fome', false, () =>
         // Durante o dia come a merenda que leva consigo; à noite, em casa.
-        task('comer', 'fome', [...(night ? [atHome()] : []), { k: 'op', op: { t: 'eat', from: 'stash' } }, { k: 'wait', n: T(1 / 48) }]));
-    } else if (storeFood > 0 && (!afraid || F < 0.2)) {
+        task('comer', 'fome', [...(night ? [atHome()] : []), { k: 'op', op: { t: 'eat', from: 'home' } }, { k: 'wait', n: T(1 / 48) }]));
+    } else if (storeFood && (!afraid || F < 0.2)) {
       add('comer', urgency + (afraid ? 1 : 0), afraid ? 'desespero' : 'fome', !afraid, () =>
         task('comer', 'fome', [atStore(), { k: 'op', op: { t: 'eat', from: 'store' } }]));
     }
@@ -336,7 +355,8 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     add('aquecer', (1 - C) * 1.5, 'frio', false, () => task('aquecer', 'frio', [atHome(), { k: 'wait', n: T(1 / 8) }]));
   }
   const ahead = coldAhead(state.tick, cfg);
-  if (ahead > 0 && home.fuel < cfg.clima.combustivelCasaPorDia * ahead * 3 && fuelValue(s.stock, data) >= 1) {
+  if (ahead > 0 && home.fuel < cfg.clima.combustivelCasaPorDia * ahead * 3 && fuelValue(s.stock, data) >= 1 &&
+      (canBuy('tora') || canBuy('carvao') || lordCanGive(ctx, s, 'tora'))) {
     const someoneOnIt = home.residents.some(
       (rid) => rid !== civ.id && ctx.civById.get(rid)?.task?.action === 'abastecer_casa',
     );
@@ -349,7 +369,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   // --- Higiene ---
   const soapUnits = Math.max(1, Math.ceil(3 * (m.consume.higiene ?? 1)));
   const fetchSoap: Step[] = [atStore(), { k: 'op', op: { t: 'fetch', item: 'sabao', units: soapUnits } }];
-  const canFetchSoap = !afraid && get(civ.stash, 'sabao') <= 0 && get(s.stock, 'sabao') > 0;
+  const canFetchSoap = !afraid && get(fam.stock, 'sabao') <= 0 && canBuy('sabao');
   if (H < 0.5) {
     const reason = afraid ? 'medo_germes' : 'sujo';
     add('lavar', (1 - H) * 0.9, reason, canFetchSoap, () =>
@@ -362,10 +382,11 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   // --- Bebida (vício) ---
   if (hasNeed(ctx, civ, 'bebida') && (civ.needs.bebida ?? 1) < 0.55) {
     const B = civ.needs.bebida ?? 1;
-    if (get(civ.stash, 'cerveja') > 0) {
+    const where = beerSource(ctx, s, civ);
+    if (where === 'home') {
       add('beber', (1 - B) * 1.4, 'abstinencia', false, () =>
-        task('beber', 'abstinencia', [atHome(), { k: 'op', op: { t: 'drink', from: 'stash', units: 2 } }]));
-    } else if (get(s.stock, 'cerveja') > 0) {
+        task('beber', 'abstinencia', [atHome(), { k: 'op', op: { t: 'drink', from: 'home', units: 2 } }]));
+    } else if (where === 'store') {
       add('beber', (1 - B) * 1.4, 'abstinencia', true, () =>
         task('beber', 'abstinencia', [atStore(), { k: 'op', op: { t: 'drink', from: 'store', units: 2 } }]));
     }
@@ -374,11 +395,16 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   // --- Posses (ferramenta, roupa, óculos) ---
   if (!night) {
     for (const item of missingDurables(ctx, civ)) {
-      if (get(s.stock, item) <= 0) continue;
       const cat = data.item.get(item)?.categoria;
+      // Ferramenta de trabalho se compra logo; roupa e óculos, só sobrando dinheiro além da comida.
+      const reserve = cat === 'ferramenta' ? 0 : foodReserve(3);
+      const affords = canBuy(item) && (ownedBy(s, item, fam.id) > 0 || fam.money >= priceOf(ctx, s, item) + reserve);
+      // Sem dinheiro, o senhor dá a ferramenta de trabalho (e a roupa, com o frio chegando): ele paga ao artesão.
+      const gift = !affords && !fam.lord && (cat === 'ferramenta' || (cat === 'vestuario' && ahead > 0)) && lordCanGive(ctx, s, item);
+      if (!affords && !gift) continue;
       const reason = cat === 'ferramenta' ? 'sem_ferramenta' : cat === 'vestuario' ? 'sem_roupa' : 'sem_oculos';
       add('buscar_posse', 0.7, reason, true, () =>
-        task('buscar_posse', reason, [atStore(), { k: 'op', op: { t: 'getPossession', item } }]));
+        task('buscar_posse', reason, [atStore(), { k: 'op', op: { t: 'getPossession', item, gift } }]));
       break;
     }
   }
@@ -402,26 +428,33 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     }
   }
 
-  // --- Despensa e acúmulo ---
-  if (!night) {
-    const pantryTarget = m.pantryDays * dailyConsumption(ctx, civ, 'fome');
-    if (stashFood < pantryTarget * 0.5 && storeFood > 0) {
-      const greedy = m.pantryDays > cfg.economia.despensaDias;
-      add('acumular', greedy ? 0.35 : 0.25, greedy ? 'ganancia' : 'despensa', true, () =>
-        task('acumular', greedy ? 'ganancia' : 'despensa', [atStore(), { k: 'op', op: { t: 'hoard' } }, atHome()]));
+  // --- Compras da família (despensa) e acúmulo ---
+  const shopping = membersOf(ctx, fam).some((o) => o.id !== civ.id && (o.task?.action === 'comprar' || o.task?.action === 'acumular'));
+  if (!night && !shopping) {
+    const greedy = m.pantryDays > cfg.economia.despensaDias + 2;
+    const target = pantryTarget(ctx, fam, m.pantryDays, foodScarce(s));
+    if (stashFood < target * (greedy ? 0.8 : 0.5) && canBuyFood(ctx, s, fam)) {
+      const urgency = stashFood <= 0 ? 0.3 : 0;
+      if (greedy) {
+        add('acumular', 0.4 + urgency, 'ganancia', true, () =>
+          task('acumular', 'ganancia', [atStore(), { k: 'op', op: { t: 'shop' } }, atHome()]));
+      } else {
+        add('comprar', 0.35 + urgency, 'despensa_vazia', true, () =>
+          task('comprar', 'despensa_vazia', [atStore(), { k: 'op', op: { t: 'shop' } }, atHome()]));
+      }
     }
-    if (m.hoardItems > 0 && nonFoodCount(civ.stash, data) < m.hoardItems && total(s.stock) > 0) {
+    if (m.hoardItems > 0 && nonFoodCount(fam.stock, data) < m.hoardItems && total(s.stock) > 0 && fam.money > foodReserve(3)) {
       add('acumular', 0.3, 'ganancia', true, () =>
         task('acumular', 'ganancia', [atStore(), { k: 'op', op: { t: 'hoard' } }, atHome()]));
     }
   }
 
   // --- Roubo por fome ---
-  if (F < cfg.social.limiarFomeRoubo && storeFood <= 0 && stashFood <= 0) {
+  if (F < cfg.social.limiarFomeRoubo && !storeFood && stashFood <= 0) {
     const victims = victimsWith(state, ctx, civ, true);
     if (victims.length > 0) {
       add('roubar', (1 - F) * 1.2, 'fome', true, () => {
-        const v = pickWeighted(state.rng, victims, (o) => foodValue(o.stash, data))!;
+        const v = pickWeighted(state.rng, victims, (o) => foodValue(familyOf(ctx, o).stock, data))!;
         return task('roubar', 'fome', [
           atHouse(ctx.buildingById.get(v.home)!), { k: 'op', op: { t: 'steal', victim: v.id } }, atHome(),
         ], { target: v.id });
@@ -431,7 +464,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
 
   // --- Generosidade ---
   if (stashFood >= 1.5 && F > 0.5) {
-    const target = findStarving(state, ctx, civ);
+    const target = findStarving(state, ctx, civ, s);
     if (target) {
       add('dividir', 0.15, 'generosidade', true, () =>
         task('dividir', 'generosidade', [
@@ -483,7 +516,8 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   // --- Conforto: levar um móvel para casa ---
   const comfort = home.comfort ?? 0;
   const furn = itemOfCategory(data, 'mobilia');
-  if (furn && !night && home.kind === 'casa' && comfort < cfg.conforto.moveisPorCasa && get(s.stock, furn) > 0 &&
+  if (furn && !night && isHome(home) && comfort < cfg.conforto.moveisPorCasa && canBuy(furn) &&
+      (ownedBy(s, furn, fam.id) > 0 || fam.money >= priceOf(ctx, s, furn) + foodReserve(4)) &&
       !home.residents.some((r) => r !== civ.id && ctx.civById.get(r)?.task?.action === 'mobiliar')) {
     add('mobiliar', 0.25 + 0.1 * (cfg.conforto.moveisPorCasa - comfort), 'casa_vazia', true, () =>
       task('mobiliar', 'casa_vazia', [

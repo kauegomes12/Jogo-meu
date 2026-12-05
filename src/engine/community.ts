@@ -2,7 +2,7 @@
  * Lugares de todos: taverna (lazer, cerveja), capela (missa, fé) e o conforto das casas (móveis).
  */
 import { hourOf } from './calendar';
-import { planOf, type Ctx } from './context';
+import { isHome, planOf, type Ctx } from './context';
 import type { GameData } from './data/load';
 import { emit } from './events';
 import { restSpot, type Point } from './local';
@@ -57,7 +57,7 @@ export function updateCommunity(state: SimState, ctx: Ctx): void {
   if (state.tick % tpd !== 0) return;
   const p = 1 / cfg.conforto.diasQuebraMovel;
   for (const b of state.buildings) {
-    if (b.kind !== 'casa' || !b.comfort) continue;
+    if (!isHome(b) || !b.comfort) continue;
     let broken = 0;
     for (let i = 0; i < b.comfort; i++) if (chance(state.rng, p)) broken++;
     b.comfort -= broken;

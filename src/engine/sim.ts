@@ -14,6 +14,8 @@ import { createInitialState } from './init';
 import { remember } from './mood';
 import { afraidToGoOut, burnHouseFuel, rollImpulses, updateNeeds } from './needs';
 import { checkImmigration } from './population';
+import { familyOf, updateFamilies } from './family';
+import { canBuyFood, canGet, lordBuysStale } from './market';
 import { updateSocial } from './social';
 import { updateCommunity } from './community';
 import { foodValue, fuelValue, get } from './stock';
@@ -70,7 +72,8 @@ function shouldInterrupt(sim: Simulation, civ: Civ): boolean {
   const F = civ.needs.fome ?? 1;
   if (F < 0.3 && t.action !== 'comer' && t.action !== 'roubar') {
     const s = sim.state.settlements.find((x) => x.id === civ.settlement)!;
-    if (foodValue(civ.stash, data) > 0 || foodValue(s.stock, data) > 0) return true;
+    const fam = familyOf(sim.ctx, civ);
+    if (foodValue(fam.stock, data) > 0 || canBuyFood(sim.ctx, s, fam)) return true;
   }
   const C = civ.needs.calor ?? 1;
   if (C < crit('calor') && coldNow(sim.state.tick, data.config) > 0 &&
@@ -82,7 +85,8 @@ function shouldInterrupt(sim: Simulation, civ: Civ): boolean {
   const B = civ.needs.bebida;
   if (B !== undefined && B < crit('bebida') && t.action !== 'beber' && t.action !== 'bebedeira') {
     const s = sim.state.settlements.find((x) => x.id === civ.settlement)!;
-    if (get(civ.stash, 'cerveja') > 0 || get(s.stock, 'cerveja') > 0) return true;
+    const fam = familyOf(sim.ctx, civ);
+    if (get(fam.stock, 'cerveja') > 0 || canGet(sim.ctx, s, fam, 'cerveja') > 0) return true;
   }
   if (t.action === 'ocioso' && isNight(sim.state.tick, data.config)) return true;
   // Hora da missa: o sacerdote larga o que fazia (só no tick em que os fiéis começam a ir).
@@ -132,6 +136,9 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
     checkShortages(sim);
   }
   burnHouseFuel(state, ctx);
+  updateFamilies(state, ctx);
+  // Ao fim da tarde o senhor compra o encalhe da feira.
+  if (state.tick % tpd === Math.round(cfg.tempo.horaDormir * tpd) - 30) for (const s of state.settlements) lordBuysStale(state, ctx, s);
   checkImmigration(state, ctx);
   updateCommunity(state, ctx);
   updateSocial(state, ctx);

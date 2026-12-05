@@ -8,12 +8,17 @@ import { dailyConsumption, hasNeed, possessionOf, seasonMult, workSpeed } from '
 import { emit, emitThrottled } from './events';
 import { applyTreatment, injure, treatedBy } from './health';
 import { itemOfCategory } from './community';
-import { onCivGone, remember } from './mood';
+import { remember } from './mood';
 import { distance, isAtHome } from './needs';
-import { coldNow } from './calendar';
+import { coldAhead, coldNow } from './calendar';
 import { chance, nextFloat, nextInt, pickWeighted, roundStochastic } from './rng';
-import { add, foodValue, get, moveAll, nonFoodCount, take } from './stock';
-import type { Civ, Op, SimState, Step, Stock } from './types';
+import { add, foodValue, get, nonFoodCount, take } from './stock';
+import { departCiv, effectiveOwner, familyLabel, familyOf, foodScarce, membersOf, pantryTarget } from './family';
+import {
+  buy, consign, consignAll, dailyFoodCost, familyById, foodByValue, lordGives, lordFamily, ownedBy, priceOf, takeFree, transfer,
+} from './market';
+import type { ReceitaDef } from './data/schema';
+import type { Civ, Family, Op, Settlement, SimState, Step, Stock } from './types';
 
 export function executeTask(state: SimState, ctx: Ctx, civ: Civ): void {
   let guard = 0;
@@ -140,76 +145,137 @@ function eatFrom(ctx: Ctx, civ: Civ, s: Stock): number {
     const it = items[0]!;
     take(s, it, 1);
     eaten++;
-    const nut = ctx.data.item.get(it)!.nutricao ?? 0;
-    civ.needs.fome = Math.min(1, (civ.needs.fome ?? 0) + nut / consume);
+    feed(ctx, civ, it, consume);
   }
   return eaten;
 }
 
-/** Desespero: sem comida de verdade, come grão ou caça crus (rendem pouco). */
-function eatRaw(state: SimState, ctx: Ctx, civ: Civ, s: Stock): void {
+function feed(ctx: Ctx, civ: Civ, item: string, consume: number, raw = false): void {
+  const def = ctx.data.item.get(item)!;
+  const nut = (raw ? def.emergencia : def.nutricao) ?? 0;
+  civ.needs.fome = Math.min(1, (civ.needs.fome ?? 0) + nut / consume);
+}
+
+/** Na feira: compra e come na hora, do mais barato por nutrição, até ficar satisfeito (ou `upTo`). */
+function buyAndEat(ctx: Ctx, civ: Civ, s: Settlement, fam: Family, upTo = 0.95, raw = false, charity = false): number {
   const consume = modsOf(ctx, civ).consume.fome ?? 1;
   let eaten = 0;
   let last = '';
-  // Só o bastante para aguentar: grão cru rende muito menos do que o pão feito com ele.
-  while ((civ.needs.fome ?? 1) < 0.3) {
-    const raw = Object.keys(s).filter((k) => (ctx.data.item.get(k)?.emergencia ?? 0) > 0 && s[k]! > 0);
-    if (raw.length === 0) break;
-    raw.sort((a, b) => s[b]! - s[a]! || (a < b ? -1 : 1));
-    const it = raw[0]!;
-    take(s, it, 1);
+  while ((civ.needs.fome ?? 1) < upTo) {
+    let got = 0;
+    for (const it of foodByValue(ctx, s, raw)) {
+      got = charity ? lordGives(ctx, s, it, 1) : buy(ctx, s, fam, it, 1);
+      if (got > 0) {
+        feed(ctx, civ, it, consume, raw);
+        last = it;
+        break;
+      }
+    }
+    if (got === 0) break;
     eaten++;
-    last = it;
-    civ.needs.fome = Math.min(1, (civ.needs.fome ?? 0) + (ctx.data.item.get(it)!.emergencia ?? 0) / consume);
   }
-  if (eaten > 0) {
-    remember(state, ctx, civ, 'comeu_cru');
-    emitThrottled(state, civ, 'comeu_cru', ctx.data.config.tempo.ticksPorDia * 3, [civ.id], { item: last, qtd: eaten });
-  }
+  lastEaten = last;
+  return eaten;
 }
+let lastEaten = '';
 
-/** Leva comida do armazém para a despensa até a meta pessoal. */
-function fillPantry(state: SimState, ctx: Ctx, civ: Civ, store: Stock, announce: boolean): void {
+/** Leva comida da feira para a despensa da família até a meta (comprando). */
+function fillPantry(state: SimState, ctx: Ctx, civ: Civ, s: Settlement, fam: Family, announce: boolean): number {
   const m = modsOf(ctx, civ);
-  const cap = ctx.data.config.economia.capacidadeCarga;
-  const target = m.pantryDays * dailyConsumption(ctx, civ, 'fome');
+  const cap = ctx.data.config.economia.capacidadeCarga * 2;
+  const target = pantryTarget(ctx, fam, m.pantryDays, foodScarce(s));
   let taken = 0;
   let lastItem = '';
-  while (foodValue(civ.stash, ctx.data) < target && taken < cap) {
-    const items = foodItems(ctx, store);
-    if (items.length === 0) break;
-    items.sort((a, b) => store[b]! - store[a]! || (a < b ? -1 : 1));
-    const it = items[0]!;
-    take(store, it, 1);
-    add(civ.stash, it, 1);
-    taken++;
+  for (const it of foodByValue(ctx, s)) {
+    const have = foodValue(fam.stock, ctx.data);
+    if (have >= target || taken >= cap) break;
+    const nut = ctx.data.item.get(it)!.nutricao ?? 1;
+    const got = buy(ctx, s, fam, it, Math.min(cap - taken, Math.ceil((target - have) / nut)));
+    if (got <= 0) continue;
+    add(fam.stock, it, got);
+    taken += got;
     lastItem = it;
   }
   const greedy = m.pantryDays > ctx.data.config.economia.despensaDias + 2;
   if (announce && greedy && taken >= 8) {
     emit(state, 'acumulo', [civ.id], { qtd: taken, item: lastItem, motivo: 'ganancia' });
   }
+  return taken;
+}
+
+/** Larga na feira o que carrega, à venda em nome de quem é dono (o patrão ou a própria família). */
+function dropCarried(state: SimState, ctx: Ctx, civ: Civ, s: Settlement): void {
+  consignAll(state, ctx, s, civ.carriedFor ?? civ.family, civ.carried);
+  delete civ.carriedFor;
+}
+
+/** Salário de um lote de receita para quem trabalha para outra família. */
+export function wageOf(ctx: Ctx, r: ReceitaDef): number {
+  const d = ctx.data.config.dinheiro;
+  return Math.round(d.fatorSalario * d.salarioHora * r.horas);
+}
+
+/** Taxa de uso por lote que quem trabalha por conta própria paga ao dono da oficina. */
+export function shopFeeOf(ctx: Ctx, r: ReceitaDef): number {
+  const d = ctx.data.config.dinheiro;
+  return Math.round(d.taxaOficina * d.salarioHora * r.horas);
+}
+
+function shopOf(state: SimState, s: Settlement, r: ReceitaDef) {
+  return state.buildings.find((b) => b.settlement === s.id && b.profession === r.profissao);
+}
+
+/**
+ * Quem banca um trabalho de oficina: a própria família, se pode pagar os insumos (trabalha por conta
+ * e paga o uso da oficina ao dono); senão vira empregado do mestre (salário por lote); por último, do senhor.
+ * Devolve também quantos lotes dá.
+ */
+export function choosePayer(state: SimState, ctx: Ctx, s: Settlement, civ: Civ, r: ReceitaDef, batches: number): { payer: Family; k: number } | undefined {
+  let maxK = batches;
+  for (const [inp, q] of Object.entries(r.entradas)) maxK = Math.min(maxK, Math.floor(get(s.stock, inp) / q));
+  if (maxK <= 0) return undefined;
+  const shop = shopOf(state, s, r);
+  const owner = shop ? effectiveOwner(ctx, shop.owner) : undefined;
+  const cands: Family[] = [];
+  const push = (f: Family) => {
+    if (!f.gone && !cands.includes(f)) cands.push(f);
+  };
+  push(familyOf(ctx, civ));
+  if (owner) push(owner);
+  push(lordFamily(ctx));
+  for (const f of cands) {
+    const wage = (f.id === civ.family ? 0 : wageOf(ctx, r)) + (owner && f !== owner ? shopFeeOf(ctx, r) : 0);
+    for (let k = maxK; k >= 1; k--) {
+      let cost = wage * k;
+      for (const [inp, q] of Object.entries(r.entradas)) cost += priceOf(ctx, s, inp) * Math.max(0, q * k - ownedBy(s, inp, f.id));
+      if (f.money >= cost) return { payer: f, k };
+    }
+  }
+  return undefined;
 }
 
 function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
   const { data } = ctx;
   const s = settlementOf(state, civ);
   const m = modsOf(ctx, civ);
+  const fam = familyOf(ctx, civ);
+  const d = data.config.dinheiro;
   switch (op.t) {
     case 'deposit':
-      moveAll(civ.carried, s.stock);
+      dropCarried(state, ctx, civ, s);
       return true;
 
     case 'takeInputs': {
-      moveAll(civ.carried, s.stock);
+      dropCarried(state, ctx, civ, s);
       const r = data.receita.get(op.recipe)!;
-      let k = op.batches;
-      for (const [inp, q] of Object.entries(r.entradas)) k = Math.min(k, Math.floor(get(s.stock, inp) / q));
+      const deal = choosePayer(state, ctx, s, civ, r, op.batches);
+      if (!deal) return false;
+      for (const [inp, q] of Object.entries(r.entradas)) add(civ.carried, inp, buy(ctx, s, deal.payer, inp, q * deal.k));
+      civ.carriedFor = deal.payer.id;
+      if (civ.task) civ.task.payer = deal.payer.id;
+      let k = deal.k;
+      for (const [inp, q] of Object.entries(r.entradas)) k = Math.min(k, Math.floor(get(civ.carried, inp) / q));
       if (k <= 0) return false;
-      for (const [inp, q] of Object.entries(r.entradas)) {
-        take(s.stock, inp, q * k);
-        add(civ.carried, inp, q * k);
-      }
       if (k < op.batches && civ.task) {
         const n = Math.max(1, Math.ceil(recipeTicks(ctx, r) / workSpeed(ctx, civ, m, r)));
         civ.task.steps = civ.task.steps.slice(0, civ.task.i + 1).concat(craftTail(state, ctx, civ, s, r, k, n));
@@ -221,6 +287,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       const r = data.receita.get(op.recipe)!;
       for (const [inp, q] of Object.entries(r.entradas)) if (get(civ.carried, inp) < q) return false;
       for (const [inp, q] of Object.entries(r.entradas)) take(civ.carried, inp, q);
+      if (civ.carriedFor === undefined) civ.carriedFor = civ.task?.payer ?? civ.family;
       const sm = seasonMult(ctx, state, r);
       for (const [out, q] of Object.entries(r.saidas)) {
         let n = roundStochastic(state.rng, q * sm);
@@ -236,6 +303,21 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
         }
         if ((state.produced[out] ?? 0) === 0) emit(state, 'primeira_producao', [civ.id], { item: out });
         state.produced[out] = (state.produced[out] ?? 0) + n;
+      }
+      // Quem trabalha para outra família recebe por lote; quem usa a oficina de outro paga o uso.
+      const payerId = civ.task?.payer;
+      const payer = payerId !== undefined ? familyById(ctx, payerId) : undefined;
+      const shop = payer && Object.keys(r.entradas).length > 0 ? shopOf(state, s, r) : undefined;
+      if (payer && shop) {
+        const owner = effectiveOwner(ctx, shop.owner);
+        if (owner !== payer) transfer(payer, owner, shopFeeOf(ctx, r));
+      }
+      if (payer && payerId !== civ.family) {
+        const wage = wageOf(ctx, r);
+        if (transfer(payer, fam, wage) < wage) {
+          remember(state, ctx, civ, 'sem_salario');
+          emitThrottled(state, civ, 'sem_salario', data.config.tempo.ticksPorDia * 2, [civ.id], { familia: familyLabel(payer) });
+        }
       }
       // Lenhador derruba a árvore no fim da viagem; ela rebrota depois de alguns dias.
       if (op.site !== undefined && (r.saidas.tora ?? 0) > 0 && !ctx.felled.has(op.site)) {
@@ -261,29 +343,51 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
     }
 
     case 'eat': {
-      if (op.from === 'stash') {
-        if (eatFrom(ctx, civ, civ.stash) > 0) remember(state, ctx, civ, 'refeicao_boa');
-      } else {
-        moveAll(civ.carried, s.stock);
-        if (eatFrom(ctx, civ, s.stock) > 0) remember(state, ctx, civ, 'refeicao_boa');
-        if (foodItems(ctx, s.stock).length === 0) eatRaw(state, ctx, civ, s.stock);
-        fillPantry(state, ctx, civ, s.stock, true);
+      if (op.from === 'home') {
+        if (eatFrom(ctx, civ, fam.stock) > 0) remember(state, ctx, civ, 'refeicao_boa');
+        return true;
       }
+      dropCarried(state, ctx, civ, s);
+      if (buyAndEat(ctx, civ, s, fam) > 0) remember(state, ctx, civ, 'refeicao_boa');
+      else if ((civ.needs.fome ?? 1) < 0.2 && fam !== lordFamily(ctx) && buyAndEat(ctx, civ, s, fam, 0.5, false, true) > 0) {
+        // Sem dinheiro e com muita fome: o senhor dá de esmola, da mercadoria dele.
+        remember(state, ctx, civ, 'pediu_esmola');
+        emitThrottled(state, civ, 'esmola', data.config.tempo.ticksPorDia * 3, [civ.id], { item: lastEaten });
+      } else if ((civ.needs.fome ?? 1) < 0.3) {
+        // Desespero: grão ou caça crus (rendem muito menos do que o pão feito com eles).
+        const n = buyAndEat(ctx, civ, s, fam, 0.3, true);
+        if (n > 0) {
+          remember(state, ctx, civ, 'comeu_cru');
+          emitThrottled(state, civ, 'comeu_cru', data.config.tempo.ticksPorDia * 3, [civ.id], { item: lastEaten, qtd: n });
+        }
+      }
+      fillPantry(state, ctx, civ, s, fam, true);
+      return true;
+    }
+
+    case 'shop': {
+      dropCarried(state, ctx, civ, s);
+      fillPantry(state, ctx, civ, s, fam, true);
+      const members = membersOf(ctx, fam);
+      const soap = members.filter((c) => hasNeed(ctx, c, 'higiene')).length * 2 - get(fam.stock, 'sabao');
+      if (soap > 0) add(fam.stock, 'sabao', buy(ctx, s, fam, 'sabao', soap));
+      const beer = members.filter((c) => hasNeed(ctx, c, 'bebida')).length * 3 - get(fam.stock, 'cerveja');
+      if (beer > 0) add(fam.stock, 'cerveja', buy(ctx, s, fam, 'cerveja', beer));
       return true;
     }
 
     case 'hoard': {
-      moveAll(civ.carried, s.stock);
-      fillPantry(state, ctx, civ, s.stock, true);
+      dropCarried(state, ctx, civ, s);
+      fillPantry(state, ctx, civ, s, fam, true);
       if (m.hoardItems > 0) {
         const nonFood = Object.keys(s.stock).filter((k) => data.item.get(k)?.categoria !== 'comida' && s.stock[k]! > 0);
-        let room = m.hoardItems - nonFoodCount(civ.stash, data);
+        let room = m.hoardItems - nonFoodCount(fam.stock, data);
         let first = '';
         let firstQty = 0;
         for (let tries = 0; tries < 3 && room > 0 && nonFood.length > 0; tries++) {
           const it = nonFood[Math.floor(nextFloat(state.rng) * nonFood.length)]!;
-          const q = take(s.stock, it, Math.min(room, nextInt(state.rng, 1, 4)));
-          add(civ.stash, it, q);
+          const q = buy(ctx, s, fam, it, Math.min(room, nextInt(state.rng, 1, 4)));
+          add(fam.stock, it, q);
           room -= q;
           if (!first && q > 0) {
             first = it;
@@ -301,65 +405,85 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       const n = data.necessidade.get('higiene');
       if (!n) return true;
       const units = Math.max(1, Math.round(m.consume.higiene ?? 1));
-      const used = take(civ.stash, 'sabao', units);
+      const used = take(fam.stock, 'sabao', units);
       const restore = (n.restauraPorUnidade ?? 0.5) * used;
       civ.needs.higiene = used > 0 ? Math.min(1, (civ.needs.higiene ?? 0) + restore + 0.3) : Math.max(civ.needs.higiene ?? 0, 0.55);
       return true;
     }
 
     case 'fetch': {
-      moveAll(civ.carried, s.stock);
-      add(civ.stash, op.item, take(s.stock, op.item, op.units));
-      return true;
+      dropCarried(state, ctx, civ, s);
+      let got = buy(ctx, s, fam, op.item, op.units);
+      // Remédio para quem não pode pagar: o senhor paga.
+      if (got < op.units && op.gift && !fam.lord) got += lordGives(ctx, s, op.item, op.units - got);
+      add(fam.stock, op.item, got);
+      return got > 0;
     }
 
     case 'drink': {
-      const src = op.from === 'stash' ? civ.stash : s.stock;
-      if (op.from === 'store') moveAll(civ.carried, s.stock);
+      if (op.from === 'store') {
+        dropCarried(state, ctx, civ, s);
+        add(fam.stock, 'cerveja', buy(ctx, s, fam, 'cerveja', op.units + 2));
+      }
       const n = data.necessidade.get('bebida');
-      const got = take(src, 'cerveja', op.units);
+      const got = take(fam.stock, 'cerveja', op.units);
       if (n && hasNeed(ctx, civ, 'bebida')) {
         civ.needs.bebida = Math.min(1, (civ.needs.bebida ?? 0) + got * (n.restauraPorUnidade ?? 0.5));
       }
-      if (op.from === 'store') add(civ.stash, 'cerveja', take(s.stock, 'cerveja', 2));
       if (got > 0) remember(state, ctx, civ, 'bebeu');
       return got > 0;
     }
 
     case 'fuelHouse': {
-      moveAll(civ.carried, s.stock);
+      dropCarried(state, ctx, civ, s);
       const home = ctx.buildingById.get(civ.home)!;
       const want = data.config.clima.combustivelCasaPorDia * 4 - home.fuel;
+      const cap = data.config.economia.capacidadeCarga;
       let got = 0;
+      let carried = 0;
       for (const it of ['tora', 'carvao']) {
         const val = data.item.get(it)?.combustivel ?? 1;
-        while (got < want && get(s.stock, it) > 0 && got < data.config.economia.capacidadeCarga) {
-          take(s.stock, it, 1);
-          got += val;
+        if (got >= want || carried >= cap) break;
+        const n = buy(ctx, s, fam, it, Math.min(cap - carried, Math.ceil((want - got) / val)));
+        got += n * val;
+        carried += n;
+      }
+      if (got <= 0 && coldAhead(state.tick, data.config) > 0) {
+        // Sem dinheiro e com frio chegando: o senhor dá lenha de esmola (a dele, ou compra para dar).
+        const n = fam === lordFamily(ctx) ? 0 : lordGives(ctx, s, 'tora', Math.ceil(data.config.clima.combustivelCasaPorDia * 3));
+        got += n * (data.item.get('tora')?.combustivel ?? 1);
+        if (n > 0) {
+          remember(state, ctx, civ, 'pediu_esmola');
+          emitThrottled(state, civ, 'esmola_lenha', data.config.tempo.ticksPorDia * 3, [civ.id], { qtd: n });
         }
       }
       home.fuel += got;
+      // A cinza da lareira vai à venda (o saboeiro e o vidreiro precisam dela).
       const ash = Math.floor(home.ash);
       if (ash > 0) {
-        add(s.stock, 'cinza', ash);
+        consign(state, ctx, s, fam.id, 'cinza', ash);
         home.ash -= ash;
       }
       return got > 0;
     }
 
     case 'getPossession': {
-      moveAll(civ.carried, s.stock);
+      dropCarried(state, ctx, civ, s);
       const def = data.item.get(op.item);
-      if (!def || take(s.stock, op.item, 1) === 0) return false;
+      if (!def) return false;
+      if (op.gift) {
+        if (lordGives(ctx, s, op.item, 1) === 0) return false;
+        emit(state, 'presente_senhor', [civ.id], { item: op.item });
+      } else if (buy(ctx, s, fam, op.item, 1) === 0) return false;
       const premium = take(s.premium, op.item, 1) > 0;
-      // Devolve ao armazém o que ocupa o mesmo lugar (ex.: a ferramenta do ofício antigo).
+      // Vende na feira o que ocupa o mesmo lugar (ex.: a ferramenta do ofício antigo).
       for (let i = civ.possessions.length - 1; i >= 0; i--) {
         const p = civ.possessions[i]!;
         const pd = data.item.get(p.item);
         const replace = def.categoria === 'acessorio' ? p.item === op.item : pd?.categoria === def.categoria;
         if (!replace) continue;
         civ.possessions.splice(i, 1);
-        if (def.categoria === 'ferramenta' && p.item !== op.item && p.dur > 1) add(s.stock, p.item, 1);
+        if (def.categoria === 'ferramenta' && p.item !== op.item && p.dur > 1) consign(state, ctx, s, fam.id, p.item, 1);
       }
       civ.possessions.push({ item: op.item, dur: (def.durabilidade ?? 1) * (premium ? 1.8 : 1) });
       emit(state, 'recebeu_posse', [civ.id], { item: op.item });
@@ -369,6 +493,8 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
     case 'steal': {
       const victim = ctx.civById.get(op.victim);
       if (!victim || !victim.alive) return false;
+      const vf = familyOf(ctx, victim);
+      if (vf === fam) return false;
       const house = ctx.buildingById.get(victim.home)!;
       const witness = house.residents
         .map((id) => ctx.civById.get(id)!)
@@ -380,14 +506,12 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
         return false;
       }
       const impulse = civ.task?.reason === 'impulso';
-      const pool = impulse
-        ? Object.keys(victim.stash).filter((k) => victim.stash[k]! > 0)
-        : foodItems(ctx, victim.stash);
+      const pool = impulse ? Object.keys(vf.stock).filter((k) => vf.stock[k]! > 0) : foodItems(ctx, vf.stock);
       if (pool.length === 0) return false;
-      const it = pickWeighted(state.rng, pool, (k) => victim.stash[k]!)!;
+      const it = pickWeighted(state.rng, pool, (k) => vf.stock[k]!)!;
       const want = impulse ? nextInt(state.rng, 1, 3) : Math.ceil(dailyConsumption(ctx, civ, 'fome') * 2 / 0.5);
-      const q = take(victim.stash, it, want);
-      add(civ.stash, it, q);
+      const q = take(vf.stock, it, want);
+      add(fam.stock, it, q);
       emit(state, 'roubo', [civ.id, victim.id], { qtd: q, item: it, motivo: impulse ? 'impulso' : 'desespero' });
       remember(state, ctx, victim, 'foi_roubado');
       return true;
@@ -397,8 +521,8 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       const pool = Object.keys(s.stock).filter((k) => s.stock[k]! > 0);
       if (pool.length === 0) return false;
       const it = pool[Math.floor(nextFloat(state.rng) * pool.length)]!;
-      const q = take(s.stock, it, nextInt(state.rng, 1, 3));
-      add(civ.stash, it, q);
+      const q = takeFree(s, it, nextInt(state.rng, 1, 3));
+      add(fam.stock, it, q);
       if (civ.task?.reason === 'crise') emit(state, 'crise_furto', [civ.id], { qtd: q, item: it, motivo: civ.crisis?.reason ?? '' });
       else emit(state, 'furto_armazem', [civ.id], { qtd: q, item: it, motivo: 'impulso' });
       return true;
@@ -407,11 +531,12 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
     case 'give': {
       const target = ctx.civById.get(op.target);
       if (!target || !target.alive) return false;
-      const items = foodItems(ctx, civ.stash);
-      if (items.length === 0) return false;
+      const tf = familyOf(ctx, target);
+      const items = foodItems(ctx, fam.stock);
+      if (items.length === 0 || tf === fam) return false;
       const it = items[0]!;
-      const q = take(civ.stash, it, Math.max(2, Math.floor(get(civ.stash, it) / 2)));
-      add(target.stash, it, q);
+      const q = take(fam.stock, it, Math.max(2, Math.floor(get(fam.stock, it) / 2)));
+      add(tf.stock, it, q);
       emit(state, 'doacao', [civ.id, target.id], { qtd: q, item: it });
       remember(state, ctx, target, 'recebeu_ajuda');
       remember(state, ctx, civ, 'ajudou');
@@ -423,7 +548,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       return true;
 
     case 'medicate': {
-      if (!civ.disease || take(civ.stash, 'remedio', 1) === 0) return false;
+      if (!civ.disease || take(fam.stock, 'remedio', 1) === 0) return false;
       const id = civ.disease.id;
       if (applyTreatment(state, ctx, civ)) emit(state, 'tomou_remedio', [civ.id], { doenca: id });
       return true;
@@ -432,13 +557,16 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
     case 'treat': {
       const patient = ctx.civById.get(op.patient);
       if (!patient || !patient.alive || !patient.disease || patient.disease.treated) return false;
-      if (get(civ.stash, 'remedio') <= 0) return false;
+      if (get(fam.stock, 'remedio') <= 0) return false;
+      // A família do doente paga o remédio e a visita.
+      const pf = familyOf(ctx, patient);
+      if (pf !== fam) transfer(pf, fam, Math.round(priceOf(ctx, s, 'remedio')) + d.taxaCurandeiro);
       if (distance(civ.x, civ.y, patient.x, patient.y) > 2.5) {
-        // Não estava em casa: deixa o remédio com ela.
-        add(patient.stash, 'remedio', take(civ.stash, 'remedio', 1));
+        // Não estava em casa: deixa o remédio com a família.
+        add(pf.stock, 'remedio', take(fam.stock, 'remedio', 1));
         return true;
       }
-      take(civ.stash, 'remedio', 1);
+      take(fam.stock, 'remedio', 1);
       treatedBy(state, ctx, patient, civ);
       applyTreatment(state, ctx, patient);
       return true;
@@ -458,18 +586,22 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
     }
 
     case 'binge': {
-      moveAll(civ.carried, s.stock);
-      // Come o equivalente a três dias de comida, de uma vez.
+      dropCarried(state, ctx, civ, s);
+      // Come o equivalente a três dias de comida, de uma vez (e gasta o dinheiro da família nisso).
       let want = dailyConsumption(ctx, civ, 'fome') * 3;
       let eaten = 0;
       let last = '';
       while (want > 0) {
-        const items = foodItems(ctx, s.stock);
-        if (items.length === 0) break;
-        items.sort((a, b) => s.stock[b]! - s.stock[a]! || (a < b ? -1 : 1));
-        last = items[0]!;
-        take(s.stock, last, 1);
-        want -= data.item.get(last)!.nutricao ?? 0.5;
+        let got = 0;
+        for (const it of foodByValue(ctx, s)) {
+          got = buy(ctx, s, fam, it, 1);
+          if (got > 0) {
+            last = it;
+            want -= data.item.get(it)!.nutricao ?? 0.5;
+            break;
+          }
+        }
+        if (got === 0) break;
         eaten++;
       }
       if (eaten === 0) return false;
@@ -479,21 +611,21 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
     }
 
     case 'leave': {
-      moveAll(civ.carried, s.stock);
-      civ.alive = false;
-      civ.departed = state.tick;
-      civ.task = null;
-      delete civ.crisis;
+      dropCarried(state, ctx, civ, s);
       emit(state, 'foi_embora', [civ.id]);
-      onCivGone(state, ctx, civ, 'partida');
+      departCiv(state, ctx, civ);
       return true;
     }
 
     case 'tavern': {
-      // Noite na taverna. Se a cerveja não está em falta, bebe uma caneca (quem é viciado mata a vontade).
-      moveAll(civ.carried, s.stock);
+      // Noite na taverna: paga a entrada ao dono e, se a cerveja não está em falta, bebe uma caneca.
+      dropCarried(state, ctx, civ, s);
       remember(state, ctx, civ, 'noite_taverna');
-      if ((s.shortage.cerveja ?? 0) < 0.5 && take(s.stock, 'cerveja', 1) > 0) {
+      const tavern = civ.task?.target !== undefined ? ctx.buildingById.get(civ.task.target) : undefined;
+      // Quem está apertado senta e conversa, mas não gasta.
+      const spare = fam.money - dailyFoodCost(ctx, s) * fam.members.length * 3;
+      if (tavern && spare > d.taxaTaverna) transfer(fam, effectiveOwner(ctx, tavern.owner), d.taxaTaverna);
+      if ((s.shortage.cerveja ?? 0) < 0.5 && spare > priceOf(ctx, s, 'cerveja') * 2 && buy(ctx, s, fam, 'cerveja', 1) > 0) {
         const n = data.necessidade.get('bebida');
         if (n && hasNeed(ctx, civ, 'bebida')) civ.needs.bebida = Math.min(1, (civ.needs.bebida ?? 0) + (n.restauraPorUnidade ?? 0.5));
         remember(state, ctx, civ, 'bebeu');
@@ -504,15 +636,16 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
     case 'startMass': {
       const chapel = civ.task?.target !== undefined ? ctx.buildingById.get(civ.task.target) : undefined;
       if (!chapel || chapel.mass) return false;
+      // As velas saem do bolso do sacerdote (que vive das ofertas).
       const vela = itemOfCategory(data, 'culto');
-      const candles = vela !== undefined && take(s.stock, vela, 2) > 0;
+      const candles = vela !== undefined && buy(ctx, s, fam, vela, 2) > 0;
       const tpd = data.config.tempo.ticksPorDia;
       chapel.mass = { until: state.tick + Math.round(data.config.fe.duracaoMissaDias * tpd), priest: civ.id, candles, n: 0 };
       return true;
     }
 
     case 'pray': {
-      // Na missa (ou logo depois dela) a fé enche muito; rezando sozinho, um pouco.
+      // Na missa (ou logo depois dela) a fé enche muito, e deixa-se uma oferta; rezando sozinho, um pouco.
       const fe = data.config.fe;
       const chapel = civ.task?.target !== undefined ? ctx.buildingById.get(civ.task.target) : undefined;
       const mass = chapel?.mass;
@@ -521,6 +654,8 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
         gain = mass.candles ? fe.ganhoMissa : fe.ganhoMissaSemVela;
         mass.n++;
         remember(state, ctx, civ, mass.candles ? 'missa_com_velas' : 'missa');
+        const priest = ctx.civById.get(mass.priest);
+        if (priest) transfer(fam, familyOf(ctx, priest), d.ofertaMissa);
       }
       if (civ.needs.fe !== undefined) civ.needs.fe = Math.min(1, civ.needs.fe + gain);
       return true;
@@ -529,10 +664,9 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
     case 'furnish': {
       const home = ctx.buildingById.get(civ.home);
       const furn = itemOfCategory(data, 'mobilia');
-      if (!home || !furn || take(civ.stash, furn, 1) <= 0) return false;
+      if (!home || !furn || take(fam.stock, furn, 1) <= 0) return false;
       home.comfort = Math.min(data.config.conforto.moveisPorCasa, (home.comfort ?? 0) + 1);
       return true;
     }
   }
 }
-

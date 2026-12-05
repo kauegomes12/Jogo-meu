@@ -4,7 +4,8 @@ import type { GameData } from './data/load';
 import { LOCAIS, type TracoDef } from './data/schema';
 import { createRng, chance, nextFloat, nextInt, pick, pickWeighted, shuffle, type RngState } from './rng';
 import { distanceField, matchesLocalTile, restSpot, standTiles, type LocalMap, type Point } from './local';
-import type { Building, Civ, Settlement, SimState } from './types';
+import { newFamily } from './family';
+import type { Building, Civ, Settlement, SimState, Stock } from './types';
 
 /** Tiles de cada local de coleta no mapa local, alcançáveis a partir do armazém, do mais perto ao mais longe. */
 export function findSites(data: GameData, local: LocalMap, from: Point): Record<string, number[]> {
@@ -61,8 +62,10 @@ function allocate(weights: Record<string, number>, n: number): string[] {
 export function createInitialState(seed: string, data: GameData, local: LocalMap): SimState {
   const rng = createRng('sim:' + seed);
   const cfg = data.config;
+  const d = cfg.dinheiro;
   const state: SimState = {
-    version: 4, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1, settlements: [], buildings: [], civs: [], events: [],
+    version: 5, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1,
+    settlements: [], buildings: [], civs: [], families: [], moneyIn: 0, moneyOut: 0, events: [],
     eventCount: 0, eventsByType: {}, produced: {}, felled: [], commandLog: [],
   };
   const newId = () => state.nextId++;
@@ -75,10 +78,14 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
     if (p.kind === 'casa') {
       b.fuel = cfg.economia.combustivelInicialCasa;
       b.comfort = Math.floor(nextFloat(rng) * 3);
+    } else if (p.kind === 'solar') {
+      b.fuel = cfg.economia.combustivelInicialCasa * 2;
+      b.comfort = cfg.conforto.moveisPorCasa;
     }
     state.buildings.push(b);
   });
   const store = state.buildings.find((b) => b.kind === 'armazem')!;
+  const solar = state.buildings.find((b) => b.kind === 'solar')!;
   const housesList = state.buildings.filter((b) => b.kind === 'casa');
 
   const settlement: Settlement = {
@@ -87,8 +94,11 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
     x: local.worldX,
     y: local.worldY,
     storehouse: store.id,
-    stock: { ...cfg.economia.estoqueInicial },
+    stock: {},
     premium: {},
+    lots: {},
+    prices: {},
+    medianWealth: 0,
     targets: {},
     shortage: {},
     sites: findSites(data, local, local.plans[store.plan]!.spot),
@@ -97,63 +107,158 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
   };
   state.settlements.push(settlement);
 
+  // O senhor da vila e a sua família (por enquanto, só ele) moram no solar.
+  const lordProf = data.profissoes.find((p) => p.tags.includes('nobre'));
+  const usedNames = new Set<string>();
+  const lordFam = newFamily(state, undefined, `de ${settlement.name}`, solar.id, d.dinheiroSenhor);
+  lordFam.lord = true;
+  solar.owner = lordFam.id;
+  store.owner = lordFam.id;
+
   // Pessoas: traços primeiro, depois ofícios que cada uma aceita.
   const n = cfg.populacao.inicial;
   const pool = shuffle(rng, allocate(cfg.populacao.profissoesIniciais, n));
-  const usedNames = new Set<string>();
-  const people: { traits: string[]; sex: 'm' | 'f'; name: string }[] = [];
+  const people: Person[] = [];
   for (let i = 0; i < n; i++) people.push(rollPerson(rng, data, usedNames));
 
-  // Casas: famílias de tamanho sorteado; se as casas acabarem, o resto se espreme nas existentes.
+  // Famílias de tamanho sorteado, cada uma na sua casa; se as casas acabarem, o resto se espreme nas existentes.
   const order = shuffle(rng, people.map((_, i) => i));
   const [minH, maxH] = cfg.populacao.moradoresPorCasa;
-  const homes: number[] = new Array(n);
+  const famOf: number[] = new Array(n);
+  const surnames = new Set<string>();
   let hi = 0;
   for (let i = 0; i < order.length; ) {
     const size = Math.min(order.length - i, nextInt(rng, minH, maxH));
     const house = housesList[hi % housesList.length]!;
     hi++;
-    for (let k = 0; k < size; k++) homes[order[i + k]!] = house.id;
+    let surname = pick(rng, data.nomes.sobrenomes);
+    for (let t = 0; t < 20 && surnames.has(surname); t++) surname = pick(rng, data.nomes.sobrenomes);
+    surnames.add(surname);
+    const fam = newFamily(state, undefined, surname, house.id, nextInt(rng, d.dinheiroFamilia[0], d.dinheiroFamilia[1]) + d.dinheiroPorPessoa * size);
+    house.owner = fam.id;
+    for (let k = 0; k < size; k++) {
+      const pi = order[i + k]!;
+      famOf[pi] = fam.id;
+      people[pi] = { ...people[pi]!, name: nameWithSurname(rng, data, people[pi]!, surname, usedNames) };
+    }
     i += size;
   }
+  for (const h of housesList) h.owner ??= lordFam.id;
 
-  for (let i = 0; i < n; i++) {
-    const p = people[i]!;
-    let pi = pool.findIndex((prof) => !refuses(data, p.traits, prof));
-    if (pi < 0) pi = 0;
-    const profession = pool.splice(pi, 1)[0] ?? data.profissoes[0]!.id;
-    const house = state.buildings.find((b) => b.id === homes[i])!;
-    const civ = createCiv(state, data, rng, { ...p, profession }, house.id);
+  const place = (civ: Civ, house: Building) => {
     house.residents.push(civ.id);
     const spot = restSpot(local.plans[house.plan]!, house.residents.length - 1);
     civ.x = spot.x + 0.5;
     civ.y = spot.y + 0.5;
     state.civs.push(civ);
+  };
+  if (lordProf) {
+    const lp = rollPerson(rng, data, usedNames);
+    lp.name = `${lp.first} ${lordFam.name}`;
+    const lord = createCiv(state, data, rng, { ...lp, profession: lordProf.id }, solar.id, lordFam.id);
+    lordFam.members.push(lord.id);
+    place(lord, solar);
+  }
+  for (let i = 0; i < n; i++) {
+    const p = people[i]!;
+    let pi = pool.findIndex((prof) => !refuses(data, p.traits, prof));
+    if (pi < 0) pi = 0;
+    const profession = pool.splice(pi, 1)[0] ?? data.profissoes[0]!.id;
+    const fam = state.families.find((f) => f.id === famOf[i])!;
+    const civ = createCiv(state, data, rng, { ...p, profession }, fam.house, fam.id);
+    fam.members.push(civ.id);
+    place(civ, state.buildings.find((b) => b.id === fam.house)!);
+  }
+
+  // Donos: cada oficina é de uma família do ofício (o mestre); a taverna, de um cervejeiro.
+  const famOfProfession = (prof: string) => state.civs.find((c) => c.profession === prof && !famIsLord(state, c.family))?.family;
+  for (const b of state.buildings) {
+    if (b.kind === 'oficina' && b.profession) {
+      b.owner = famOfProfession(b.profession) ?? lordFam.id;
+      const master = state.families.find((f) => f.id === b.owner)!;
+      if (!master.lord) master.money += d.dinheiroMestre;
+    } else if (b.kind === 'taverna') {
+      const brewer = data.receitas.find((r) => r.saidas.cerveja)?.profissao;
+      b.owner = (brewer ? famOfProfession(brewer) : undefined) ?? pick(rng, state.families.filter((f) => !f.lord)).id;
+    }
+  }
+
+  // Despensas: alguns dias de comida e um pouco de sabão em casa; o resto é do senhor, à venda na feira.
+  const stock: Stock = { ...cfg.economia.estoqueInicial };
+  const foodItem = data.itens.filter((it) => it.categoria === 'comida' && (stock[it.id] ?? 0) > 0)
+    .sort((a, b) => (stock[b.id] ?? 0) - (stock[a.id] ?? 0))[0];
+  const fome = data.necessidade.get('fome');
+  for (const fam of state.families) {
+    let nut = 0;
+    for (const id of fam.members) {
+      const m = computeMods(state.civs.find((c) => c.id === id)!.traits, data);
+      nut += (fome?.decaimentoPorDia ?? 1) * (m.decay.fome ?? 1) * (m.consume.fome ?? 1) * d.diasComidaInicial;
+    }
+    if (foodItem) {
+      const q = Math.min(stock[foodItem.id] ?? 0, Math.ceil(nut / (foodItem.nutricao ?? 1)));
+      fam.stock[foodItem.id] = q;
+      stock[foodItem.id] = (stock[foodItem.id] ?? 0) - q;
+    }
+    const soap = Math.min(stock.sabao ?? 0, fam.members.length);
+    if (soap > 0) {
+      fam.stock.sabao = soap;
+      stock.sabao! -= soap;
+    }
+  }
+  for (const k of Object.keys(stock)) {
+    if (stock[k]! <= 0) continue;
+    settlement.lots[k] = [{ f: lordFam.id, q: stock[k]!, t: state.tick }];
+    settlement.stock[k] = stock[k]!;
   }
   return state;
 }
 
+function famIsLord(state: SimState, id: number): boolean {
+  return state.families.find((f) => f.id === id)?.lord === true;
+}
+
+/** Nome da pessoa com o sobrenome da família (troca o primeiro nome se já houver alguém igual). */
+function nameWithSurname(rng: RngState, data: GameData, p: Person, surname: string, used: Set<string>): string {
+  used.delete(p.name);
+  let first = p.first;
+  let name = `${first} ${surname}`;
+  for (let t = 0; t < 20 && used.has(name); t++) {
+    first = pick(rng, p.sex === 'm' ? data.nomes.masculinos : data.nomes.femininos);
+    name = `${first} ${surname}`;
+  }
+  used.add(name);
+  return name;
+}
+
+export interface Person {
+  traits: string[];
+  sex: 'm' | 'f';
+  first: string;
+  name: string;
+}
+
 /** Sorteia nome, sexo e traços de uma pessoa nova (nome sem repetir os de quem já existe). */
-export function rollPerson(rng: RngState, data: GameData, usedNames: Set<string>): { traits: string[]; sex: 'm' | 'f'; name: string } {
+export function rollPerson(rng: RngState, data: GameData, usedNames: Set<string>): Person {
   const sex: 'm' | 'f' = chance(rng, 0.5) ? 'm' : 'f';
   let name = '';
+  let first = '';
   for (let tries = 0; tries < 30; tries++) {
-    const first = pick(rng, sex === 'm' ? data.nomes.masculinos : data.nomes.femininos);
+    first = pick(rng, sex === 'm' ? data.nomes.masculinos : data.nomes.femininos);
     name = `${first} ${pick(rng, data.nomes.sobrenomes)}`;
     if (!usedNames.has(name)) break;
   }
   usedNames.add(name);
-  return { traits: pickTraits(rng, data), sex, name };
+  return { traits: pickTraits(rng, data), sex, first, name };
 }
 
 /** Monta um civil (paixão, perícias, necessidades, posses). Não o coloca em casa nem no estado. */
 export function createCiv(
   state: SimState, data: GameData, rng: RngState,
-  p: { traits: string[]; sex: 'm' | 'f'; name: string; profession: string }, home: number,
+  p: { traits: string[]; sex: 'm' | 'f'; name: string; profession: string }, home: number, family: number,
 ): Civ {
   const cfg = data.config;
   const profession = p.profession;
-  const accepted = data.profissoes.filter((x) => !refuses(data, p.traits, x.id));
+  const accepted = data.profissoes.filter((x) => !refuses(data, p.traits, x.id) && !x.tags.includes('nobre'));
   const passion = chance(rng, cfg.populacao.chancePaixaoIgualProfissao) ? profession : pick(rng, accepted.length ? accepted : data.profissoes).id;
   const skills: Record<string, number> = {};
   for (const prof of data.profissoes) {
@@ -186,7 +291,7 @@ export function createCiv(
   return {
     id: state.nextId++, name: p.name, sex: p.sex, settlement: state.settlements[0]!.id, home, alive: true,
     x: 0, y: 0, profession, passion, traits: p.traits, skills, needs, health: 1,
-    stash: { pao: 2 }, carried: {}, possessions, task: null, lastEvent: {}, flags: {},
+    family, carried: {}, possessions, task: null, lastEvent: {}, flags: {},
     mood: cfg.humor.base + mods.moodBase, memories: [], ties: [],
   };
 }

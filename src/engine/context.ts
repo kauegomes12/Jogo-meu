@@ -5,7 +5,7 @@
 import type { Acao, ReceitaDef } from './data/schema';
 import type { GameData } from './data/load';
 import { restSpot, type BuildingPlan, type LocalMap, type Point } from './local';
-import type { Building, Civ, SimState } from './types';
+import type { Building, Civ, Family, SimState } from './types';
 import type { World } from './world';
 
 /** Modificadores agregados dos traços de um civil. */
@@ -48,7 +48,44 @@ export interface Ctx {
   felled: Set<number>;
   civById: Map<number, Civ>;
   buildingById: Map<number, Building>;
+  familyById: Map<number, Family>;
+  /** Família do senhor da vila. */
+  lordId: number;
   mods: Map<number, Mods>;
+  /** Preço base de cada item (horas de trabalho das receitas + insumos), em moedas. */
+  basePrice: Map<string, number>;
+}
+
+/** Casa de morar (casa comum ou o solar do senhor). */
+export function isHome(b: Building): boolean {
+  return b.kind === 'casa' || b.kind === 'solar';
+}
+
+/**
+ * Preço base: o custo de fazer uma unidade, contando as horas de trabalho (salário-hora)
+ * e o preço base dos insumos. Subprodutos (ex.: cinza) valem pouco.
+ */
+export function computeBasePrices(data: GameData): Map<string, number> {
+  const wage = data.config.dinheiro.salarioHora;
+  const base = new Map<string, number>();
+  for (let pass = 0; pass < 12; pass++) {
+    for (const r of data.receitas) {
+      const out = Object.keys(r.saidas)[0]!;
+      let cost = r.horas * wage;
+      let known = true;
+      for (const [inp, q] of Object.entries(r.entradas)) {
+        const p = base.get(inp);
+        if (p === undefined) known = false;
+        else cost += p * q;
+      }
+      if (!known) continue;
+      const unit = cost / r.saidas[out]!;
+      const cur = base.get(out);
+      if (cur === undefined || unit < cur) base.set(out, unit);
+    }
+  }
+  for (const it of data.itens) base.set(it.id, Math.max(1, Math.round((base.get(it.id) ?? 1) * 100) / 100));
+  return base;
 }
 
 export function computeMods(traits: string[], data: GameData): Mods {
@@ -141,8 +178,13 @@ export function computeMods(traits: string[], data: GameData): Mods {
 export function createContext(state: SimState, data: GameData, world: World, local: LocalMap): Ctx {
   const ctx: Ctx = {
     data, world, local, felled: new Set(state.felled.map((f) => f.i)),
-    civById: new Map(), buildingById: new Map(), mods: new Map(),
+    civById: new Map(), buildingById: new Map(), familyById: new Map(), lordId: 0, mods: new Map(),
+    basePrice: computeBasePrices(data),
   };
+  for (const f of state.families) {
+    ctx.familyById.set(f.id, f);
+    if (f.lord) ctx.lordId = f.id;
+  }
   for (const c of state.civs) {
     ctx.civById.set(c.id, c);
     ctx.mods.set(c.id, computeMods(c.traits, data));

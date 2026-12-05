@@ -159,6 +159,42 @@
     "chancePorDia": 0.35,
     "maxPopulacao": 120
   },
+  "dinheiro": {
+    "salarioHora": 10,
+    "precoMin": 0.5,
+    "precoMax": 2.0,
+    "suavizacaoPreco": 0.25,
+    "taxaFeira": 0.05,
+    "diasEncalhe": 2,
+    "descontoSenhor": 0.3,
+    "reservaSenhor": 4000,
+    "fatorSalario": 0.8,
+    "taxaOficina": 0.15,
+    "diasDespensa": 3,
+    "dinheiroFamilia": [
+      150,
+      300
+    ],
+    "dinheiroPorPessoa": 80,
+    "dinheiroMestre": 500,
+    "dinheiroSenhor": 8000,
+    "diasComidaInicial": 6,
+    "precoCasa": 1500,
+    "aluguelDia": 12,
+    "diasDespejo": 6,
+    "dinheiroForasteiro": [
+      100,
+      2500
+    ],
+    "ofertaMissa": 2,
+    "taxaCurandeiro": 15,
+    "taxaTaverna": 2,
+    "humorPobreza": 6,
+    "humorRiqueza": 6,
+    "talha": 0.02,
+    "isencaoTalhaPorPessoa": 200,
+    "esmolaSenhor": 0.25
+  },
   "conforto": {
     "moveisPorCasa": 3,
     "diasQuebraMovel": 40,

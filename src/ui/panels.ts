@@ -93,7 +93,11 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
   }
   if (c.inspiredUntil !== undefined) flags.push('<div class="flag good">Inspirado: trabalha bem mais rápido</div>');
   const house = state.buildings.find((b) => b.id === c.home);
-  const parts = moodParts(data, mods, c, house?.kind === 'casa' ? (house.comfort ?? 0) : undefined)
+  const fam = state.families.find((f) => f.id === c.family);
+  const s0 = state.settlements[0]!;
+  const famSize = fam ? Math.max(1, fam.members.filter((id) => state.civs.find((o) => o.id === id)?.alive).length) : 1;
+  const wealth = fam && s0.medianWealth > 0 ? fam.money / famSize / s0.medianWealth : undefined;
+  const parts = moodParts(data, mods, c, house && (house.kind === 'casa' || house.kind === 'solar') ? (house.comfort ?? 0) : undefined, wealth)
     .filter((p) => Math.abs(p.value) >= 0.5)
     .sort((a, b) => a.value - b.value)
     .map((p) => `<div class="mp ${p.value < 0 ? 'neg' : 'pos'}"><span>${esc(p.label)}</span><b>${p.value > 0 ? '+' : ''}${Math.round(p.value)}</b></div>`)
@@ -155,8 +159,9 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
     <h3>Posses</h3>
     <div>${possessions}</div>
     ${missing.length ? `<div class="sub" style="color:var(--bad)">${missing.join(' · ')}</div>` : ''}
-    <h3>Em casa</h3>
-    <div>Despensa: ${stockList(data, c.stash)}</div>
+    <h3>Família ${esc(fam?.lord ? 'do senhor' : fam?.name ?? '')}</h3>
+    <div>Dinheiro: <b>${fam?.money ?? 0}</b> moedas${fam?.rent ? ` · aluguel ${fam.rent.perDay}/dia${fam.rent.unpaid ? ` (${fam.rent.unpaid} dias atrasado)` : ''}` : home && home.owner === fam?.id ? ' · casa própria' : ''}</div>
+    <div>Despensa: ${stockList(data, fam?.stock ?? {})}</div>
     <div>Lenha: ${home ? home.fuel.toFixed(1) : '?'} · móveis ${home?.comfort ?? 0}/${data.config.conforto.moveisPorCasa} · mora com ${mates.length ? mates.join(', ') : 'ninguém'}</div>
     <h3>Amigos e rivais</h3>
     ${ties || '<div class="empty">ninguém ainda — laços nascem de conversas</div>'}`;
@@ -178,20 +183,35 @@ export function economyPanel(data: GameData, state: SimState, rows: EconomyRow[]
   const fuel = Object.keys(s.stock).reduce((a, k) => a + (s.stock[k]! * (data.item.get(k)?.combustivel ?? 0)), 0);
   const tFood = s.targets['cat:comida'] ?? 0;
   const tFuel = s.targets['cat:combustivel'] ?? 0;
+  const lord = state.families.find((f) => f.lord);
+  const fams = state.families.filter((f) => !f.gone && !f.lord && f.members.length > 0).sort((a, b) => b.money - a.money);
+  const total = state.families.reduce((a, f) => a + f.money, 0);
+  const richest = fams.slice(0, 3).map((f) => `${esc(f.name)} ${f.money}`).join(', ');
+  const ownedByLord = (item: string) => (s.lots[item] ?? []).reduce((a, l) => a + (l.f === lord?.id ? l.q : 0), 0);
   let html = `
-    <div class="row"><span>Comida (em refeições)</span><b>${Math.round(food * 2)} / meta ${Math.round(tFood * 2)}</b></div>
-    <div class="row"><span>Lenha (valor de queima)</span><b>${Math.round(fuel)} / meta ${Math.round(tFuel)}</b></div>
-    <p class="sub">A meta sobe no verão e no outono para o vilarejo estocar para o inverno.</p>
-    <table><thead><tr><th>Item</th><th class="num">Estoque</th><th class="num">Meta</th><th>Falta</th><th>Situação</th></tr></thead><tbody>`;
+    <h3>Dinheiro</h3>
+    <div class="row"><span>Moedas no vilarejo</span><b>${total}</b></div>
+    <div class="row"><span>Cofre do senhor</span><b>${lord?.money ?? 0}</b></div>
+    <div class="row"><span>Família do meio (por pessoa)</span><b>${s.medianWealth}</b></div>
+    <div class="row"><span>Famílias quase sem dinheiro</span><b>${fams.filter((f) => f.money < 20).length} de ${fams.length}</b></div>
+    <div class="row"><span>Mais ricas</span><b>${richest || '—'}</b></div>
+    <p class="sub">Cada família vende o que produz na feira. O senhor cobra uma taxa de cada venda e a talha sobre o dinheiro parado, compra o que encalha e dá esmola aos mais pobres.</p>
+    <h3>Feira</h3>
+    <div class="row"><span>Comida à venda (em refeições)</span><b>${Math.round(food * 2)} / meta ${Math.round(tFood * 2)}</b></div>
+    <div class="row"><span>Lenha à venda (valor de queima)</span><b>${Math.round(fuel)} / meta ${Math.round(tFuel)}</b></div>
+    <p class="sub">A meta sobe no verão e no outono para o vilarejo estocar para o inverno. O preço sobe quando falta e cai quando sobra.</p>
+    <table><thead><tr><th>Item</th><th class="num" title="À venda (quanto disso é do senhor)">À venda</th><th class="num">Preço</th><th class="num">Meta</th><th>Falta</th><th>Situação</th></tr></thead><tbody>`;
   for (const [label, cats] of GROUPS) {
-    html += `<tr class="group"><td colspan="5">${label}</td></tr>`;
+    html += `<tr class="group"><td colspan="6">${label}</td></tr>`;
     for (const it of data.itens.filter((i) => cats.includes(i.categoria))) {
       const r = byItem.get(it.id);
       if (!r) continue;
       const food = it.categoria === 'comida';
       const status = r.status === 'ok' ? '' : r.status === 'em produção' ? `${r.workers} produzindo` : r.status;
       const alert = isBlocked(r);
-      html += `<tr><td><img class="icon" src="${itemIconUrl(it.id)}" alt="" />${esc(it.nome)}</td><td class="num">${r.stock}</td><td class="num">${food ? '—' : r.target}</td>
+      const lordQ = ownedByLord(it.id);
+      const price = s.prices[it.id] ?? 0;
+      html += `<tr><td><img class="icon" src="${itemIconUrl(it.id)}" alt="" />${esc(it.nome)}</td><td class="num" title="${lordQ} do senhor">${r.stock}${lordQ > 0 && lordQ < r.stock ? `<span class="sub"> (${lordQ})</span>` : ''}</td><td class="num">${price < 10 ? price.toFixed(1) : Math.round(price)}</td><td class="num">${food ? '—' : r.target}</td>
         <td><span class="short"><i style="width:${Math.round(r.shortage * 100)}%"></i></span></td>
         <td class="status ${alert ? 'alert' : ''}">${esc(status)}</td></tr>`;
     }

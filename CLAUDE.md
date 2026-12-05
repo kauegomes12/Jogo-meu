@@ -44,7 +44,10 @@ Jogo de estratégia/simulação em tempo real, com pausa e controle de velocidad
 
 4. **Estado é dado puro.** O estado do mundo é serializável (sem classes com comportamento, sem closures). Isso dá snapshot para a UI, hash para testes e, no futuro, save/load. Sistemas são funções aplicadas em ordem fixa a cada tick.
 
-5. **Economia genérica de receitas.** Todo bem é produzido por um NPC a partir de uma receita (`data/receitas.json`): entradas → saídas, numa profissão, num local do terreno ou numa oficina. O armazém comunitário tem metas de estoque calculadas a partir das necessidades das pessoas; o déficit de um produto vira demanda pelos seus insumos (demanda derivada). O carregador recusa itens que ninguém produz.
+5. **Economia genérica de receitas, com dono e dinheiro.** Todo bem é produzido por um NPC a partir de uma receita (`data/receitas.json`): entradas → saídas, numa profissão, num local do terreno ou numa oficina. O carregador recusa itens que ninguém produz.
+   - **Tudo tem dono.** Cada família tem um bolso (moedas inteiras) e a despensa da casa. O que se produz é vendido na **feira** em lotes com dono; quem compra paga ao dono. O armazém é do senhor da vila.
+   - **Moedas são conservadas:** só mudam de bolso (`transfer`, `buy`). Só entram com forasteiros (`moneyIn`) e só saem com quem vai embora (`moneyOut`); um teste confere isso.
+   - **Preço pela falta:** as metas de estoque da feira vêm das necessidades das pessoas; o déficit de um produto vira demanda pelos seus insumos (demanda derivada). O preço vai do mínimo (sobrando) ao máximo (faltando), sobre um preço base calculado das horas de trabalho das receitas.
 
 6. **Data-driven.** Traços, defeitos, profissões, recursos, políticas, culturas e balanceamento ficam em `data/*.json`.
    - O **código define o vocabulário** (tipos de efeito, ações possíveis); os **dados fazem as combinações**. Um defeito novo que usa efeitos existentes é só uma entrada de JSON. Um tipo de efeito novo é código uma vez, reutilizável por qualquer traço depois.
@@ -75,6 +78,7 @@ src/engine/    motor puro: rng, noise, world (terreno do mundo), site (local do 
                local (mapa de perto: chão, construções, móveis), path (A*), init (fundação),
                sim (tick), needs, mood (humor, lembranças, crises), health (doenças),
                population (forasteiros), social (conversas, laços), community (taverna, capela, móveis),
+               family (famílias, aluguel, despejo, talha, esmola), market (feira, preços, compra e venda),
                ai (utilidade), exec (tarefas), economy (metas e receitas),
                data/ (schemas)
 src/text/      formatação de textos do log (pura; usada pela UI e pelas ferramentas)

@@ -168,7 +168,16 @@ export class VillageView {
   buildingName(state: SimState, plan: number): string {
     const p = this.local?.plans[plan];
     if (!p) return '';
-    if (p.kind === 'armazem') return 'Armazém comunitário';
+    const fam = (id: number | undefined) => state.families.find((f) => f.id === id);
+    const ownerOf = (b: { owner?: number } | undefined) => {
+      const f = fam(b?.owner);
+      return !f ? '' : f.lord ? ' · do senhor' : ` · dos ${f.name}`;
+    };
+    if (p.kind === 'armazem') return 'Feira e armazém do senhor';
+    if (p.kind === 'solar') {
+      const lord = state.families.find((f) => f.lord);
+      return `Solar do senhor${lord ? ` · ${lord.money} moedas` : ''}`;
+    }
     if (p.kind === 'taverna') {
       const b = state.buildings.find((x) => x.plan === plan);
       const n = b ? state.civs.filter((c) => c.alive && c.task?.action === 'lazer' && c.task.target === b.id).length : 0;
@@ -180,13 +189,15 @@ export class VillageView {
     }
     if (p.kind === 'oficina') {
       const prof = this.data.profissao.get(p.profession ?? '');
-      return prof?.oficina ?? `Oficina (${prof?.nome ?? '?'})`;
+      const b = state.buildings.find((x) => x.plan === plan);
+      return (prof?.oficina ?? `Oficina (${prof?.nome ?? '?'})`) + ownerOf(b);
     }
     const b = state.buildings.find((x) => x.plan === plan);
     const first = b?.residents.map((id) => state.civs.find((c) => c.id === id)).find((c) => c);
-    if (!first) return 'Casa vazia';
-    const surname = first.name.split(' ').slice(-1)[0];
-    return `Casa dos ${surname} · móveis ${b?.comfort ?? 0}/${this.data.config.conforto.moveisPorCasa}`;
+    if (!first) return `Casa vazia${ownerOf(b)} · à venda ou para alugar`;
+    const f = fam(first.family);
+    const rent = f?.rent ? ' · de aluguel' : '';
+    return `Casa dos ${f?.name ?? '?'}${rent} · móveis ${b?.comfort ?? 0}/${this.data.config.conforto.moveisPorCasa}`;
   }
 
   private lookFor(c: Civ): Look {
@@ -238,7 +249,7 @@ export class VillageView {
     // Fogo nas lareiras das casas com lenha.
     const now = performance.now();
     for (const b of state.buildings) {
-      if (b.kind !== 'casa' || b.fuel <= 0) continue;
+      if ((b.kind !== 'casa' && b.kind !== 'solar') || b.fuel <= 0) continue;
       const p = m.plans[b.plan];
       const f = p?.furniture.find((q) => q.k === 'lareira');
       if (!f || f.x < x0 || f.x > x1 || f.y < y0 || f.y > y1) continue;
@@ -437,7 +448,7 @@ export class VillageView {
     for (const b of state.buildings) {
       const p = m.plans[b.plan];
       if (!p) continue;
-      const lit = b.kind !== 'casa' ? false : b.fuel > 0 || b.residents.length > 0;
+      const lit = (b.kind !== 'casa' && b.kind !== 'solar') ? false : b.fuel > 0 || b.residents.length > 0;
       if (!lit) continue;
       const cx = ox + (p.x + p.w / 2) * tp;
       const cy = oy + (p.y + p.h / 2) * tp;
@@ -454,7 +465,7 @@ export class VillageView {
     // Um toque quente sobre as casas aquecidas.
     g.globalCompositeOperation = 'lighter';
     for (const b of state.buildings) {
-      if (b.kind !== 'casa' || b.fuel <= 0) continue;
+      if ((b.kind !== 'casa' && b.kind !== 'solar') || b.fuel <= 0) continue;
       const p = m.plans[b.plan];
       if (!p) continue;
       g.fillStyle = `rgba(90,50,10,${0.25 * a})`;

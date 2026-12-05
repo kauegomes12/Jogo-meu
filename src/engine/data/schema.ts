@@ -17,7 +17,7 @@ export const ACOES = [
   'dormir', 'comer', 'aquecer', 'lavar', 'beber', 'abastecer_casa', 'buscar_posse',
   'trabalhar', 'bico', 'acumular', 'roubar', 'dividir', 'ocioso', 'ficar_em_casa', 'bebedeira',
   'beber_agua', 'tratar', 'repousar', 'greve', 'isolar', 'brigar', 'comilanca', 'ir_embora',
-  'lazer', 'rezar', 'celebrar', 'mobiliar',
+  'lazer', 'rezar', 'celebrar', 'mobiliar', 'comprar',
 ] as const;
 /** Como cada necessidade é satisfeita (cada uma tem lógica própria no código). */
 export const SATISFACOES = ['comer', 'dormir', 'aquecer', 'lavar', 'beber', 'agua', 'lazer', 'companhia', 'fe'] as const;
@@ -34,6 +34,7 @@ export const LEMBRANCAS_DO_CODIGO = [
   'foi_embora_casa', 'dormiu_chao', 'casa_fria', 'recebeu_ajuda', 'ajudou', 'bebeu', 'trabalho_paixao',
   'tiraram_oficio', 'apanhou', 'brigou', 'desabafou', 'foi_tratado', 'curou_alguem', 'chegou_vila', 'inspirado',
   'boa_conversa', 'conversa_amigo', 'discussao', 'amigo_morreu', 'noite_taverna', 'missa', 'missa_com_velas',
+  'sem_salario', 'pediu_esmola', 'casa_propria',
 ] as const;
 
 export type Local = (typeof LOCAIS)[number];
@@ -339,6 +340,53 @@ export const ConfigSchema = z.object({
     ganhoLazerTaverna: z.number().nonnegative(),
     /** Cerveja extra que o armazém guarda para a taverna. */
     cervejaTavernaPorPessoaDia: z.number().nonnegative(),
+  }),
+  dinheiro: z.object({
+    /** Valor de uma hora de trabalho: o preço base de cada item sai das receitas com ele. */
+    salarioHora: z.number().positive(),
+    /** O preço da feira vai de precoMin × base (sobrando) a precoMax × base (faltando tudo). */
+    precoMin: z.number().positive(),
+    precoMax: z.number().positive(),
+    /** Fração do caminho até o preço novo a cada recálculo (suaviza). */
+    suavizacaoPreco: z.number().min(0).max(1),
+    /** Parte de cada venda na feira que vai para o senhor. */
+    taxaFeira: z.number().min(0).max(1),
+    /** O senhor compra mercadoria encalhada há tantos dias, com este desconto sobre o preço. */
+    diasEncalhe: z.number().positive(),
+    descontoSenhor: z.number().min(0).max(1),
+    /** Acima desta reserva o senhor compra também o que sobra na feira (faz o dinheiro circular). */
+    reservaSenhor: z.number().nonnegative(),
+    /** Fração do salário-hora que o mestre paga por hora de trabalho ao empregado (por lote). */
+    fatorSalario: z.number().min(0).max(1),
+    /** Quem trabalha por conta própria na oficina de outra família paga ao dono esta fração do valor das horas. */
+    taxaOficina: z.number().min(0).max(1),
+    /** Dias de comida que a família tenta ter em casa. */
+    diasDespensa: z.number().positive(),
+    /** Dinheiro inicial: por família (mín., máx.), por pessoa, a mais para mestres de oficina, e o senhor. */
+    dinheiroFamilia: z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]),
+    dinheiroPorPessoa: z.number().int().nonnegative(),
+    dinheiroMestre: z.number().int().nonnegative(),
+    dinheiroSenhor: z.number().int().nonnegative(),
+    /** Comida inicial em casa, em dias por pessoa (o resto fica no armazém do senhor). */
+    diasComidaInicial: z.number().nonnegative(),
+    /** Casas: preço de compra, aluguel por dia e dias sem pagar até o despejo. */
+    precoCasa: z.number().int().positive(),
+    aluguelDia: z.number().int().positive(),
+    diasDespejo: z.number().int().positive(),
+    /** Dinheiro com que um forasteiro chega (mín., máx.). */
+    dinheiroForasteiro: z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]),
+    /** Serviços: oferta na missa, cobrança do curandeiro (além do remédio) e da taverna (além da cerveja). */
+    ofertaMissa: z.number().int().nonnegative(),
+    taxaCurandeiro: z.number().int().nonnegative(),
+    taxaTaverna: z.number().int().nonnegative(),
+    /** Talha: parte por dia do dinheiro de cada família acima da isenção (por pessoa) que vai para o senhor. */
+    talha: z.number().min(0).max(1),
+    isencaoTalhaPorPessoa: z.number().nonnegative(),
+    /** Fração por dia do que passa da reserva do senhor que ele dá de esmola às famílias pobres. */
+    esmolaSenhor: z.number().min(0).max(1),
+    /** Humor por pobreza/riqueza: pontos quando a família tem metade / o dobro da do meio. */
+    humorPobreza: z.number().nonnegative(),
+    humorRiqueza: z.number().nonnegative(),
   }),
   conforto: z.object({
     moveisPorCasa: z.number().int().nonnegative(),

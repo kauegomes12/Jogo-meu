@@ -31,9 +31,9 @@ describe('simulação', () => {
     expect(hashState(createSimulation('a').state)).not.toBe(hashState(createSimulation('b').state));
   });
 
-  it('cria ~100 civis com profissão, traços e casa', () => {
+  it('cria ~100 civis (mais o senhor) com profissão, traços e casa', () => {
     const { state, ctx } = createSimulation('pop');
-    expect(state.civs).toHaveLength(ctx.data.config.populacao.inicial);
+    expect(state.civs).toHaveLength(ctx.data.config.populacao.inicial + 1);
     for (const c of state.civs) {
       expect(ctx.data.profissao.has(c.profession)).toBe(true);
       expect(c.traits.filter((t) => ctx.data.traco.get(t)?.categoria === 'defeito')).toHaveLength(1);

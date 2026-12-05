@@ -17,7 +17,7 @@
   { "id": "moer_trigo", "profissao": "moleiro", "entradas": { "trigo": 8 }, "saidas": { "farinha": 8 }, "horas": 1.2 },
   { "id": "assar_pao", "profissao": "padeiro", "entradas": { "farinha": 4, "tora": 1 }, "saidas": { "pao": 10, "cinza": 1 }, "horas": 2.8 },
   { "id": "abater", "profissao": "acougueiro", "entradas": { "caca": 1 }, "saidas": { "carne": 5, "gordura": 1 }, "horas": 2.2 },
-  { "id": "fermentar", "profissao": "cervejeiro", "entradas": { "cevada": 4 }, "saidas": { "cerveja": 6 }, "horas": 3.6 },
+  { "id": "fermentar", "profissao": "cervejeiro", "entradas": { "cevada": 4 }, "saidas": { "cerveja": 8 }, "horas": 3.6 },
   { "id": "serrar", "profissao": "serrador", "entradas": { "tora": 2 }, "saidas": { "tabua": 3 }, "horas": 2.8 },
   { "id": "fazer_cabo", "profissao": "carpinteiro", "entradas": { "tabua": 1 }, "saidas": { "cabo": 2 }, "horas": 2.2 },
   { "id": "fazer_movel", "profissao": "carpinteiro", "entradas": { "tabua": 2 }, "saidas": { "movel": 1 }, "horas": 4 },

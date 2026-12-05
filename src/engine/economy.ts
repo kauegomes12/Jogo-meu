@@ -3,7 +3,8 @@
  * demanda derivada pelas cadeias de receitas e escolha de trabalho.
  */
 import { coldAhead, seasonOf } from './calendar';
-import { modsOf, refusingTrait, type Ctx, type Mods } from './context';
+import { isHome, modsOf, refusingTrait, type Ctx, type Mods } from './context';
+import { updatePrices } from './market';
 import type { ReceitaDef } from './data/schema';
 import { foodValue, fuelValue, get } from './stock';
 import type { Civ, Settlement, SimState } from './types';
@@ -104,7 +105,7 @@ export function recomputeTargets(state: SimState, ctx: Ctx, s: Settlement): void
   }
   // Taverna: cerveja a mais para as noitadas. Capela: velas para as missas. Casas: móveis que faltam.
   addT('cerveja', data.config.social.cervejaTavernaPorPessoaDia * civs.length * eco.diasReservaConsumo);
-  const houseList = state.buildings.filter((b) => b.kind === 'casa' && b.settlement === s.id && b.residents.length > 0);
+  const houseList = state.buildings.filter((b) => isHome(b) && b.settlement === s.id && b.residents.length > 0);
   for (const it of data.itens) {
     if (it.categoria === 'culto') addT(it.id, 2 * data.config.fe.horasMissa.length * eco.diasReservaConsumo);
     if (it.categoria === 'mobilia') {
@@ -115,7 +116,7 @@ export function recomputeTargets(state: SimState, ctx: Ctx, s: Settlement): void
   const foodTarget = foodPerDay * (eco.diasReservaComida + eco.diasReservaInverno * winterReserveFactor(state, ctx));
   targets[CAT_FOOD] = foodTarget;
 
-  const houses = state.buildings.filter((b) => b.kind === 'casa' && b.settlement === s.id).length;
+  const houses = state.buildings.filter((b) => isHome(b) && b.settlement === s.id && b.residents.length > 0).length;
   const fuelTarget =
     houses * data.config.clima.combustivelCasaPorDia * Math.max(0.15, coldAhead(state.tick, data.config)) *
     eco.diasReservaCombustivel;
@@ -189,6 +190,7 @@ export function recomputeTargets(state: SimState, ctx: Ctx, s: Settlement): void
     if (c.task?.recipe) workers[c.task.recipe] = (workers[c.task.recipe] ?? 0) + 1;
   }
   s.workers = workers;
+  updatePrices(ctx, s);
 }
 
 export function seasonMult(ctx: Ctx, state: SimState, r: ReceitaDef): number {
@@ -230,6 +232,8 @@ export function chooseRecipe(state: SimState, ctx: Ctx, s: Settlement, professio
 /** Bico: trabalho temporário em outro ofício que o civil aceita fazer. */
 export function chooseOddJob(state: SimState, ctx: Ctx, s: Settlement, civ: Civ): WorkChoice | undefined {
   const limiar = ctx.data.config.trabalho.limiarBico;
+  // O senhor não trabalha.
+  if (ctx.data.profissao.get(civ.profession)?.tags.includes('nobre')) return undefined;
   let best: { recipe: ReceitaDef; score: number } | undefined;
   for (const p of ctx.data.profissoes) {
     if (p.id === civ.profession || refusingTrait(ctx, civ, p.id)) continue;

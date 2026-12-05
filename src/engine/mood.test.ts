@@ -63,7 +63,7 @@ describe('humor, crises e doenças', () => {
     const sim = createSimulation('forasteiro');
     const n = sim.state.civs.length;
     const tpd = sim.ctx.data.config.tempo.ticksPorDia;
-    for (let d = 0; d < 12; d++) {
+    for (let d = 0; d < 20 && sim.state.civs.length === n; d++) {
       // Condições boas garantidas: todos contentes e comida sobrando.
       for (const c of sim.state.civs) c.mood = 90;
       sim.state.settlements[0]!.stock.pao = 3000;
@@ -72,5 +72,10 @@ describe('humor, crises e doenças', () => {
     expect(sim.state.civs.length).toBeGreaterThan(n);
     const newcomer = sim.state.civs[sim.state.civs.length - 1]!;
     expect(sim.ctx.buildingById.get(newcomer.home)!.residents).toContain(newcomer.id);
+    // Chega com dinheiro, numa casa que estava vazia, comprada ou alugada.
+    const fam = sim.ctx.familyById.get(newcomer.family)!;
+    expect(fam.members).toEqual([newcomer.id]);
+    expect(sim.state.moneyIn).toBeGreaterThan(0);
+    expect(sim.state.events.some((e) => (e.type === 'casa_comprada' || e.type === 'casa_alugada') && e.actors[0] === newcomer.id)).toBe(true);
   });
 });

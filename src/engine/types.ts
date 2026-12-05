@@ -28,12 +28,12 @@ export type Op =
   | { t: 'deposit' }
   | { t: 'takeInputs'; recipe: string; batches: number }
   | { t: 'produce'; recipe: string; site?: number }
-  | { t: 'eat'; from: 'stash' | 'store' }
+  | { t: 'eat'; from: 'home' | 'store' }
   | { t: 'wash' }
-  | { t: 'fetch'; item: string; units: number }
-  | { t: 'drink'; from: 'stash' | 'store'; units: number }
+  | { t: 'fetch'; item: string; units: number; gift?: boolean }
+  | { t: 'drink'; from: 'home' | 'store'; units: number }
   | { t: 'fuelHouse' }
-  | { t: 'getPossession'; item: string }
+  | { t: 'getPossession'; item: string; gift?: boolean }
   | { t: 'hoard' }
   | { t: 'steal'; victim: number }
   | { t: 'pilfer' }
@@ -47,7 +47,8 @@ export type Op =
   | { t: 'tavern' }
   | { t: 'startMass' }
   | { t: 'pray' }
-  | { t: 'furnish' };
+  | { t: 'furnish' }
+  | { t: 'shop' };
 
 /** Uma lembrança que pesa no humor até `until`. `n` = quantas vezes se somou. */
 export interface Memory {
@@ -63,6 +64,8 @@ export interface Task {
   i: number;
   recipe?: string;
   target?: number;
+  /** Família que paga os insumos e é dona do que se produz (o mestre da oficina, ou a própria). */
+  payer?: number;
 }
 
 export interface Civ {
@@ -82,8 +85,11 @@ export interface Civ {
   skills: Record<string, number>;
   needs: Record<string, number>;
   health: number;
-  stash: Stock;
+  /** Família (quem mora junto, um bolso e um estoque). */
+  family: number;
   carried: Stock;
+  /** Família dona do que se carrega (o patrão, numa tarefa de oficina). Sem valor = a própria. */
+  carriedFor?: number;
   possessions: Possession[];
   task: Task | null;
   /** Último tick em que cada tipo de evento pessoal foi emitido (para não inundar o log). */
@@ -109,7 +115,7 @@ export interface Tie {
   v: number;
 }
 
-export type BuildingKind = 'armazem' | 'casa' | 'oficina' | 'taverna' | 'capela';
+export type BuildingKind = 'armazem' | 'casa' | 'oficina' | 'taverna' | 'capela' | 'solar';
 
 export interface Building {
   id: number;
@@ -121,10 +127,36 @@ export interface Building {
   residents: number[];
   fuel: number;
   ash: number;
+  /** Família dona (casa, oficina, taverna, armazém). Sem dono = de todos (capela). */
+  owner?: number;
   /** Móveis da casa (conforto). */
   comfort?: number;
   /** Capela: missa em andamento até este tick, com ou sem velas. */
   mass?: { until: number; priest: number; candles: boolean; n: number };
+}
+
+/** Família: um bolso (moedas inteiras) e o estoque guardado em casa. */
+export interface Family {
+  id: number;
+  /** Sobrenome. */
+  name: string;
+  members: number[];
+  house: number;
+  money: number;
+  stock: Stock;
+  /** A família do senhor da vila. */
+  lord?: boolean;
+  /** Mora de aluguel: dono, valor por dia e dias sem pagar. */
+  rent?: { landlord: number; perDay: number; unpaid: number };
+  /** Acabou (morreram todos ou foram embora). */
+  gone?: boolean;
+}
+
+/** Mercadoria à venda na feira: dono, quantidade e quando chegou. */
+export interface Lot {
+  f: number;
+  q: number;
+  t: number;
 }
 
 export interface Settlement {
@@ -133,9 +165,16 @@ export interface Settlement {
   x: number;
   y: number;
   storehouse: number;
+  /** Tudo o que está à venda na feira, somado por item (inclui o armazém do senhor). */
   stock: Stock;
   /** Unidades de bens duráveis feitas por perfeccionistas (duram mais). */
   premium: Stock;
+  /** Mercadoria à venda na feira, por item (a soma das quantidades é `stock`). */
+  lots: Record<string, Lot[]>;
+  /** Preço da feira por item, em moedas. */
+  prices: Record<string, number>;
+  /** Moedas por pessoa da família do meio (para pobreza e riqueza). */
+  medianWealth: number;
   /** Meta de estoque por item (recalculada periodicamente). */
   targets: Stock;
   /** Falta relativa por item, 0..1. */
@@ -164,7 +203,7 @@ export interface CommandRecord {
 }
 
 export interface SimState {
-  version: 4;
+  version: 5;
   seed: string;
   tick: number;
   rng: RngState;
@@ -172,6 +211,10 @@ export interface SimState {
   settlements: Settlement[];
   buildings: Building[];
   civs: Civ[];
+  families: Family[];
+  /** Moedas que entraram (forasteiros) e saíram (quem foi embora) do vilarejo. */
+  moneyIn: number;
+  moneyOut: number;
   /** Últimos eventos (janela limitada). */
   events: SimEvent[];
   eventCount: number;

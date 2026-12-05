@@ -1,17 +1,19 @@
-/** Gente que chega: forasteiros vêm morar num vilarejo que vai bem (humor alto, comida sobrando, casa vaga). */
+/** Gente que chega: forasteiros vêm morar num vilarejo que vai bem (humor alto, comida sobrando) se há casa vazia. */
 import { computeMods, type Ctx } from './context';
 import { dailyConsumption } from './economy';
 import { emit } from './events';
 import { createCiv, rollPerson } from './init';
 import { remember } from './mood';
-import { chance, pick } from './rng';
+import { effectiveOwner, emptyHouses, familyLabel, newFamily } from './family';
+import { transfer } from './market';
+import { chance, nextInt, pick } from './rng';
 import { foodValue } from './stock';
 import type { Settlement, SimState } from './types';
 
 /** O ofício mais em falta (falta do produto dividida por quem já trabalha nele) que a pessoa aceita. */
 function neededProfession(state: SimState, ctx: Ctx, s: Settlement, traits: string[]): string {
   const refused = computeMods(traits, ctx.data).refuse;
-  const accepted = ctx.data.profissoes.filter((p) => !p.tags.some((tag) => refused.includes(tag)));
+  const accepted = ctx.data.profissoes.filter((p) => !p.tags.includes('nobre') && !p.tags.some((tag) => refused.includes(tag)));
   let best: { id: string; score: number } | undefined;
   for (const p of accepted) {
     let sh = 0;
@@ -37,22 +39,42 @@ export function checkImmigration(state: SimState, ctx: Ctx): void {
     const perDay = civs.reduce((a, c) => a + dailyConsumption(ctx, c, 'fome'), 0);
     const foodDays = foodValue(s.stock, data) / Math.max(0.01, perDay);
     if (avgMood < im.humorMedioMin || foodDays < im.diasComidaMin) continue;
-    const houses = state.buildings
-      .filter((b) => b.kind === 'casa' && b.settlement === s.id)
-      .sort((a, b) => a.residents.length - b.residents.length || a.id - b.id);
-    const house = houses[0];
-    if (!house || house.residents.length >= cfg.populacao.moradoresPorCasa[1]) continue;
     if (!chance(state.rng, im.chancePorDia)) continue;
+    // Só vem quem tem onde morar: compra a casa vazia (se tiver dinheiro) ou aluga do dono.
+    const house = emptyHouses(state, s.id)[0];
+    if (!house) {
+      const last = s.lastShortageEvent.casas;
+      if (last === undefined || state.tick - last >= tpd * 5) {
+        s.lastShortageEvent.casas = state.tick;
+        emit(state, 'faltam_casas', []);
+      }
+      continue;
+    }
 
+    const d = cfg.dinheiro;
     const person = rollPerson(state.rng, data, new Set(state.civs.map((c) => c.name)));
     const profession = neededProfession(state, ctx, s, person.traits);
-    const civ = createCiv(state, data, state.rng, { ...person, profession }, house.id);
+    const money = nextInt(state.rng, d.dinheiroForasteiro[0], d.dinheiroForasteiro[1]);
+    state.moneyIn += money;
+    const fam = newFamily(state, ctx, person.name.slice(person.first.length + 1), house.id, money);
+    const civ = createCiv(state, data, state.rng, { ...person, profession }, house.id, fam.id);
+    fam.members.push(civ.id);
     civ.x = ctx.local.exit.x + 0.5;
     civ.y = ctx.local.exit.y + 0.5;
     state.civs.push(civ);
     house.residents.push(civ.id);
     ctx.civById.set(civ.id, civ);
     ctx.mods.set(civ.id, computeMods(civ.traits, data));
+    const owner = effectiveOwner(ctx, house.owner);
+    if (money >= d.precoCasa + d.aluguelDia * 10) {
+      transfer(fam, owner, d.precoCasa);
+      house.owner = fam.id;
+      emit(state, 'casa_comprada', [civ.id], { familia: fam.name, valor: d.precoCasa, dono: familyLabel(owner) });
+      remember(state, ctx, civ, 'casa_propria');
+    } else {
+      fam.rent = { landlord: owner.id, perDay: d.aluguelDia, unpaid: 0 };
+      emit(state, 'casa_alugada', [civ.id], { valor: d.aluguelDia, dono: familyLabel(owner) });
+    }
     remember(state, ctx, civ, 'chegou_vila');
     emit(state, 'forasteiro', [civ.id], { profissao: profession });
   }
