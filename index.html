@@ -2,7 +2,10 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#26292c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Vilarejo</title>
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
@@ -10,6 +13,7 @@
     <header id="topbar">
       <div class="brand">Vilarejo <span id="village-name"></span></div>
       <div id="clock">—</div>
+      <button id="menu-btn" aria-label="Menu" title="Seed e novo mundo">☰</button>
       <div class="speed" role="group" aria-label="Velocidade">
         <button data-speed="0" title="Pausar (espaço)">⏸</button>
         <button data-speed="1" title="1x (tecla 1)">1x</button>
@@ -28,10 +32,12 @@
         <canvas id="world"></canvas>
         <div id="alerts"></div>
         <button id="view-toggle">Mapa do mundo (M)</button>
+        <button id="center-btn" title="Centralizar na feira (C)" aria-label="Centralizar">◎</button>
         <div id="map-hint"></div>
         <div id="tile-info"></div>
       </section>
       <aside id="side">
+        <button class="sheet-close" aria-label="Fechar">▾ fechar</button>
         <nav class="tabs">
           <button data-tab="pessoa" class="active">Pessoa</button>
           <button data-tab="economia">Economia</button>
@@ -44,6 +50,7 @@
         <div id="tab-gente" class="tab"></div>
       </aside>
       <section id="log-area">
+        <button class="sheet-close" aria-label="Fechar">▾ fechar</button>
         <div class="log-controls">
           <strong>Acontecimentos</strong>
           <label>mostrar
@@ -58,6 +65,13 @@
         <ol id="log"></ol>
       </section>
     </main>
+    <nav id="mobile-nav" aria-label="Painéis">
+      <button data-sheet="diario">Diário</button>
+      <button data-sheet="pessoa">Pessoa</button>
+      <button data-sheet="economia">Economia</button>
+      <button data-sheet="senhor">Senhor</button>
+      <button data-sheet="gente">Gente</button>
+    </nav>
     <script type="module" src="/src/ui/main.ts"></script>
   </body>
 </html>

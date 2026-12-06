@@ -9,6 +9,7 @@ import { itemIconUrl, portraitUrl } from './art';
 import { WorldView } from './map';
 import { civLink, economyPanel, esc, lordPanel, personBody, personHeader, peopleList } from './panels';
 import { VillageView } from './village';
+import { isMobile, onMobileChange } from './screen';
 
 const data = defaultGameData();
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -57,6 +58,11 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   if (first) {
     const p = village.storeSpot(state);
     if (p) village.centerOn(p.x, p.y);
+    // No celular começa mais de longe, para caber mais da vila na tela.
+    if (isMobile()) {
+      village.cam.zoom = 1.5;
+      setTimeout(() => $('#map-hint').classList.add('gone'), 8000);
+    }
     const s = state.settlements[0]!;
     worldView.centerOn(s.x + 0.5, s.y + 0.5);
   }
@@ -87,10 +93,11 @@ function setView(v: 'vila' | 'mundo'): void {
   view = v;
   $('#map').style.display = v === 'vila' ? 'block' : 'none';
   $('#world').style.display = v === 'mundo' ? 'block' : 'none';
-  $('#view-toggle').textContent = v === 'vila' ? 'Mapa do mundo (M)' : 'Voltar à vila (M)';
+  const m = isMobile();
+  $('#view-toggle').textContent = v === 'vila' ? (m ? 'Mundo' : 'Mapa do mundo (M)') : (m ? 'Vila' : 'Voltar à vila (M)');
   $('#map-hint').textContent = v === 'vila'
-    ? 'Arraste para mover · roda para zoom · clique numa pessoa · C centraliza · M mapa do mundo'
-    : 'Mapa do mundo: o quadrado amarelo é a região do vilarejo · M volta';
+    ? (m ? 'Arraste · pinça para zoom · toque numa pessoa ou lugar' : 'Arraste para mover · roda para zoom · clique numa pessoa · C centraliza · M mapa do mundo')
+    : (m ? 'O quadrado amarelo é a região do vilarejo' : 'Mapa do mundo: o quadrado amarelo é a região do vilarejo · M volta');
   village.resize();
   worldView.resize();
 }
@@ -106,7 +113,7 @@ function eventHtml(ev: SimEvent): string {
     const civ = state?.civs.find((c) => c.id === id);
     if (civ) html = html.replace(esc(civ.name), civLink(civ));
   }
-  return `<span class="t">${esc(formatTime(data, ev.tick))}</span>${html}`;
+  return `<span class="t">${esc(isMobile() ? shortTime(ev.tick) : formatTime(data, ev.tick))}</span>${html}`;
 }
 
 function passesFilter(ev: SimEvent): boolean {
@@ -222,13 +229,21 @@ function renderAlerts(): void {
   const key = alerts.map((a) => a.text).join('|');
   if (key === alertsKey) return;
   alertsKey = key;
+  // No celular só os dois primeiros ficam à vista; "+N" mostra o resto.
+  const extra = Math.max(0, alerts.length - 2);
   $('#alerts').innerHTML = alerts
-    .map((a, i) => `<div class="alert ${a.level}" data-alert="${i}" title="Clique para ver">${esc(a.text)}</div>`)
-    .join('');
+    .map((a, i) => `<div class="alert ${a.level}${i >= 2 ? ' extra' : ''}" data-alert="${i}" title="Clique para ver">${esc(a.text)}</div>`)
+    .join('') + (extra > 0 ? `<div class="alert-more">${$('#alerts').classList.contains('open') ? 'menos' : `+${extra} ${extra === 1 ? 'alerta' : 'alertas'}`}</div>` : '');
   ($('#alerts') as HTMLElement & { _alerts?: Alert[] })._alerts = alerts;
 }
 
 $('#alerts').addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('.alert-more')) {
+    $('#alerts').classList.toggle('open');
+    alertsKey = '';
+    renderAlerts();
+    return;
+  }
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-alert]');
   const alerts = ($('#alerts') as HTMLElement & { _alerts?: Alert[] })._alerts;
   if (!el || !alerts) return;
@@ -255,13 +270,14 @@ function select(id: number | undefined): void {
 function focusCiv(id: number): void {
   select(id);
   const civ = state?.civs.find((c) => c.id === id);
-  if (civ) village.centerOn(civ.x, civ.y);
   if (village.cam.zoom < 2) village.cam.zoom = 2;
+  if (civ) village.centerOn(civ.x, civ.y + sheetOffset());
   if (view !== 'vila') setView('vila');
 }
 
 function showTab(tab: string): void {
   currentTab = tab;
+  if (isMobile()) setSheet(tab);
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', (b as HTMLElement).dataset.tab === tab));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === `tab-${tab}`));
   panelsDirty = true;
@@ -271,11 +287,21 @@ function res(item: string, value: string, title: string, warn = false): string {
   return `<span class="res ${warn ? 'warn' : ''}" title="${esc(title)}"><img src="${itemIconUrl(item)}" alt="" /><b>${value}</b></span>`;
 }
 
+/** "Prim. 3 · 14h · ano 1" (cabe na barra do celular). */
+function shortTime(tick: number): string {
+  const t = data.config.tempo;
+  const day = Math.floor(tick / t.ticksPorDia);
+  const season = data.textos.estacoes[seasonOf(tick, data.config)];
+  const hour = Math.floor(((tick % t.ticksPorDia) / t.ticksPorDia) * 24);
+  const year = Math.floor(day / (t.diasPorEstacao * 4)) + 1;
+  return `${season.slice(0, 4)}. ${(day % t.diasPorEstacao) + 1} · ${String(hour).padStart(2, '0')}h · ano ${year}`;
+}
+
 function renderTopbar(): void {
   if (!state) return;
   const s = state.settlements[0]!;
   $('#village-name').textContent = s.name;
-  $('#clock').textContent = formatTime(data, state.tick);
+  $('#clock').textContent = isMobile() ? shortTime(state.tick) : formatTime(data, state.tick);
   document.querySelectorAll<HTMLButtonElement>('.speed button').forEach((b) => {
     b.classList.toggle('active', Number(b.dataset.speed) === speed);
   });
@@ -347,6 +373,15 @@ document.addEventListener('click', (e) => {
   const sp = t.closest<HTMLElement>('.speed button');
   if (sp) setSpeed(Number(sp.dataset.speed) as Speed);
   if (t.closest('#view-toggle')) setView(view === 'vila' ? 'mundo' : 'vila');
+  if (t.closest('#center-btn')) centerVillage();
+  if (t.closest('#menu-btn')) document.body.classList.toggle('menu-open');
+  const nav = t.closest<HTMLElement>('#mobile-nav button');
+  if (nav?.dataset.sheet) {
+    if (sheet === nav.dataset.sheet) setSheet(null);
+    else if (nav.dataset.sheet === 'diario') setSheet('diario');
+    else showTab(nav.dataset.sheet);
+  }
+  if (t.closest('.sheet-close')) setSheet(null);
 });
 
 document.addEventListener('change', (e) => {
@@ -368,6 +403,7 @@ document.addEventListener('change', (e) => {
 
 $('#seed-form').addEventListener('submit', (e) => {
   e.preventDefault();
+  document.body.classList.remove('menu-open');
   const v = ($('#seed-input') as HTMLInputElement).value.trim();
   startWorld(v || randomSeed());
 });
@@ -381,19 +417,118 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '2') setSpeed(3);
   else if (e.key === '3') setSpeed(6);
   else if (e.key.toLowerCase() === 'm') setView(view === 'vila' ? 'mundo' : 'vila');
-  else if (e.key.toLowerCase() === 'c' && state) {
-    const p = village.storeSpot(state);
-    if (p) village.centerOn(p.x, p.y);
-    setView('vila');
-  } else if (e.key === 'Escape') select(undefined);
+  else if (e.key.toLowerCase() === 'c') centerVillage();
+else if (e.key === 'Escape') select(undefined);
 });
 
-// Mapa: arrastar, zoom e clique (vista do vilarejo e do mundo).
-let drag: { x: number; y: number; camX: number; camY: number; moved: boolean } | undefined;
+// Mapa: arrastar, zoom (roda ou pinça) e toque/clique, com mouse ou dedo (Pointer Events).
+interface Drag { x: number; y: number; camX: number; camY: number; moved: boolean }
+let drag: Drag | undefined;
+const pointers = new Map<number, { x: number; y: number }>();
+/** Pinça: distância de referência entre os dois dedos (a vila dá zoom em degraus a cada 30% de mudança). */
+let pinch: { d: number; mx: number; my: number } | undefined;
+let infoTimer: ReturnType<typeof setTimeout> | undefined;
+
+const activeCam = () => (view === 'vila' ? village.cam : worldView.cam);
+const pinchInfo = () => {
+  const [a, b] = [...pointers.values()];
+  return { d: Math.hypot(a!.x - b!.x, a!.y - b!.y), mx: (a!.x + b!.x) / 2, my: (a!.y + b!.y) / 2 };
+};
+
+/** Mostra o nome do lugar por alguns segundos (no toque não existe "passar o mouse"). */
+function flashInfo(text: string): void {
+  $('#tile-info').textContent = text;
+  if (infoTimer) clearTimeout(infoTimer);
+  infoTimer = setTimeout(() => ($('#tile-info').textContent = ''), 3000);
+}
+
 for (const cv of [village.canvas, worldView.canvas]) {
-  cv.addEventListener('mousedown', (e) => {
-    const cam = cv === village.canvas ? village.cam : worldView.cam;
-    drag = { x: e.clientX, y: e.clientY, camX: cam.x, camY: cam.y, moved: false };
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      const cam = activeCam();
+      drag = { x: e.clientX, y: e.clientY, camX: cam.x, camY: cam.y, moved: false };
+    } else if (pointers.size === 2) {
+      pinch = pinchInfo();
+      if (drag) drag.moved = true;
+    }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && !drag) {
+      if (view === 'vila') {
+        $('#tile-info').textContent = state ? village.tileName(state, e.clientX, e.clientY) : '';
+        village.hovered = state ? village.pickCiv(state, e.clientX, e.clientY) : undefined;
+      } else {
+        $('#tile-info').textContent = worldView.tileName(e.clientX, e.clientY);
+      }
+    }
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size >= 2 && pinch) {
+      const now = pinchInfo();
+      // Arrasta junto com o meio dos dedos.
+      const cam = activeCam();
+      const k = view === 'vila' ? village.tilesPerCssPixel : 1 / worldView.cam.zoom;
+      cam.x -= (now.mx - pinch.mx) * k;
+      cam.y -= (now.my - pinch.my) * k;
+      if (view === 'vila') {
+        const r = now.d / pinch.d;
+        if (r > 1.3 || r < 0.77) {
+          village.zoomAt(now.mx, now.my, r > 1 ? 1 : -1);
+          pinch = now;
+        } else pinch = { ...pinch, mx: now.mx, my: now.my };
+      } else {
+        worldView.zoomAt(now.mx, now.my, now.d / pinch.d);
+        pinch = now;
+      }
+      return;
+    }
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > (e.pointerType === 'mouse' ? 4 : 10)) {
+      drag.moved = true;
+      document.body.classList.add('dragging');
+    }
+    if (!drag.moved) return;
+    if (view === 'vila') {
+      village.cam.x = drag.camX - dx * village.tilesPerCssPixel;
+      village.cam.y = drag.camY - dy * village.tilesPerCssPixel;
+    } else {
+      worldView.cam.x = drag.camX - dx / worldView.cam.zoom;
+      worldView.cam.y = drag.camY - dy / worldView.cam.zoom;
+    }
+  });
+  const end = (e: PointerEvent) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = undefined;
+    if (pointers.size > 0) {
+      // Sobrou um dedo depois da pinça: recomeça o arrasto dali, sem contar como toque.
+      const [p] = [...pointers.values()];
+      const cam = activeCam();
+      drag = { x: p!.x, y: p!.y, camX: cam.x, camY: cam.y, moved: true };
+      return;
+    }
+    const tap = drag && !drag.moved && e.type === 'pointerup';
+    drag = undefined;
+    document.body.classList.remove('dragging');
+    if (!tap || !state) return;
+    const touch = e.pointerType !== 'mouse';
+    if (view === 'vila') {
+      const id = village.pickCiv(state, e.clientX, e.clientY, touch ? 1.2 : 0.7);
+      if (id !== undefined || !touch) select(id);
+      // No toque, o lugar aparece ao tocar fora de uma pessoa.
+      if (touch && id === undefined) flashInfo(village.tileName(state, e.clientX, e.clientY));
+    } else if (touch) {
+      flashInfo(worldView.tileName(e.clientX, e.clientY));
+    }
+  };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  cv.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse' && !drag) $('#tile-info').textContent = '';
   });
   cv.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -401,34 +536,50 @@ for (const cv of [village.canvas, worldView.canvas]) {
     else worldView.zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15);
   }, { passive: false });
 }
-window.addEventListener('mousemove', (e: MouseEvent) => {
-  if (view === 'vila') {
-    const over = e.target === village.canvas;
-    $('#tile-info').textContent = over ? village.tileName(state, e.clientX, e.clientY) : '';
-    village.hovered = over && state && !drag ? village.pickCiv(state, e.clientX, e.clientY) : undefined;
-  } else {
-    $('#tile-info').textContent = e.target === worldView.canvas ? worldView.tileName(e.clientX, e.clientY) : '';
+
+function centerVillage(): void {
+  if (!state) return;
+  const p = village.storeSpot(state);
+  if (p) village.centerOn(p.x, p.y);
+  setView('vila');
+}
+
+// ---------- Celular: gavetas dos painéis ----------
+
+/** Gaveta aberta no celular: 'diario', uma aba do painel, ou nenhuma. */
+let sheet: string | null = null;
+
+function setSheet(s: string | null): void {
+  sheet = s;
+  document.body.classList.toggle('sheet-diario', s === 'diario');
+  document.body.classList.toggle('sheet-panel', s !== null && s !== 'diario');
+  document.querySelectorAll<HTMLElement>('#mobile-nav button').forEach((b) => b.classList.toggle('active', b.dataset.sheet === s));
+  if (s === 'diario') {
+    const log = $('#log');
+    log.scrollTop = log.scrollHeight;
   }
-  if (!drag) return;
-  const dx = e.clientX - drag.x;
-  const dy = e.clientY - drag.y;
-  if (Math.abs(dx) + Math.abs(dy) > 4) {
-    drag.moved = true;
-    document.body.classList.add('dragging');
+}
+
+/** Quanto descer o centro da câmera (em tiles) para quem está em foco não ficar embaixo da gaveta. */
+function sheetOffset(): number {
+  if (!isMobile() || sheet === null) return 0;
+  const h = ($('#side') as HTMLElement).getBoundingClientRect().height;
+  return (h / 2) * village.tilesPerCssPixel;
+}
+
+function applyMobile(): void {
+  const m = isMobile();
+  document.body.classList.toggle('mobile', m);
+  if (!m) {
+    setSheet(null);
+    document.body.classList.remove('menu-open');
   }
-  if (view === 'vila') {
-    village.cam.x = drag.camX - dx * village.tilesPerCssPixel;
-    village.cam.y = drag.camY - dy * village.tilesPerCssPixel;
-  } else {
-    worldView.cam.x = drag.camX - dx / worldView.cam.zoom;
-    worldView.cam.y = drag.camY - dy / worldView.cam.zoom;
-  }
-});
-window.addEventListener('mouseup', (e: MouseEvent) => {
-  if (drag && !drag.moved && state && e.target === village.canvas) select(village.pickCiv(state, e.clientX, e.clientY));
-  drag = undefined;
-  document.body.classList.remove('dragging');
-});
+  const nav = document.getElementById('mobile-nav');
+  if (nav) document.body.style.setProperty('--nav-h', `${nav.getBoundingClientRect().height || 56}px`);
+  setView(view);
+  panelsDirty = true;
+}
+onMobileChange(applyMobile);
 
 // ---------- Laço de desenho ----------
 
@@ -436,7 +587,7 @@ window.addEventListener('resize', () => {
   village.resize();
   worldView.resize();
 });
-setView('vila');
+applyMobile();
 
 let lastPanel = 0;
 function frame(now: number): void {

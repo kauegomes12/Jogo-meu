@@ -2,6 +2,7 @@
  * Vista do vilarejo de perto: terreno em pixel art, árvores, pessoas animadas, noite e balões.
  * Só lê o snapshot; nunca altera o estado.
  */
+import { pixelRatio } from './screen';
 import { hourOf, seasonOf, seasonProgress } from '../engine/calendar';
 import type { GameData } from '../engine/data/load';
 import { Chao, Obj, type BuildingPlan } from '../engine/local';
@@ -117,19 +118,19 @@ export class VillageView {
   }
 
   resize(): void {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = pixelRatio();
     const r = this.canvas.getBoundingClientRect();
     this.canvas.width = Math.round(r.width * dpr);
     this.canvas.height = Math.round(r.height * dpr);
   }
 
   private get scale(): number {
-    return this.cam.zoom * (window.devicePixelRatio || 1);
+    return this.cam.zoom * pixelRatio();
   }
 
   screenToTile(px: number, py: number): { x: number; y: number } {
     const r = this.canvas.getBoundingClientRect();
-    const tpx = (T * this.scale) / (window.devicePixelRatio || 1);
+    const tpx = (T * this.scale) / pixelRatio();
     return { x: this.cam.x + (px - r.left - r.width / 2) / tpx, y: this.cam.y + (py - r.top - r.height / 2) / tpx };
   }
 
@@ -156,10 +157,11 @@ export class VillageView {
     return { x: prev.x + (cur.x - prev.x) * a, y: prev.y + (cur.y - prev.y) * a };
   }
 
-  pickCiv(state: SimState, px: number, py: number): number | undefined {
+  /** Pessoa sob o ponto; `radius` em tiles (no toque, maior que no mouse). */
+  pickCiv(state: SimState, px: number, py: number, radius = 0.7): number | undefined {
     const p = this.screenToTile(px, py);
     let best: number | undefined;
-    let bestD = 0.7;
+    let bestD = radius;
     for (const c of state.civs) {
       if (!c.alive) continue;
       const q = this.civPosition(c);
@@ -433,7 +435,7 @@ export class VillageView {
     this.drawNight(state, ox, oy, tp);
 
     // Nomes, seleção e placas das construções (em pixels de tela, nítidos).
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = pixelRatio();
     if (selBox) {
       const L = 4 * s;
       const w = PAWN_W * s;

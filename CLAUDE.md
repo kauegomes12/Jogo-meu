@@ -86,7 +86,7 @@ src/engine/    motor puro: rng, noise, world (terreno do mundo), site (local do 
 src/text/      formatação de textos do log (pura; usada pela UI e pelas ferramentas)
 src/worker/    laço de tempo + mensagens UI <-> motor
 src/ui/        DOM + Canvas: village (vista de perto), map (mundo), art (pixel art procedural),
-               panels (fichas), main (alertas, log, entrada)
+               panels (fichas), screen (celular x computador), main (alertas, log, entrada, toque)
 tools/         simulação headless (`npm run sim`)
 ```
 

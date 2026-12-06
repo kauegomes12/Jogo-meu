@@ -14,7 +14,7 @@
   background: var(--bg);
 }
 * { box-sizing: border-box; }
-body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 button, select, input { font: inherit; color: var(--text); background: #33373b; border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; }
 button:hover { background: #3d4246; cursor: pointer; }
 button.active { background: var(--accent); color: #1d1f21; border-color: var(--accent); }
@@ -37,7 +37,7 @@ img.portrait { width: 64px; height: 64px; object-fit: contain; image-rendering: 
 
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 400px; grid-template-rows: 1fr 210px; }
 #map-area { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #0e1a24; }
-#map, #world { width: 100%; height: 100%; display: block; cursor: grab; image-rendering: pixelated; }
+#map, #world { width: 100%; height: 100%; display: block; cursor: grab; image-rendering: pixelated; touch-action: none; }
 body.dragging canvas { cursor: grabbing; }
 #view-toggle { position: absolute; right: 8px; top: 8px; background: #1d1f21d0; }
 #alerts { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; gap: 4px; max-width: 340px; }
@@ -116,3 +116,63 @@ tr.group td { color: var(--accent); font-size: 11px; text-transform: uppercase; 
 .tie { padding: 1px 0; }
 .tie.friend::before { content: '♥ '; color: var(--good, #6cbf6c); }
 .tie.rival::before { content: '✖ '; color: var(--bad, #e0483c); }
+
+/* ---------- Só no computador / só no celular ---------- */
+#menu-btn, #mobile-nav, .sheet-close, .alert-more { display: none; }
+#center-btn { position: absolute; right: 8px; top: 44px; background: #1d1f21d0; }
+
+/* ---------- Celular (em pé; deitado usa o mesmo, mais baixo) ---------- */
+body.mobile { font-size: 15px; }
+body.mobile button, body.mobile select, body.mobile input { min-height: 40px; padding: 6px 12px; }
+body.mobile #topbar { gap: 8px; padding: 6px 8px; padding-top: max(6px, env(safe-area-inset-top)); flex-wrap: wrap; }
+body.mobile .brand { display: none; }
+body.mobile #clock { min-width: 0; flex: 1; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.mobile .speed button { min-width: 42px; padding: 6px 4px; }
+body.mobile #menu-btn { display: block; order: 3; min-width: 42px; }
+body.mobile #summary { order: 4; flex-basis: 100%; gap: 14px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-size: 14px; padding-bottom: 2px; }
+body.mobile #summary::-webkit-scrollbar { display: none; }
+body.mobile #seed-form { display: none; order: 5; flex-basis: 100%; margin: 0; }
+body.mobile.menu-open #seed-form { display: flex; }
+body.mobile #seed-form input { flex: 1; width: 100%; }
+body.mobile #seed-form label { display: flex; flex: 1; gap: 6px; align-items: center; }
+
+body.mobile main { display: block; position: relative; }
+body.mobile #map-area { position: absolute; inset: 0; }
+body.mobile #alerts { left: 6px; right: 92px; top: 6px; max-width: none; }
+body.mobile .alert { font-size: 13px; padding: 6px 10px; }
+body.mobile #alerts:not(.open) .alert.extra { display: none; }
+body.mobile .alert-more { display: block; align-self: flex-start; font-size: 12px; padding: 3px 10px; border-radius: 4px; background: #1d1f21d8; color: var(--muted); cursor: pointer; }
+body.mobile #view-toggle { right: 6px; top: 6px; min-width: 48px; }
+body.mobile #center-btn { right: 6px; top: 54px; min-width: 48px; font-size: 18px; }
+body.mobile #map-hint { font-size: 11px; right: 6px; }
+body.mobile #tile-info { left: 50%; right: auto; transform: translateX(-50%); bottom: 10px; max-width: 92%; text-align: center; font-size: 13px; padding: 6px 10px; border-radius: 6px; background: #000a; }
+body.mobile #tile-info:empty { display: none; }
+
+/* Painéis viram gavetas que sobem sobre o mapa (uma de cada vez). */
+body.mobile #side, body.mobile #log-area {
+  position: fixed; left: 0; right: 0; bottom: var(--nav-h, 56px); height: 58%; z-index: 20;
+  border: 0; border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; box-shadow: 0 -4px 16px #0009;
+  transform: translateY(110%); transition: transform 0.18s ease-out; display: flex; flex-direction: column;
+}
+body.mobile.sheet-diario #log-area, body.mobile.sheet-panel #side { transform: none; }
+body.mobile .sheet-close { display: block; align-self: center; margin: 4px auto 0; min-height: 30px; padding: 2px 16px; font-size: 12px; color: var(--muted); background: transparent; border: 0; }
+body.mobile #side .tabs { display: none; }
+body.mobile .tab { overflow-x: auto; }
+body.mobile .log-controls { flex-wrap: wrap; gap: 8px 14px; font-size: 13px; }
+body.mobile .log-controls strong { display: none; }
+body.mobile #log { font-size: 14px; }
+body.mobile #log li { padding: 5px 0; }
+body.mobile #tab-gente li { padding: 8px 0; }
+body.mobile a.civ { padding: 2px 0; }
+
+body.mobile #mobile-nav {
+  display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; gap: 4px; padding: 6px;
+  padding-bottom: max(6px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line);
+}
+body.mobile #mobile-nav button { flex: 1; padding: 6px 2px; font-size: 13px; }
+body.mobile main { margin-bottom: var(--nav-h, 56px); }
+body.mobile input[type='checkbox'] { min-height: 0; width: 20px; height: 20px; vertical-align: middle; }
+body.mobile .log-controls label { display: inline-flex; align-items: center; gap: 6px; }
+body.mobile .log-controls select { min-height: 34px; padding: 3px 8px; }
+body.mobile #log li .t { font-size: 12px; }
+body.mobile #map-hint.gone { display: none; }

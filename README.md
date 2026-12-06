@@ -31,6 +31,21 @@ Abra no navegador o endereço que aparecer (normalmente http://localhost:5173).
 | Ir até quem está com problema | Clicar num alerta (canto do mapa) |
 | Mundo novo | Campo **seed** + **Novo mundo** (mesma seed = mesmo mundo) |
 
+### No celular
+
+O jogo funciona no navegador do celular (melhor em pé). Rode `npm run dev -- --host` e abra no celular o endereço de rede que aparecer (o celular precisa estar na mesma rede Wi-Fi), ou use a versão publicada.
+
+| Ação | Como |
+|---|---|
+| Mover o mapa | Arrastar com um dedo |
+| Zoom | Pinça com dois dedos |
+| Ver uma pessoa | Tocar nela (abre a ficha embaixo) |
+| Saber o que é um lugar | Tocar nele |
+| Diário, Pessoa, Economia, Senhor, Gente | Barra de abas no rodapé (tocar de novo fecha) |
+| Centralizar na feira | Botão ◎ |
+| Mapa do mundo / voltar à vila | Botão **Mundo** / **Vila** |
+| Mundo novo | Menu ☰ → seed + **Novo mundo** |
+
 ### O que observar
 
 - **Dinheiro e feira:** cada família tem uma casa, um bolso e a despensa de casa. O que se produz vai à **feira**, em nome de quem produziu; quem compra paga ao dono. Artesão com dinheiro trabalha por conta própria e paga o uso da oficina ao dono; sem dinheiro, trabalha por salário para o mestre (ou para o senhor). O curandeiro cobra a visita, o sacerdote vive das ofertas da missa, a taverna cobra a entrada.

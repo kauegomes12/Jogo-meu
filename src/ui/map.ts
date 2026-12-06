@@ -1,4 +1,5 @@
 /** Mapa do mundo em Canvas 2D: terreno pré-renderizado e a área do vilarejo, com zoom e arraste. */
+import { pixelRatio } from './screen';
 import type { SimState } from '../engine/types';
 import { BIOME_NAMES, type BiomeId } from '../engine/world';
 import type { WorldMsg } from '../worker/protocol';
@@ -67,7 +68,7 @@ export class WorldView {
   }
 
   resize(): void {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = pixelRatio();
     const r = this.canvas.getBoundingClientRect();
     this.canvas.width = Math.round(r.width * dpr);
     this.canvas.height = Math.round(r.height * dpr);
@@ -102,7 +103,7 @@ export class WorldView {
 
   draw(state: SimState | undefined): void {
     const g = this.g;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = pixelRatio();
     const W = this.canvas.width;
     const H = this.canvas.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
