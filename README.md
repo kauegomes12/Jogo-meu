@@ -1,6 +1,6 @@
 # Vilarejo
 
-Jogo de estratégia e simulação no navegador: um mundo de povos e reinos, com vilarejos de 60 a 100 pessoas, cada uma com ofício, paixão, personalidade e um defeito pesado. Tudo é produzido por alguém, em cadeias que se cruzam (trigo → farinha → pão; areia + cinza + carvão → vidro → óculos). Cada vilarejo tem seu senhor, e cada senhor responde a um rei.
+Jogo de estratégia e simulação no navegador: um mundo de povos e reinos que nascem e morrem, com aldeias de 25 e vilarejos de mais de 100 pessoas, cada uma com ofício, paixão, personalidade e um defeito pesado. Tudo é produzido por alguém, em cadeias que se cruzam (trigo → farinha → pão; areia + cinza + carvão → vidro → óculos). Cada vilarejo tem seu senhor, e cada senhor responde a um rei.
 
 ## Como jogar
 
@@ -52,6 +52,7 @@ O jogo funciona no navegador do celular (melhor em pé). Rode `npm run dev -- --
 ### O que observar
 
 - **Povos e reinos:** o mundo começa com três povos (valenses, sarenos e brumanos), cada um com língua, aparência e jeito próprios. Cada povo funda a sua capital e, se a terra der, mais um vilarejo perto. No **mapa do mundo**, as cores mostram o território de cada reino e a ♛ marca a capital; clique num vilarejo para entrar nele. Gente de língua diferente conversa com mais dificuldade, e o **desconfiado** não gosta de estrangeiros no vilarejo.
+- **Vilarejos nascem e morrem:** quando um vilarejo enche e os forasteiros não acham casa, na primavera gente sem casa própria sai para fundar uma **aldeia** por perto. A aldeia entra num reino do mesmo povo ou, longe de todos, vira um **reino novo**. Aldeia pequena não tem ferreiro nem vidreiro: o senhor manda comprar na vila vizinha. Quem é despejado, vai embora em crise ou passa fome muda para um vilarejo onde se fala uma língua parecida, se houver casa vazia. Vilarejo que se esvazia vira **ruína**. O território de cada reino cresce com a gente, e um vilarejo pequeno cercado por um vizinho muito maior passa ao reino dele. O diário de qualquer vilarejo dá essas notícias do mundo.
 - **Aba Reino:** o rei (o senhor da capital) e as leis que valem em todos os vilarejos do reino: o **tributo** (parte dos impostos que cada senhor manda ao rei a cada estação), o **teto dos impostos** que os senhores podem cobrar e a **justiça** (em que vez o ladrão é expulso). O rei escolhe pela personalidade; você pode fixar qualquer lei.
 
 - **Dinheiro e feira:** cada família tem uma casa, um bolso e a despensa de casa. O que se produz vai à **feira**, em nome de quem produziu; quem compra paga ao dono. Artesão com dinheiro trabalha por conta própria e paga o uso da oficina ao dono; sem dinheiro, trabalha por salário para o mestre (ou para o senhor). O curandeiro cobra a visita, o sacerdote vive das ofertas da missa, a taverna cobra a entrada.
