@@ -66,17 +66,21 @@ npm test                                      # todos os testes (inclui determin
 npm run typecheck                             # TS do projeto + TS do motor sem DOM
 npm run sim -- --seed 42 --minutos 10         # simulação headless com log (--nivel 1..3); 1 minuto = 1 dia
 npm run sim -- --seeds 1-10 --minutos 40 --resumo   # resumo de várias seeds, um ano (balanceamento)
+npm run sim -- --seeds 1-10 --minutos 40 --resumo --uma-vila   # só a capital do 1º povo (mais rápido)
 npm run build                                 # build de produção
 ```
 
 ## Estrutura de pastas
 
 ```
-data/          JSON do jogo: mundo, config (balanceamento), itens, profissões, receitas,
-               necessidades, traços, lembranças, crises, doenças, nomes, textos (modelos do log),
-               políticas (impostos e seus níveis)
+data/          JSON do jogo: mundo (terreno e plano dos reinos), config (balanceamento), itens,
+               profissões, receitas, necessidades, traços, lembranças, crises, doenças,
+               nomes (línguas), povos (aparência e cultura), textos (modelos do log),
+               políticas (impostos, leis do reino e seus níveis)
 src/engine/    motor puro: rng, noise, world (terreno do mundo), site (local do vilarejo),
-               local (mapa de perto: chão, construções, móveis), path (A*), init (fundação),
+               init (plano do mundo e fundação de cada vilarejo), names (línguas e nomes),
+               realm (reinos, leis, tributo, território),
+               local (mapa de perto: chão, construções, móveis), path (A*),
                sim (tick), needs, mood (humor, lembranças, crises), health (doenças),
                population (forasteiros), social (conversas, laços), community (taverna, capela, móveis),
                family (famílias, aluguel, despejo, talha, esmola), market (feira, preços, compra e venda),
@@ -84,8 +88,9 @@ src/engine/    motor puro: rng, noise, world (terreno do mundo), site (local do 
                law (guarda, cadeia, expulsão), build (lotes e obras de casas), ai (utilidade), exec (tarefas), economy (metas e receitas),
                data/ (schemas)
 src/text/      formatação de textos do log (pura; usada pela UI e pelas ferramentas)
-src/worker/    laço de tempo + mensagens UI <-> motor
-src/ui/        DOM + Canvas: village (vista de perto), map (mundo), art (pixel art procedural),
+src/worker/    laço de tempo + mensagens UI <-> motor (manda à UI só o vilarejo visto)
+src/ui/        DOM + Canvas: village (vista de perto), map (mundo e territórios), viewed (vilarejo visto),
+               art (pixel art procedural),
                panels (fichas), screen (celular x computador), main (alertas, log, entrada, toque)
 tools/         simulação headless (`npm run sim`)
 ```

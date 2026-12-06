@@ -176,3 +176,13 @@ body.mobile .log-controls label { display: inline-flex; align-items: center; gap
 body.mobile .log-controls select { min-height: 34px; padding: 3px 8px; }
 body.mobile #log li .t { font-size: 12px; }
 body.mobile #map-hint.gone { display: none; }
+
+/* Nome do vilarejo na barra: abre o mapa do mundo para trocar de vilarejo. */
+#village-name { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+body.mobile #mobile-nav button { font-size: 12px; }
+a[data-village], a[data-tab-link] { color: var(--accent); text-decoration: none; }
+a[data-village]:hover, a[data-tab-link]:hover { text-decoration: underline; }
+/* No celular a barra não mostra o nome do vilarejo: ele aparece no mapa, embaixo dos botões. */
+#place-tag { display: none; }
+body.mobile #place-tag { display: block; position: absolute; right: 6px; top: 102px; max-width: 45%; padding: 3px 8px; border-radius: 6px;
+  background: #1d1f21d0; color: var(--accent); font-size: 13px; font-weight: 600; text-align: right; pointer-events: auto; cursor: pointer; }

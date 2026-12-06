@@ -198,6 +198,9 @@ export function loadGameData(raw: RawData): GameData {
   for (const k of Object.keys(config.populacao.profissoesIniciais)) {
     if (!profissao.has(k)) errors.push(`config.json: profissoesIniciais cita profissão inexistente "${k}"`);
   }
+  for (const k of config.populacao.profissoesGarantidas) {
+    if (!profissao.has(k)) errors.push(`config.json: profissoesGarantidas cita profissão inexistente "${k}"`);
+  }
   for (const k of Object.keys(config.economia.estoqueInicial)) needItem(k, 'config.json: estoqueInicial');
   for (const k of Object.keys(config.populacao.chancePosseInicial)) {
     if (k !== 'ferramenta') needItem(k, 'config.json: chancePosseInicial');

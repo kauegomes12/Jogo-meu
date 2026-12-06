@@ -27,10 +27,7 @@
     "distanciaPovos": 170,
     "raioReino": 150,
     "vilasExtras": 1,
-    "populacaoVila": [
-      45,
-      70
-    ],
+    "populacaoVila": [60, 80],
     "raioTerritorio": 48
   },
   "local": {

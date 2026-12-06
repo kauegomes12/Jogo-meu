@@ -109,7 +109,8 @@ export function updateRealms(state: SimState, ctx: Ctx): void {
       break;
     }
   }
-  if (Math.floor(state.tick / tpd) % cfg.tempo.diasPorEstacao !== 0) return;
+  const day = Math.floor(state.tick / tpd);
+  if (day === 0 || day % cfg.tempo.diasPorEstacao !== 0) return;
   for (const s of state.settlements) {
     const taxes = (s.ledger.feira ?? 0) + (s.ledger.talha ?? 0);
     const due = Math.floor((taxes - s.taxMark) * lawValue(ctx, state, s, 'tributo'));

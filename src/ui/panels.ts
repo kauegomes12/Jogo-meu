@@ -3,7 +3,7 @@ import type { GameData } from '../engine/data/load';
 import { computeMods } from '../engine/context';
 import { isBlocked, type EconomyRow } from '../engine/economy';
 import { crisisThreshold, moodParts } from '../engine/mood';
-import type { Civ, SimState } from '../engine/types';
+import type { Civ, Settlement, SimState } from '../engine/types';
 import { itemName } from '../text/format';
 import { itemIconUrl } from './art';
 
@@ -189,8 +189,7 @@ const GROUPS: [string, string[]][] = [
   ['Matérias-primas', ['bruto']],
 ];
 
-export function economyPanel(data: GameData, state: SimState, rows: EconomyRow[]): string {
-  const s = state.settlements[0]!;
+export function economyPanel(data: GameData, state: SimState, s: Settlement, rows: EconomyRow[]): string {
   const byItem = new Map(rows.map((r) => [r.item, r]));
   const food = Object.keys(s.stock).reduce((a, k) => a + (s.stock[k]! * (data.item.get(k)?.nutricao ?? 0)), 0);
   const fuel = Object.keys(s.stock).reduce((a, k) => a + (s.stock[k]! * (data.item.get(k)?.combustivel ?? 0)), 0);
@@ -239,8 +238,9 @@ export function economyPanel(data: GameData, state: SimState, rows: EconomyRow[]
 }
 
 /** Painel do senhor: quem governa, impostos (que o jogador pode fixar), contas, guarda e cadeia. */
-export function lordPanel(data: GameData, state: SimState, lotCount = 0): string {
-  const s = state.settlements[0]!;
+export function lordPanel(data: GameData, state: SimState, s: Settlement, lotCount = 0): string {
+  const realm = state.realms.find((r) => r.id === s.realm);
+  const cap = realm ? data.politicas.reino.leis.teto.niveis[realm.laws.teto]! : 2;
   const lordFam = state.families.find((f) => f.lord);
   const lord = state.civs.find((c) => c.alive && c.family === lordFam?.id && data.profissao.get(c.profession)?.tags.includes('nobre'));
   const mods = lord ? computeMods(lord.traits, data) : undefined;
@@ -263,8 +263,9 @@ export function lordPanel(data: GameData, state: SimState, lotCount = 0): string
     const def = pol.impostos[k];
     const lv = s.policy[k];
     const byPlayer = s.policyByPlayer[k];
+    const max = k === 'dizimo' ? 2 : cap;
     const opts = [`<option value="auto" ${byPlayer ? '' : 'selected'}>O senhor decide</option>`]
-      .concat(pol.niveis.map((n, i) => `<option value="${i}" ${byPlayer && lv === i ? 'selected' : ''}>${esc(n)} (${Math.round((def.niveis[i] ?? 0) * 100)}%)</option>`))
+      .concat(pol.niveis.map((n, i) => `<option value="${i}" ${byPlayer && lv === i ? 'selected' : ''} ${i > max ? 'disabled' : ''}>${esc(n)} (${Math.round((def.niveis[i] ?? 0) * 100)}%)${i > max ? ' — acima do teto do reino' : ''}</option>`))
       .join('');
     return `<div class="row" title="${esc(def.descricao)}"><span>${esc(def.nome)}: <b>${esc(pol.niveis[lv] ?? '?')}</b> (${Math.round((def.niveis[lv] ?? 0) * 100)}%)</span>
       <select class="policy-select" data-key="${k}">${opts}</select></div>`;
@@ -300,12 +301,14 @@ export function lordPanel(data: GameData, state: SimState, lotCount = 0): string
     <div>${lord ? civLink(lord) : '<span class="empty">ninguém</span>'} · cofre <b>${lordFam?.money ?? 0}</b> moedas <span class="sub">(guarda ${data.config.dinheiro.reservaSenhor} de reserva)</span></div>
     <div class="chips">${traits}</div>
     <div class="sub">${style.length ? 'Por ser assim, ' + esc(style.join(', ')) + '.' : 'Governa sem exageros.'} Com o cofre baixo, sobe os impostos; com o cofre cheio, baixa.</div>
+    ${realm ? `<div class="sub">Responde ao <a href="#" data-tab-link="reino">${esc(realm.name)}</a>${realm.capital === s.id ? ' (este senhor é o rei)' : ''}: manda ao rei ${Math.round(data.politicas.reino.leis.tributo.niveis[realm.laws.tributo]! * 100)}% dos impostos a cada estação.</div>` : ''}
     <h3>Impostos</h3>
     ${taxes}
-    <p class="sub">Escolha um nível para fixar o imposto; "O senhor decide" devolve a escolha a ele.</p>
+    <p class="sub">Escolha um nível para fixar o imposto; "O senhor decide" devolve a escolha a ele.${cap < 2 ? ` O teto do reino não deixa cobrar acima de "${esc(pol.niveis[cap] ?? '')}".` : ''}</p>
     <h3>Contas desde a fundação</h3>
     <div class="row"><span>Taxa da feira (para o senhor)</span><b>${L('feira')}</b></div>
     <div class="row"><span>Talha (para o senhor)</span><b>${L('talha')}</b></div>
+    ${realm && realm.capital !== s.id ? `<div class="row"><span>Tributo mandado ao rei</span><b>${spent('tributo')}</b></div>` : ''}
     <div class="row"><span>Dízimo (para a igreja)</span><b>${L('dizimo')}</b></div>
     <div class="row"><span>Salários da guarda</span><b>${spent('guarda')}</b></div>
     <div class="row"><span>Esmola do senhor</span><b>${spent('esmola')}</b></div>
@@ -350,4 +353,58 @@ export function peopleList(data: GameData, state: SimState, filter: string): str
     })
     .join('');
   return `<ul>${items || '<li class="empty">ninguém</li>'}</ul>`;
+}
+
+/**
+ * Painel do reino do vilarejo visto: rei, leis (que o jogador pode fixar), vilarejos do reino com
+ * moradores e tributo, e os outros reinos do mundo. Tocar num vilarejo entra nele.
+ */
+export function realmPanel(data: GameData, state: SimState, s: Settlement, names: Map<number, string>): string {
+  const realm = state.realms.find((r) => r.id === s.realm);
+  if (!realm) return '<p class="empty">Este vilarejo não responde a nenhum reino.</p>';
+  const capital = state.settlements.find((x) => x.id === realm.capital);
+  const lordFam = state.families.find((f) => f.lord);
+  const kingHere = realm.capital === s.id ? state.civs.find((c) => c.alive && c.family === lordFam?.id && data.profissao.get(c.profession)?.tags.includes('nobre')) : undefined;
+  const king = kingHere ? civLink(kingHere) : esc(capital?.lord ? names.get(capital.lord) ?? 'o senhor de ' + (capital?.name ?? '?') : 'o senhor de ' + (capital?.name ?? '?'));
+  const leis = data.politicas.reino.leis;
+  const laws = (['tributo', 'teto', 'justica'] as const).map((k) => {
+    const def = leis[k];
+    const lv = realm.laws[k];
+    const byPlayer = realm.lawsByPlayer[k];
+    const what = (i: number) => k === 'tributo' ? `${Math.round(def.niveis[i]! * 100)}% dos impostos`
+      : k === 'teto' ? `até ${data.politicas.niveis[def.niveis[i]!] ?? '?'}`
+        : `expulso na ${def.niveis[i]}ª vez`;
+    const opts = [`<option value="auto" ${byPlayer ? '' : 'selected'}>O rei decide</option>`]
+      .concat(def.nomesNiveis.map((n, i) => `<option value="${i}" ${byPlayer && lv === i ? 'selected' : ''}>${esc(n)} (${esc(what(i))})</option>`))
+      .join('');
+    return `<div class="row" title="${esc(def.descricao)}"><span>${esc(def.nome)}: <b>${esc(def.nomesNiveis[lv] ?? '?')}</b> <span class="sub">(${esc(what(lv))})</span></span>
+      <select class="law-select" data-key="${k}">${opts}</select></div>
+      <div class="sub">${esc(def.descricao)}</div>`;
+  }).join('');
+  const pop = (x: Settlement) => Object.values(x.folk).reduce((a, n) => a + n, 0);
+  const povo = (id: string) => data.povo.get(id)?.nome ?? id;
+  const villages = state.settlements.filter((x) => x.realm === realm.id).map((x) => {
+    const role = x.id === realm.capital ? '♛ capital' : `vassalo · tributo pago ${x.ledger.tributo ?? 0}`;
+    const cur = x.id === s.id ? ' <span class="sub">(você está aqui)</span>' : '';
+    return `<div class="row"><span><a href="#" data-village="${x.id}">${esc(x.name)}</a>${cur}</span><b>${pop(x)} moradores · ${role}</b></div>`;
+  }).join('');
+  const others = state.realms.filter((r) => r.id !== realm.id).map((r) => {
+    const vs = state.settlements.filter((x) => x.realm === r.id);
+    const links = vs.map((x) => `<a href="#" data-village="${x.id}">${esc(x.name)}</a>`).join(', ');
+    return `<div class="row"><span>${esc(r.name)} <span class="sub">(${esc(povo(r.povo))})</span></span><b>${vs.reduce((a, x) => a + pop(x), 0)} pessoas</b></div><div class="sub">${links}</div>`;
+  }).join('');
+  return `
+    <h3>${esc(realm.name)}</h3>
+    <div>Rei: ${king} <span class="sub">— o senhor da capital, ${esc(capital?.name ?? '?')}</span></div>
+    <div class="row"><span>Povo</span><b>${esc(povo(realm.povo))}</b></div>
+    <div class="row"><span>Tributo recebido desde a fundação</span><b>${realm.ledger.tributo ?? 0}</b></div>
+    <p class="sub">Cada vilarejo tem seu senhor e decide seus impostos, mas obedece às leis do reino. Se um vilarejo passar a outro reino, segue as leis do reino novo na hora.</p>
+    <h3>Leis do reino</h3>
+    ${laws}
+    <p class="sub">Escolha um nível para fixar a lei; "O rei decide" devolve a escolha a ele. O rei ganancioso cobra mais tributo e pune mais duro; o generoso põe teto nos impostos dos senhores.</p>
+    <h3>Vilarejos do reino</h3>
+    ${villages}
+    <h3>Outros reinos</h3>
+    ${others || '<div class="empty">nenhum</div>'}
+    <p class="sub">Toque no nome de um vilarejo para ir até ele. No mapa do mundo, as cores mostram o território de cada reino.</p>`;
 }

@@ -1,6 +1,6 @@
 # Vilarejo
 
-Jogo de estratégia e simulação no navegador: um vilarejo de 100 pessoas, cada uma com ofício, paixão, personalidade e um defeito pesado. Tudo é produzido por alguém, em cadeias que se cruzam (trigo → farinha → pão; areia + cinza + carvão → vidro → óculos).
+Jogo de estratégia e simulação no navegador: um mundo de povos e reinos, com vilarejos de 60 a 100 pessoas, cada uma com ofício, paixão, personalidade e um defeito pesado. Tudo é produzido por alguém, em cadeias que se cruzam (trigo → farinha → pão; areia + cinza + carvão → vidro → óculos). Cada vilarejo tem seu senhor, e cada senhor responde a um rei.
 
 ## Como jogar
 
@@ -26,6 +26,8 @@ Abra no navegador o endereço que aparecer (normalmente http://localhost:5173).
 | Ver uma pessoa | Clicar nela no mapa, no nome no log ou na aba **Gente** |
 | Mudar o ofício de alguém | Painel da pessoa → seletor **Ofício** (ela pode recusar) |
 | Fixar um imposto | Aba **Senhor** → seletor ao lado do imposto |
+| Fixar uma lei do reino | Aba **Reino** → seletor ao lado da lei |
+| Ir a outro vilarejo | Mapa do mundo (M) → clicar no vilarejo, ou aba **Reino** → nome do vilarejo |
 | Centralizar na feira | C |
 | Mapa do mundo / voltar à vila | M ou botão no canto do mapa |
 | Ir até quem está com problema | Clicar num alerta (canto do mapa) |
@@ -41,18 +43,22 @@ O jogo funciona no navegador do celular (melhor em pé). Rode `npm run dev -- --
 | Zoom | Pinça com dois dedos |
 | Ver uma pessoa | Tocar nela (abre a ficha embaixo) |
 | Saber o que é um lugar | Tocar nele |
-| Diário, Pessoa, Economia, Senhor, Gente | Barra de abas no rodapé (tocar de novo fecha) |
+| Diário, Pessoa, Economia, Senhor, Reino, Gente | Barra de abas no rodapé (tocar de novo fecha) |
+| Ir a outro vilarejo | Botão **Mundo** → tocar no vilarejo (o nome do vilarejo atual fica embaixo dos botões) |
 | Centralizar na feira | Botão ◎ |
 | Mapa do mundo / voltar à vila | Botão **Mundo** / **Vila** |
 | Mundo novo | Menu ☰ → seed + **Novo mundo** |
 
 ### O que observar
 
+- **Povos e reinos:** o mundo começa com três povos (valenses, sarenos e brumanos), cada um com língua, aparência e jeito próprios. Cada povo funda a sua capital e, se a terra der, mais um vilarejo perto. No **mapa do mundo**, as cores mostram o território de cada reino e a ♛ marca a capital; clique num vilarejo para entrar nele. Gente de língua diferente conversa com mais dificuldade, e o **desconfiado** não gosta de estrangeiros no vilarejo.
+- **Aba Reino:** o rei (o senhor da capital) e as leis que valem em todos os vilarejos do reino: o **tributo** (parte dos impostos que cada senhor manda ao rei a cada estação), o **teto dos impostos** que os senhores podem cobrar e a **justiça** (em que vez o ladrão é expulso). O rei escolhe pela personalidade; você pode fixar qualquer lei.
+
 - **Dinheiro e feira:** cada família tem uma casa, um bolso e a despensa de casa. O que se produz vai à **feira**, em nome de quem produziu; quem compra paga ao dono. Artesão com dinheiro trabalha por conta própria e paga o uso da oficina ao dono; sem dinheiro, trabalha por salário para o mestre (ou para o senhor). O curandeiro cobra a visita, o sacerdote vive das ofertas da missa, a taverna cobra a entrada.
 - **O senhor da vila** mora no solar, é dono do armazém e fica com uma taxa de cada venda e a **talha** sobre o dinheiro parado. Ele compra o que encalha na feira e, com o cofre cheio, dá esmola aos mais pobres (comida, lenha, remédio, a ferramenta de trabalho). Forasteiros só vêm se houver casa vazia: compram ou alugam; quem não paga o aluguel é despejado.
 - **Aba Senhor:** quem governa e como (o ganancioso cobra mais e dá pouca esmola; o generoso, o contrário), os três impostos (taxa da feira, talha, dízimo) com o nível de cada um, as contas desde a fundação, a guarda e a cadeia. **Você pode fixar qualquer imposto** no seletor; "O senhor decide" devolve a escolha a ele.
 - **Obras:** quando forasteiros procuram casa e não há nenhuma vazia, o senhor ou uma família rica encomenda uma casa num lote vazio (estacas no mapa), para vender ou alugar. O forasteiro com posses se hospeda na taverna e manda construir a sua. O dono compra pedra (do pedreiro) e tábuas na feira e paga as horas de quem trabalha; no mapa, as paredes de pedra sobem com o andaime, e a casa pronta entra no vilarejo. A lista de obras está na aba **Senhor**.
-- **Guarda e cadeia:** o senhor contrata guardas (pagos com os impostos, armados com a lança do ferreiro) que fazem a ronda. Quem é pego roubando devolve o que levou e passa 3 dias na cadeia; na terceira vez, é expulso. Guarda covarde finge que não viu; guarda ganancioso aceita suborno.
+- **Guarda e cadeia:** o senhor contrata guardas (pagos com os impostos, armados com a lança do ferreiro) que fazem a ronda. Quem é pego roubando devolve o que levou e passa 3 dias na cadeia; na 2ª, 3ª ou 4ª vez (conforme a justiça do reino), é expulso. Guarda covarde finge que não viu; guarda ganancioso aceita suborno.
 - **Troca de ofício:** quem fica parado no ofício (sem procura, fora de estação) muda para um ofício onde falta gente e se ganha mais. O log conta quanto rendia e quanto pode render.
 - **Aba Economia:** dinheiro do vilarejo, preço de cada item na feira, quanto disso é do senhor, e a situação de cada cadeia. "Falta X", "faltam padeiros" ou "ninguém é oculista" mostram onde uma cadeia travou.
 - **Log de acontecimentos:** roubos, flagrantes, bebedeiras, gente trancada em casa sem sabão, faltas na feira, esmolas, despejos, casas compradas.

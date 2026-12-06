@@ -42,11 +42,15 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - [x] **4b. Impostos, guarda e prisão.** Impostos como política (taxa da feira, talha, dízimo) escolhidos pela personalidade do senhor e pelo cofre, e que o jogador pode fixar; a **guarda** paga pelo senhor (lança do ferreiro) faz a ronda, pega ladrões e leva à cadeia; guarda covarde finge que não viu, ganancioso aceita suborno; expulsão na terceira vez. Troca de ofício pelo ganho. Fundação em terra que dê comida e lenha empilhada para o inverno.
 - [x] **4c. Construção.** Lotes vazios reservados no mapa; quando forasteiros procuram casa e não há casa vazia, o senhor ou uma família rica encomenda uma casa para vender ou alugar, ou o forasteiro com posses se hospeda na taverna e encomenda a sua. O dono compra pedra (novo ofício: pedreiro) e tábuas na feira e paga por hora a quem trabalha; a casa pronta entra no mapa. Feira grande periódica com mercadores de fora fica para a Fatia 5.
 - [x] **M. Jogar no celular.** Mesma página serve celular e computador: em pé é o principal (deitado usa o mesmo layout, mais baixo). Arrastar com um dedo, pinça para zoom, toque numa pessoa ou lugar; painéis viram gavetas de baixo com uma barra de abas fixa; alertas compactos; horário curto.
-- [ ] **5. Vários vilarejos.** 4 a 6 vilarejos, carroceiros, comércio com dinheiro, migração, rotas. **Bandidos** surgem de expulsos e famintos; milícia de civis, feridos.
+- [ ] **5. Mundo vivo de povos e reinos.** Sem número fixo de vilarejos: eles nascem e morrem conforme espaço, sociedade, cultura, necessidade, língua e afinidade entre povos. Cada vilarejo tem seu senhor, e o senhor responde a um reino.
+  - [x] **5a. Povos e reinos.** Três povos fictícios com língua, aparência e cultura próprias (os valenses mantêm os nomes portugueses); cada povo funda a capital no melhor lugar livre e, se a terra der, mais um vilarejo perto (3 a 6 vilarejos, conforme o terreno). Um reino por capital: o senhor da capital é o rei; leis do reino (tributo, teto dos impostos, justiça) valem em todos os seus vilarejos e mudam na hora se o vilarejo passa a outro reino; tributo a cada estação. Mapa do mundo com território dos reinos; tocar num vilarejo entra nele; aba Reino.
+  - [ ] **5b. Vilarejos nascem e morrem.** Fundação por necessidade (vilarejo cheio, sem casa, fome de terra) e afinidade (gente do mesmo povo ou de língua parecida funda junto); aldeia pequena com economia reduzida; novos reinos quando um vilarejo se desliga; abandono vira ruína; migração por afinidade.
+  - [ ] **5c. Estradas e carroceiros.** Comércio entre vilarejos com dinheiro (a aldeia compra do vizinho o que não produz); o tributo e as mercadorias viajam de carroça; feira grande com mercadores de fora.
+  - [ ] **5d. Bandidos e milícia.** Bandidos surgem de expulsos e famintos e atacam estradas e aldeias; milícia de civis, feridos.
 - [ ] **6. Laços e famílias.** Opinião e memória, amizade, rivalidade, traição em cascata, casamentos, nascimentos, envelhecimento. Replay exportável.
-- [ ] **7. Crescimento.** Aldeia → vila → cidade por limites em dados (usa a construção da 4c): **cidades emergem**.
-- [ ] **8. Autoridade e leis.** Líderes, legitimidade, políticas (imposto, racionamento, punição), reação conforme a personalidade. Save/load.
-- [ ] **9. Reinos, diplomacia e guerra.** Culturas, reinos, diplomacia; exércitos tirados da economia (soldado não planta), abastecimento, guerra como consequência.
+- [ ] **7. Crescimento.** Aldeia → vila → cidade por limites em dados (usa a construção da 4c e a fundação da 5b): **cidades emergem**. Fica menor: vilarejos novos já nascem na 5b.
+- [ ] **8. Autoridade e leis.** Legitimidade, sucessão do senhor e do rei, mais leis (racionamento, punição), reação conforme a personalidade. Save/load. Fica menor: leis do reino e impostos já existem (4b, 5a).
+- [ ] **9. Diplomacia e guerra.** Diplomacia entre reinos, vassalagem negociada, conquista; exércitos tirados da economia (soldado não planta), abastecimento, guerra como consequência. O mecanismo de um vilarejo mudar de reino já existe (5a).
 - [ ] **10. Invenção e eras.** Inventores destravam receitas; a indústria chega e, com ela, o plástico.
 - [ ] **11. Jogar como alguém.** De plebeu a governante. **Futuro:** novas espécies e civilizações.
 
@@ -68,7 +72,7 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - **Comer de dia sem voltar para casa:** quem carrega comida come onde está; à noite come em casa. Sem isso, a caminhada no mapa grande matava de fome.
 - **Árvores:** o lenhador derruba a árvore no último lote da viagem; ela rebrota em 20 dias.
 - **Arte própria, no código:** pixel art procedural (tiles de 16 px, pessoas 16×18 com aparência tirada do id). Sem arquivos de imagem por enquanto.
-- **Escala do mundo:** a área do vilarejo cobre ~77 tiles do mapa do mundo. Fica assim até a Fatia 5 (vários vilarejos), quando a escala do mundo será revista.
+- **Escala do mundo:** a área do vilarejo cobre ~77 tiles do mapa do mundo. Na 5a ficou assim: vilarejos a pelo menos 90 tiles uns dos outros, sem sobrepor as áreas.
 
 ## Decisões tomadas na Fatia 3a
 
@@ -139,6 +143,19 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - **Toque com Pointer Events** (mouse e dedo pelo mesmo código): arrastar move, pinça dá zoom (em degraus na vila, para o pixel art não borrar; contínuo no mundo), toque escolhe a pessoa mais perto num raio maior que o do mouse; tocar num lugar mostra o nome por 3 segundos (no computador continua o nome ao passar o mouse). O seed e "Novo mundo" ficam no menu ☰; o botão ◎ centraliza na feira (a tecla C não existe no celular).
 - **Desempenho:** o canvas usa no máximo 2× a densidade de pixels da tela (celulares de 3× gastariam mais que o dobro sem diferença visível no pixel art).
 - **Ficou de fora:** gestos de arrastar a gaveta (por enquanto é tocar na aba ou em "fechar"), modo tela cheia, app instalável e funcionar sem internet.
+
+## Decisões tomadas na Fatia 5a (povos e reinos)
+
+- **Motor por vilarejo.** Tudo que era "o vilarejo" (mapa de perto, árvores derrubadas, senhor, lotes, feira, impostos) passou a ser de cada vilarejo; famílias e pessoas sabem de onde são. Com um vilarejo só, o resumo da simulação saiu idêntico ao de antes (a mudança não mexeu no jogo).
+- **Povos.** Três povos em `data/povos.json`: valenses (nomes portugueses, das listas), sarenos (língua da mesma família, entendem os valenses em parte) e brumanos (língua estrangeira). As línguas (`nomes.json`) dão nomes por listas ou por sílabas. Cada povo tem cor de pele e cabelo e uma **cultura** que só pode pesar traços de personalidade, nunca defeitos (o carregador recusa), para nenhum povo ser "pior" por natureza.
+- **Língua e desconfiança.** Conversa entre línguas diferentes engata menos (entendimento 1 / 0,6 / 0,25); o defeito novo **desconfiado** perde humor com estrangeiros no vilarejo e discute mais com eles. Forasteiros de outros povos chegam às vezes (15%).
+- **Mundo planejado pelo terreno.** Cada povo funda a capital no melhor lugar ainda livre, longe dos outros povos (170 tiles), e um vilarejo extra perto dela se a terra der (60 a 80 moradores, a pelo menos 90 tiles de outro vilarejo). Resultado: 3 a 6 vilarejos por mundo. O número fixo é só do começo; a 5b faz nascer e morrer.
+- **Reino.** Todo vilarejo tem um senhor, e o senhor responde a um reino; o rei é o senhor da capital. Leis do reino, cada uma em 3 níveis, escolhidas pela personalidade do rei (o jogador pode fixar): **tributo** (10/20/35% dos impostos recolhidos na estação vão ao rei), **teto dos impostos** (baixo/normal/livre: livre por padrão, porque os senhores são autônomos; só o rei generoso põe teto) e **justiça** (expulso na 4ª/3ª/2ª vez). Dentro das leis, cada senhor decide seus impostos sozinho. Um vilarejo que passa a outro reino (`moveToRealm`) segue as leis do reino novo na hora (o teto derruba até imposto fixado pelo jogador). O tributo é pago em moedas, do cofre do senhor ao do rei, e por enquanto chega na hora; na 5c ele viaja de carroça.
+- **Território.** Cada tile até 48 tiles de um vilarejo é do reino do vilarejo mais perto; o resto é terra de ninguém (onde a 5b vai fundar).
+- **Tela.** O worker manda à interface só o vilarejo visto (pessoas, famílias, casas) e os resumos de todos; o diário mostra o que acontece no vilarejo visto e, no reino, leis e tributo. Mapa do mundo com as cores dos reinos, ♛ na capital, nome e moradores; tocar num vilarejo entra nele. Aba **Reino**: rei, leis (com seletor), vilarejos do reino e outros reinos.
+- **Testes rápidos.** Os testes de mecânica rodam com um vilarejo só (`oneVillage`); determinismo, JSON, salvar/carregar e reinos usam o mundo inteiro.
+- **Balanceamento (seeds 1 a 4, um ano, mundo inteiro):** todos os vilarejos sobrevivem; morrem ou vão embora 5,7% das pessoas (com um vilarejo só eram 4,4%), quase tudo frio no fim do ano em famílias sem lenha, concentrado em poucos vilarejos por seed (caótico). Vilarejo de 50 pessoas não se sustentava (23 ofícios para pouca gente): o piso subiu para 60, e padre e curandeiro passaram a ser garantidos em todo vilarejo. **A acompanhar:** aldeias pequenas precisam de economia reduzida e comércio (5b/5c).
+- **Ficou de fora:** vilarejos nascendo e morrendo (5b), comércio e carroças (5c), bandidos (5d), sucessão do rei, guerra e diplomacia (9).
 
 ## Decisões adiadas de propósito
 

@@ -225,7 +225,15 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
     const local = data.profissao.get(prof)?.local;
     if (!local || (settlement.sites[local]?.length ?? 0) > 0) weights[prof] = w;
   }
-  const pool = shuffle(rng, allocate(weights, n));
+  const alloc = allocate(weights, n);
+  // Vilarejo pequeno: a proporção pode zerar o padre ou o curandeiro; tira um do ofício mais cheio.
+  for (const prof of cfg.populacao.profissoesGarantidas) {
+    if (alloc.includes(prof) || !(prof in weights)) continue;
+    const count = (k: string) => alloc.filter((x) => x === k).length;
+    const most = Object.keys(weights).reduce((a, b) => (count(b) > count(a) ? b : a));
+    alloc[alloc.indexOf(most)] = prof;
+  }
+  const pool = shuffle(rng, alloc);
   const people: Person[] = [];
   for (let i = 0; i < n; i++) people.push(rollPerson(rng, data, usedNames, povo));
 

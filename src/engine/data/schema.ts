@@ -338,6 +338,8 @@ export const ConfigSchema = z.object({
     chanceCondicao: z.number().min(0).max(1),
     chancePaixaoIgualProfissao: z.number().min(0).max(1),
     profissoesIniciais: z.record(id, z.number().nonnegative()),
+    /** Ofícios que todo vilarejo tem ao menos um na fundação, mesmo pequeno (a proporção daria zero). */
+    profissoesGarantidas: z.array(id),
     chancePosseInicial: z.record(id, z.number().min(0).max(1)),
   }),
   movimento: z.object({ velocidade: z.number().positive() }),

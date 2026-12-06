@@ -42,6 +42,7 @@
       "sacerdote": 1,
       "pedreiro": 2
     },
+    "profissoesGarantidas": ["sacerdote", "curandeiro"],
     "chancePosseInicial": {
       "roupa": 0.85,
       "oculos": 0.35,

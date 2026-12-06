@@ -7,9 +7,10 @@ import { eventImportance, formatEvent, formatTime, itemName } from '../text/form
 import type { FromWorker, Speed, ToWorker } from '../worker/protocol';
 import { itemIconUrl, portraitUrl } from './art';
 import { WorldView } from './map';
-import { civLink, economyPanel, esc, lordPanel, personBody, personHeader, peopleList } from './panels';
+import { civLink, economyPanel, esc, lordPanel, personBody, personHeader, peopleList, realmPanel } from './panels';
 import { VillageView } from './village';
 import { isMobile, onMobileChange } from './screen';
+import { here, setViewed, viewedId } from './viewed';
 
 const data = defaultGameData();
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -30,6 +31,12 @@ const MAX_LOG = 1500;
 let panelsDirty = true;
 let headerKey = '';
 let currentTab = 'pessoa';
+/** Nomes de quem já apareceu (inclusive de outros vilarejos, que não vêm no snapshot). */
+const names = new Map<number, string>();
+/** Centralizar a câmera no próximo snapshot (vilarejo novo). */
+let recenter = true;
+/** Eventos do reino que aparecem no diário de todos os vilarejos do reino. */
+const REALM_EVENTS = new Set(['lei_muda', 'lei_jogador', 'vilarejo_muda_reino', 'tributo', 'tributo_atrasado']);
 
 // ---------- Worker ----------
 
@@ -37,34 +44,46 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   const msg = e.data;
   if (msg.type === 'world') {
     worldView.setWorld(msg);
-    village.setLocal(msg.local);
+    worldFitted = false;
     events.length = 0;
+    names.clear();
     groups.clear();
     $('#log').innerHTML = '';
-    selected = undefined;
-    village.selected = undefined;
-    headerKey = '';
     return;
   }
   if (msg.type === 'local') {
-    village.updateLocal(msg.local);
+    if (msg.fresh) {
+      // Outro vilarejo: mapa novo, ninguém selecionado, diário só dele, câmera na feira.
+      setViewed(msg.settlement);
+      village.setLocal(msg.local);
+      selected = undefined;
+      village.selected = undefined;
+      headerKey = '';
+      recenter = true;
+      rebuildLog();
+    } else village.updateLocal(msg.local);
     return;
   }
   const first = !state;
   state = msg.state;
   economy = msg.economy;
   speed = msg.speed;
+  for (const c of state.civs) names.set(c.id, c.name);
+  for (const [id, n] of Object.entries(msg.names)) names.set(Number(id), n);
   village.onSnapshot(state);
-  if (first) {
+  if (recenter) {
+    recenter = false;
     const p = village.storeSpot(state);
     if (p) village.centerOn(p.x, p.y);
-    // No celular começa mais de longe, para caber mais da vila na tela.
-    if (isMobile()) {
-      village.cam.zoom = 1.5;
-      setTimeout(() => $('#map-hint').classList.add('gone'), 8000);
+    if (worldFitted) {
+      const s = here(state);
+      worldView.centerOn(s.x + 0.5, s.y + 0.5);
     }
-    const s = state.settlements[0]!;
-    worldView.centerOn(s.x + 0.5, s.y + 0.5);
+  }
+  if (first && isMobile()) {
+    // No celular começa mais de longe, para caber mais da vila na tela.
+    village.cam.zoom = 1.5;
+    setTimeout(() => $('#map-hint').classList.add('gone'), 8000);
   }
   for (const ev of msg.events) appendEvent(ev);
   if (events.length > MAX_LOG) events.splice(0, events.length - MAX_LOG);
@@ -73,6 +92,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
 
 function startWorld(seed: string): void {
   state = undefined;
+  recenter = true;
   ($('#seed-input') as HTMLInputElement).value = seed;
   try {
     const url = new URL(location.href);
@@ -89,6 +109,9 @@ function setSpeed(s: Speed): void {
   send({ type: 'speed', speed: s });
 }
 
+/** A primeira vez que o mapa do mundo abre (em cada mundo), enquadra todos os vilarejos. */
+let worldFitted = false;
+
 function setView(v: 'vila' | 'mundo'): void {
   view = v;
   $('#map').style.display = v === 'vila' ? 'block' : 'none';
@@ -97,14 +120,26 @@ function setView(v: 'vila' | 'mundo'): void {
   $('#view-toggle').textContent = v === 'vila' ? (m ? 'Mundo' : 'Mapa do mundo (M)') : (m ? 'Vila' : 'Voltar à vila (M)');
   $('#map-hint').textContent = v === 'vila'
     ? (m ? 'Arraste · pinça para zoom · toque numa pessoa ou lugar' : 'Arraste para mover · roda para zoom · clique numa pessoa · C centraliza · M mapa do mundo')
-    : (m ? 'O quadrado amarelo é a região do vilarejo' : 'Mapa do mundo: o quadrado amarelo é a região do vilarejo · M volta');
+    : (m ? 'Toque num vilarejo para entrar · cores = reinos' : 'Mapa do mundo: cores = reinos, ♛ = capital · clique num vilarejo para entrar · M volta');
   village.resize();
   worldView.resize();
+  if (v === 'mundo' && !worldFitted && state) {
+    worldFitted = true;
+    worldView.fitVillages(state);
+  }
 }
 
 // ---------- Log (com agrupamento de repetições) ----------
 
-const name = (id: number) => state?.civs.find((c) => c.id === id)?.name ?? '?';
+const name = (id: number) => state?.civs.find((c) => c.id === id)?.name ?? names.get(id) ?? '?';
+
+/** O evento é do vilarejo visto (ou do reino dele, para leis e tributo)? */
+function isHere(ev: SimEvent): boolean {
+  if (ev.s === viewedId()) return true;
+  if (!state || !REALM_EVENTS.has(ev.type)) return false;
+  const realm = (id: number | undefined) => state!.settlements.find((s) => s.id === id)?.realm;
+  return realm(ev.s) === realm(viewedId());
+}
 
 function eventHtml(ev: SimEvent): string {
   const text = esc(formatEvent(data, ev, name));
@@ -118,6 +153,7 @@ function eventHtml(ev: SimEvent): string {
 
 function passesFilter(ev: SimEvent): boolean {
   const level = Number(($('#log-level') as HTMLSelectElement).value);
+  if (!isHere(ev)) return false;
   if (eventImportance(data, ev) < level) return false;
   if (($('#log-only-selected') as HTMLInputElement).checked) return selected !== undefined && ev.actors.includes(selected);
   return true;
@@ -184,7 +220,7 @@ const alertCycle = new Map<string, number>();
 function computeAlerts(st: SimState): Alert[] {
   const out: Alert[] = [];
   const alive = st.civs.filter((c) => c.alive);
-  const s = st.settlements[0]!;
+  const s = here(st);
   const flagged = (f: string) => alive.filter((c) => c.flags[f]).map((c) => c.id);
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const hungry = flagged('fome_grave');
@@ -299,8 +335,9 @@ function shortTime(tick: number): string {
 
 function renderTopbar(): void {
   if (!state) return;
-  const s = state.settlements[0]!;
+  const s = here(state);
   $('#village-name').textContent = s.name;
+  $('#place-tag').textContent = s.name;
   $('#clock').textContent = isMobile() ? shortTime(state.tick) : formatTime(data, state.tick);
   document.querySelectorAll<HTMLButtonElement>('.speed button').forEach((b) => {
     b.classList.toggle('active', Number(b.dataset.speed) === speed);
@@ -347,10 +384,12 @@ function renderPanels(): void {
     const body = document.getElementById('person-body');
     if (body) body.innerHTML = personBody(data, state, civ);
   } else if (currentTab === 'economia') {
-    $('#tab-economia').innerHTML = economyPanel(data, state, economy);
+    $('#tab-economia').innerHTML = economyPanel(data, state, here(state), economy);
   } else if (currentTab === 'senhor') {
     // Não redesenha enquanto o jogador mexe num imposto.
-    if (!(document.activeElement as HTMLElement | null)?.classList.contains('policy-select')) $('#tab-senhor').innerHTML = lordPanel(data, state, village.lotCount);
+    if (!(document.activeElement as HTMLElement | null)?.classList.contains('policy-select')) $('#tab-senhor').innerHTML = lordPanel(data, state, here(state), village.lotCount);
+  } else if (currentTab === 'reino') {
+    if (!(document.activeElement as HTMLElement | null)?.classList.contains('law-select')) $('#tab-reino').innerHTML = realmPanel(data, state, here(state), names);
   } else if (currentTab === 'gente') {
     const el = $('#tab-gente');
     if (!el.querySelector('input')) {
@@ -373,6 +412,17 @@ document.addEventListener('click', (e) => {
   const sp = t.closest<HTMLElement>('.speed button');
   if (sp) setSpeed(Number(sp.dataset.speed) as Speed);
   if (t.closest('#view-toggle')) setView(view === 'vila' ? 'mundo' : 'vila');
+  if (t.closest('#village-name') || t.closest('#place-tag')) setView('mundo');
+  const go = t.closest<HTMLElement>('[data-village]');
+  if (go) {
+    e.preventDefault();
+    enterVillage(Number(go.dataset.village));
+  }
+  const tabLink = t.closest<HTMLElement>('[data-tab-link]');
+  if (tabLink?.dataset.tabLink) {
+    e.preventDefault();
+    showTab(tabLink.dataset.tabLink);
+  }
   if (t.closest('#center-btn')) centerVillage();
   if (t.closest('#menu-btn')) document.body.classList.toggle('menu-open');
   const nav = t.closest<HTMLElement>('#mobile-nav button');
@@ -394,7 +444,14 @@ document.addEventListener('change', (e) => {
   if (t.classList.contains('policy-select') && state) {
     const v = (t as HTMLSelectElement).value;
     const key = t.dataset.key as 'feira' | 'talha' | 'dizimo';
-    send({ type: 'command', cmd: { type: 'setPolicy', settlement: state.settlements[0]!.id, key, level: v === 'auto' ? null : Number(v) } });
+    send({ type: 'command', cmd: { type: 'setPolicy', settlement: viewedId(), key, level: v === 'auto' ? null : Number(v) } });
+    (t as HTMLSelectElement).blur();
+    panelsDirty = true;
+  }
+  if (t.classList.contains('law-select') && state) {
+    const v = (t as HTMLSelectElement).value;
+    const key = t.dataset.key as 'tributo' | 'teto' | 'justica';
+    send({ type: 'command', cmd: { type: 'setLaw', realm: here(state).realm, key, level: v === 'auto' ? null : Number(v) } });
     (t as HTMLSelectElement).blur();
     panelsDirty = true;
   }
@@ -460,7 +517,8 @@ for (const cv of [village.canvas, worldView.canvas]) {
         $('#tile-info').textContent = state ? village.tileName(state, e.clientX, e.clientY) : '';
         village.hovered = state ? village.pickCiv(state, e.clientX, e.clientY) : undefined;
       } else {
-        $('#tile-info').textContent = worldView.tileName(e.clientX, e.clientY);
+        $('#tile-info').textContent = worldView.tileName(e.clientX, e.clientY, state);
+        worldView.canvas.style.cursor = state && worldView.pickVillage(state, e.clientX, e.clientY) ? 'pointer' : '';
       }
     }
     if (!pointers.has(e.pointerId)) return;
@@ -521,8 +579,10 @@ for (const cv of [village.canvas, worldView.canvas]) {
       if (id !== undefined || !touch) select(id);
       // No toque, o lugar aparece ao tocar fora de uma pessoa.
       if (touch && id === undefined) flashInfo(village.tileName(state, e.clientX, e.clientY));
-    } else if (touch) {
-      flashInfo(worldView.tileName(e.clientX, e.clientY));
+    } else {
+      const v = worldView.pickVillage(state, e.clientX, e.clientY, touch);
+      if (v) enterVillage(v.id);
+      else if (touch) flashInfo(worldView.tileName(e.clientX, e.clientY, state));
     }
   };
   cv.addEventListener('pointerup', end);
@@ -535,6 +595,12 @@ for (const cv of [village.canvas, worldView.canvas]) {
     if (cv === village.canvas) village.zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1 : -1);
     else worldView.zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15);
   }, { passive: false });
+}
+
+/** Entra num vilarejo (o worker passa a mandar só ele) e volta à vista de perto. */
+function enterVillage(id: number): void {
+  if (id !== viewedId()) send({ type: 'view', settlement: id });
+  setView('vila');
 }
 
 function centerVillage(): void {

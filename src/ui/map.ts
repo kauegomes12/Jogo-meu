@@ -1,6 +1,10 @@
-/** Mapa do mundo em Canvas 2D: terreno pré-renderizado e a área do vilarejo, com zoom e arraste. */
+/**
+ * Mapa do mundo em Canvas 2D: terreno pré-renderizado, território de cada reino, vilarejos
+ * (nome, moradores, capital) e a área do vilarejo visto. Tocar num vilarejo entra nele.
+ */
 import { pixelRatio } from './screen';
-import type { SimState } from '../engine/types';
+import type { Settlement, SimState } from '../engine/types';
+import { population, realmColor, viewedId } from './viewed';
 import { BIOME_NAMES, type BiomeId } from '../engine/world';
 import type { WorldMsg } from '../worker/protocol';
 
@@ -26,6 +30,8 @@ export class WorldView {
   private g: CanvasRenderingContext2D;
   private terrain: HTMLCanvasElement | undefined;
   private world: WorldMsg | undefined;
+  private borders: HTMLCanvasElement | undefined;
+  private bordersKey = '';
   cam: Camera = { x: 256, y: 256, zoom: 2 };
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -60,6 +66,72 @@ export class WorldView {
     }
     g.putImageData(img, 0, 0);
     this.terrain = c;
+    this.borders = undefined;
+    this.bordersKey = '';
+  }
+
+  /** Território pintado com a cor do reino (fraco por dentro, forte na fronteira). */
+  private territoryLayer(state: SimState): HTMLCanvasElement | undefined {
+    const w = this.world;
+    if (!w) return undefined;
+    const key = state.realms.map((r) => r.id).join(',');
+    if (this.borders && key === this.bordersKey) return this.borders;
+    const c = document.createElement('canvas');
+    c.width = w.width;
+    c.height = w.height;
+    const g = c.getContext('2d')!;
+    const img = g.createImageData(w.width, w.height);
+    const t = w.territory;
+    for (let y = 0; y < w.height; y++) {
+      for (let x = 0; x < w.width; x++) {
+        const i = y * w.width + x;
+        const r = t[i]!;
+        if (!r) continue;
+        const edge = (x > 0 && t[i - 1] !== r) || (x < w.width - 1 && t[i + 1] !== r) || (y > 0 && t[i - w.width] !== r) || (y < w.height - 1 && t[i + w.width] !== r);
+        const [cr, cg, cb] = realmColor(state, r);
+        img.data[i * 4] = cr;
+        img.data[i * 4 + 1] = cg;
+        img.data[i * 4 + 2] = cb;
+        img.data[i * 4 + 3] = edge ? 230 : 60;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    this.borders = c;
+    this.bordersKey = key;
+    return c;
+  }
+
+  /** Vilarejo sob o ponto (ou perto dele), para entrar nele com um toque. */
+  pickVillage(state: SimState, px: number, py: number, touch = false): Settlement | undefined {
+    const p = this.screenToWorld(px, py);
+    const reach = Math.max((this.world?.villageSpan ?? 8) / 2, (touch ? 28 : 16) / this.cam.zoom);
+    let best: Settlement | undefined;
+    let bestD = reach;
+    for (const s of state.settlements) {
+      const d = Math.max(Math.abs(s.x + 0.5 - p.x), Math.abs(s.y + 0.5 - p.y));
+      if (d <= bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  /** Enquadra todos os vilarejos (com a área de cada um) na tela. */
+  fitVillages(state: SimState): void {
+    if (state.settlements.length === 0) return;
+    const pad = (this.world?.villageSpan ?? 16) * 1.5;
+    const xs = state.settlements.map((s) => s.x);
+    const ys = state.settlements.map((s) => s.y);
+    const x0 = Math.min(...xs) - pad;
+    const x1 = Math.max(...xs) + pad;
+    const y0 = Math.min(...ys) - pad;
+    const y1 = Math.max(...ys) + pad;
+    const r = this.canvas.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    this.cam.zoom = Math.min(48, Math.max(1, Math.min(r.width / (x1 - x0), r.height / (y1 - y0))));
+    this.cam.x = (x0 + x1) / 2;
+    this.cam.y = (y0 + y1) / 2;
   }
 
   centerOn(x: number, y: number): void {
@@ -90,15 +162,20 @@ export class WorldView {
     this.cam.y += before.y - after.y;
   }
 
-  tileName(px: number, py: number): string {
+  tileName(px: number, py: number, state?: SimState): string {
     if (!this.world) return '';
+    if (state) {
+      const v = this.pickVillage(state, px, py);
+      if (v) return `${v.name} · ${population(v)} moradores · ${state.realms.find((r) => r.id === v.realm)?.name ?? ''} — clique para entrar`;
+    }
     const p = this.screenToWorld(px, py);
     const x = Math.floor(p.x);
     const y = Math.floor(p.y);
     if (x < 0 || y < 0 || x >= this.world.width || y >= this.world.height) return '';
     const i = y * this.world.width + x;
     const ore = this.world.ore[i] ? ' · minério' : '';
-    return `(${x}, ${y}) ${BIOME_NAMES[this.world.biome[i] as BiomeId]}${ore}`;
+    const realm = state?.realms.find((r) => r.id === this.world!.territory[i]);
+    return `(${x}, ${y}) ${BIOME_NAMES[this.world.biome[i] as BiomeId]}${ore}${realm ? ` · ${realm.name}` : ' · terra de ninguém'}`;
   }
 
   draw(state: SimState | undefined): void {
@@ -117,26 +194,44 @@ export class WorldView {
     g.imageSmoothingEnabled = false;
     g.drawImage(this.terrain, 0, 0);
 
-    // Área do vilarejo (o mapa de perto).
-    const s = state.settlements[0];
-    if (s && this.world) {
-      const half = (this.world.local.size * this.world.local.escala) / 2;
+    const layer = this.territoryLayer(state);
+    if (layer) g.drawImage(layer, 0, 0);
+
+    // Área do vilarejo visto (o mapa de perto).
+    const span = this.world?.villageSpan ?? 0;
+    const cur = state.settlements.find((s) => s.id === viewedId());
+    if (cur) {
       g.lineWidth = 2 / z;
       g.strokeStyle = '#ffd257';
-      g.strokeRect(s.x + 0.5 - half, s.y + 0.5 - half, half * 2, half * 2);
+      g.strokeRect(cur.x + 0.5 - span / 2, cur.y + 0.5 - span / 2, span, span);
     }
 
-    // Nome do vilarejo.
-    if (s) {
-      g.setTransform(1, 0, 0, 1, 0, 0);
+    // Vilarejos: marca na cor do reino (coroa na capital), nome e moradores.
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const fs = Math.round(12 * dpr);
+    g.textAlign = 'center';
+    for (const s of state.settlements) {
       const sx = ox + (s.x + 0.5) * z;
-      const sy = oy + (s.y - (this.world?.local.size ?? 0) * (this.world?.local.escala ?? 0) / 2 - 2) * z;
-      g.font = `${Math.round(13 * dpr)}px system-ui, sans-serif`;
-      g.textAlign = 'center';
-      g.fillStyle = '#000a';
-      g.fillText(s.name, sx + dpr, sy + dpr);
-      g.fillStyle = '#fff';
-      g.fillText(s.name, sx, sy);
+      const sy = oy + (s.y + 0.5) * z;
+      const capital = state.realms.some((r) => r.capital === s.id);
+      const [r, gg, b] = realmColor(state, s.realm);
+      const m = (capital ? 7 : 5) * dpr;
+      g.fillStyle = '#000c';
+      g.fillRect(sx - m - dpr, sy - m - dpr, 2 * m + 2 * dpr, 2 * m + 2 * dpr);
+      g.fillStyle = `rgb(${r},${gg},${b})`;
+      g.fillRect(sx - m, sy - m, 2 * m, 2 * m);
+      if (capital) {
+        g.fillStyle = '#ffd257';
+        g.font = `${Math.round(11 * dpr)}px system-ui, sans-serif`;
+        g.fillText('♛', sx, sy + 4 * dpr);
+      }
+      const label = `${s.name} · ${population(s)}`;
+      const ly = sy - m - 5 * dpr;
+      g.font = `${s.id === viewedId() ? 'bold ' : ''}${fs}px system-ui, sans-serif`;
+      g.fillStyle = '#000b';
+      g.fillText(label, sx + dpr, ly + dpr);
+      g.fillStyle = s.id === viewedId() ? '#ffd257' : '#fff';
+      g.fillText(label, sx, ly);
     }
   }
 }

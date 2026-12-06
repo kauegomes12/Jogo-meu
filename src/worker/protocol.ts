@@ -8,7 +8,9 @@ export type Speed = 0 | 1 | 3 | 6;
 export type ToWorker =
   | { type: 'init'; seed: string }
   | { type: 'speed'; speed: Speed }
-  | { type: 'command'; cmd: Command };
+  | { type: 'command'; cmd: Command }
+  /** Trocar o vilarejo que o jogador está vendo de perto. */
+  | { type: 'view'; settlement: number };
 
 export interface WorldMsg {
   type: 'world';
@@ -17,13 +19,20 @@ export interface WorldMsg {
   height: number;
   biome: Uint8Array;
   ore: Uint8Array;
-  /** Mapa de perto do vilarejo (árvores derrubadas vêm no estado; casas novas, numa mensagem 'local'). */
-  local: LocalMsg['local'] & { worldX: number; worldY: number; escala: number };
+  /** Território: o id do reino de cada tile (0 = terra de ninguém). */
+  territory: Int32Array;
+  /** Tamanho em tiles do mundo da área de cada vilarejo (lado do quadrado). */
+  villageSpan: number;
 }
 
-/** O mapa de perto mudou (uma casa nova ficou pronta): chão, objetos, plantas e lotes atualizados. */
+/**
+ * Mapa de perto do vilarejo visto: mandado ao trocar de vilarejo (`fresh`) e quando ele muda
+ * (uma casa nova ficou pronta). Árvores derrubadas vêm no estado.
+ */
 export interface LocalMsg {
   type: 'local';
+  settlement: number;
+  fresh: boolean;
   local: {
     size: number;
     ground: Uint8Array;
@@ -35,9 +44,17 @@ export interface LocalMsg {
 
 export interface SnapshotMsg {
   type: 'snapshot';
-  /** Estado sem a lista de eventos (os eventos novos vêm em `events`). */
+  /** Vilarejo visto de perto. */
+  viewed: number;
+  /**
+   * Estado só do vilarejo visto: pessoas, famílias e construções dele (os vilarejos e os reinos
+   * vêm todos). `eventsByType` conta só os eventos do vilarejo visto. Sem a lista de eventos.
+   */
   state: SimState;
+  /** Eventos novos de todos os vilarejos, com `s` sempre preenchido. */
   events: SimEvent[];
+  /** Nomes de quem aparece nos eventos novos e não mora no vilarejo visto. */
+  names: Record<number, string>;
   economy: EconomyRow[];
   speed: Speed;
   /** Ticks por segundo efetivamente rodados (para conferir a velocidade). */

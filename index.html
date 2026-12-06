@@ -11,7 +11,7 @@
   </head>
   <body>
     <header id="topbar">
-      <div class="brand">Vilarejo <span id="village-name"></span></div>
+      <div class="brand">Vilarejo <span id="village-name" title="Ver o mapa do mundo e trocar de vilarejo"></span></div>
       <div id="clock">—</div>
       <button id="menu-btn" aria-label="Menu" title="Seed e novo mundo">☰</button>
       <div class="speed" role="group" aria-label="Velocidade">
@@ -33,6 +33,7 @@
         <div id="alerts"></div>
         <button id="view-toggle">Mapa do mundo (M)</button>
         <button id="center-btn" title="Centralizar na feira (C)" aria-label="Centralizar">◎</button>
+        <div id="place-tag"></div>
         <div id="map-hint"></div>
         <div id="tile-info"></div>
       </section>
@@ -42,11 +43,13 @@
           <button data-tab="pessoa" class="active">Pessoa</button>
           <button data-tab="economia">Economia</button>
           <button data-tab="senhor">Senhor</button>
+          <button data-tab="reino">Reino</button>
           <button data-tab="gente">Gente</button>
         </nav>
         <div id="tab-pessoa" class="tab active"></div>
         <div id="tab-economia" class="tab"></div>
         <div id="tab-senhor" class="tab"></div>
+        <div id="tab-reino" class="tab"></div>
         <div id="tab-gente" class="tab"></div>
       </aside>
       <section id="log-area">
@@ -70,6 +73,7 @@
       <button data-sheet="pessoa">Pessoa</button>
       <button data-sheet="economia">Economia</button>
       <button data-sheet="senhor">Senhor</button>
+      <button data-sheet="reino">Reino</button>
       <button data-sheet="gente">Gente</button>
     </nav>
     <script type="module" src="/src/ui/main.ts"></script>

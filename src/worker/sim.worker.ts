@@ -4,8 +4,9 @@
  */
 import { economyReport } from '../engine/economy';
 import { mapOf } from '../engine/context';
+import { territoryGrid } from '../engine/realm';
 import { createSimulation, step, type Simulation } from '../engine/sim';
-import type { Command } from '../engine/types';
+import type { Command, SimEvent } from '../engine/types';
 import type { FromWorker, Speed, ToWorker } from './protocol';
 
 interface WorkerScope {
@@ -27,20 +28,58 @@ let tpsWindow: number[] = [];
 let timer: ReturnType<typeof setInterval> | undefined;
 /** Quantas plantas o mapa tinha na última vez que foi mandado à UI. */
 let plansSent = 0;
+/** Vilarejo visto de perto (só ele vai inteiro no snapshot). */
+let viewed = 0;
+/** Eventos contados por vilarejo (o estado só conta no mundo todo). */
+let counts = new Map<number, Record<string, number>>();
+
+/** Vilarejo de um evento: o que veio no evento ou o de quem o protagoniza. */
+function eventPlace(ev: SimEvent): number {
+  if (ev.s !== undefined) return ev.s;
+  const c = ev.actors[0] !== undefined ? sim!.ctx.civById.get(ev.actors[0]) : undefined;
+  return c?.settlement ?? 0;
+}
+
+function sendLocal(fresh: boolean): void {
+  if (!sim) return;
+  const local = mapOf(sim.ctx, viewed);
+  plansSent = local.plans.length;
+  const ground = local.ground.slice();
+  const obj = local.obj.slice();
+  scope.postMessage({ type: 'local', settlement: viewed, fresh, local: { size: local.size, ground, obj, plans: local.plans, lots: local.lots } }, [ground.buffer, obj.buffer]);
+}
 
 function sendSnapshot(): void {
   if (!sim) return;
   const { state, ctx } = sim;
   const fresh = state.eventCount - lastEventSent;
-  const events = fresh > 0 ? state.events.slice(-Math.min(fresh, state.events.length)) : [];
+  const raw = fresh > 0 ? state.events.slice(-Math.min(fresh, state.events.length)) : [];
   lastEventSent = state.eventCount;
+  const names: Record<number, string> = {};
+  const events = raw.map((ev) => {
+    const at = eventPlace(ev);
+    const c = counts.get(at) ?? {};
+    c[ev.type] = (c[ev.type] ?? 0) + 1;
+    counts.set(at, c);
+    for (const id of ev.actors) {
+      const civ = ctx.civById.get(id);
+      if (civ && civ.settlement !== viewed) names[id] = civ.name;
+    }
+    return { ...ev, s: at };
+  });
   const now = performance.now();
   tpsWindow = tpsWindow.filter((t) => now - t < 1000);
+  const here = <T extends { settlement: number }>(list: T[]) => list.filter((x) => x.settlement === viewed);
   scope.postMessage({
     type: 'snapshot',
-    state: { ...state, events: [] },
+    viewed,
+    state: {
+      ...state, events: [], civs: here(state.civs), families: here(state.families), buildings: here(state.buildings),
+      obras: here(state.obras), eventsByType: counts.get(viewed) ?? {},
+    },
     events,
-    economy: economyReport(state, ctx, state.settlements[0]!),
+    names,
+    economy: economyReport(state, ctx, ctx.settlementById.get(viewed)!),
     speed,
     tps: tpsWindow.length,
   });
@@ -67,13 +106,7 @@ function loop(): void {
   }
   if (n > 0) {
     // Casa nova pronta: manda o mapa de perto de novo, antes do snapshot que já tem a construção.
-    const local = mapOf(sim.ctx, sim.state.settlements[0]!.id);
-    if (local.plans.length !== plansSent) {
-      plansSent = local.plans.length;
-      const ground = local.ground.slice();
-      const obj = local.obj.slice();
-      scope.postMessage({ type: 'local', local: { size: local.size, ground, obj, plans: local.plans, lots: local.lots } }, [ground.buffer, obj.buffer]);
-    }
+    if (mapOf(sim.ctx, viewed).plans.length !== plansSent) sendLocal(false);
     sendSnapshot();
   }
 }
@@ -86,17 +119,17 @@ scope.onmessage = (e) => {
       lastEventSent = 0;
       speed = 0;
       pending = [];
+      counts = new Map();
+      viewed = sim.state.settlements[0]!.id;
       const { world, data } = sim.ctx;
-      const local = mapOf(sim.ctx, sim.state.settlements[0]!.id);
-      plansSent = local.plans.length;
       const biome = world.biome.slice();
       const ore = world.ore.slice();
-      const ground = local.ground.slice();
-      const obj = local.obj.slice();
+      const territory = territoryGrid(sim.state, world, data);
+      const villageSpan = mapOf(sim.ctx, viewed).size * data.mundo.local.escala;
       scope.postMessage({
-        type: 'world', seed: msg.seed, width: world.width, height: world.height, biome, ore,
-        local: { size: local.size, ground, obj, plans: local.plans, lots: local.lots, worldX: local.worldX, worldY: local.worldY, escala: data.mundo.local.escala },
-      }, [biome.buffer, ore.buffer, ground.buffer, obj.buffer]);
+        type: 'world', seed: msg.seed, width: world.width, height: world.height, biome, ore, territory, villageSpan,
+      }, [biome.buffer, ore.buffer, territory.buffer]);
+      sendLocal(true);
       sendSnapshot();
       last = performance.now();
       timer ??= setInterval(loop, LOOP_MS);
@@ -110,6 +143,12 @@ scope.onmessage = (e) => {
       break;
     case 'command':
       pending.push(msg.cmd);
+      break;
+    case 'view':
+      if (!sim?.ctx.settlementById.has(msg.settlement) || msg.settlement === viewed) break;
+      viewed = msg.settlement;
+      sendLocal(true);
+      sendSnapshot();
       break;
   }
 };
