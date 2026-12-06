@@ -64,7 +64,7 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
   const cfg = data.config;
   const d = cfg.dinheiro;
   const state: SimState = {
-    version: 5, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1,
+    version: 6, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1,
     settlements: [], buildings: [], civs: [], families: [], moneyIn: 0, moneyOut: 0, events: [],
     eventCount: 0, eventsByType: {}, produced: {}, felled: [], commandLog: [],
   };
@@ -105,6 +105,10 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
     workers: {},
     lastShortageEvent: {},
     earnings: {},
+    policy: { feira: 1, talha: 1, dizimo: 1 },
+    policyByPlayer: {},
+    policyChanged: 0,
+    ledger: {},
     occupation: {},
     occ: { busy: {}, staff: {} },
   };
@@ -117,6 +121,7 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
   lordFam.lord = true;
   solar.owner = lordFam.id;
   store.owner = lordFam.id;
+  for (const b of state.buildings) if (b.kind === 'cadeia') b.owner = lordFam.id;
 
   // Pessoas: traços primeiro, depois ofícios que cada uma aceita.
   const n = cfg.populacao.inicial;
@@ -261,7 +266,7 @@ export function createCiv(
 ): Civ {
   const cfg = data.config;
   const profession = p.profession;
-  const accepted = data.profissoes.filter((x) => !refuses(data, p.traits, x.id) && !x.tags.includes('nobre'));
+  const accepted = data.profissoes.filter((x) => !refuses(data, p.traits, x.id) && !x.tags.includes('cargo'));
   const passion = chance(rng, cfg.populacao.chancePaixaoIgualProfissao) ? profession : pick(rng, accepted.length ? accepted : data.profissoes).id;
   const skills: Record<string, number> = {};
   for (const prof of data.profissoes) {

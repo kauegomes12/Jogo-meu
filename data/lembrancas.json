@@ -4,6 +4,8 @@
   { "id": "foi_roubado", "nome": "Foi roubado", "valor": -12, "dias": 5, "pilha": 2 },
   { "id": "ladrao_em_casa", "nome": "Pegou um ladrão dentro de casa", "valor": -6, "dias": 4 },
   { "id": "pego_roubando", "nome": "Foi pego roubando", "valor": -8, "dias": 4 },
+  { "id": "preso", "nome": "Passou dias na cadeia", "valor": -12, "dias": 8 },
+  { "id": "virou_guarda", "nome": "Virou guarda do senhor", "valor": 6, "dias": 6 },
   { "id": "morte_casa", "nome": "Alguém da casa morreu", "valor": -25, "dias": 10, "pilha": 2 },
   { "id": "morte_vila", "nome": "Alguém do vilarejo morreu", "valor": -3, "dias": 3, "pilha": 4 },
   { "id": "foi_embora_casa", "nome": "Alguém da casa foi embora", "valor": -10, "dias": 6 },

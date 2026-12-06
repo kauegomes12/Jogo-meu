@@ -13,7 +13,7 @@ import type { Settlement, SimState } from './types';
 /** O ofício mais em falta (falta do produto dividida por quem já trabalha nele) que a pessoa aceita. */
 function neededProfession(state: SimState, ctx: Ctx, s: Settlement, traits: string[]): string {
   const refused = computeMods(traits, ctx.data).refuse;
-  const accepted = ctx.data.profissoes.filter((p) => !p.tags.includes('nobre') && !p.tags.some((tag) => refused.includes(tag)));
+  const accepted = ctx.data.profissoes.filter((p) => !p.tags.includes('cargo') && !p.tags.some((tag) => refused.includes(tag)));
   let best: { id: string; score: number } | undefined;
   for (const p of accepted) {
     let sh = 0;

@@ -19,7 +19,7 @@ export type ChaoId = (typeof Chao)[keyof typeof Chao];
 
 export const Obj = { Nada: 0, Arvore: 1, Rocha: 2, Minerio: 3, Arbusto: 4, Poco: 5 } as const;
 
-export type PlanKind = 'armazem' | 'oficina' | 'casa' | 'taverna' | 'capela' | 'solar';
+export type PlanKind = 'armazem' | 'oficina' | 'casa' | 'taverna' | 'capela' | 'solar' | 'cadeia';
 
 export interface Point {
   x: number;
@@ -69,7 +69,7 @@ export interface PlanRequest {
   profession?: string;
 }
 
-const SIZES: Record<PlanKind, [number, number]> = { armazem: [8, 6], oficina: [6, 5], casa: [6, 5], taverna: [8, 6], capela: [7, 7], solar: [8, 6] };
+const SIZES: Record<PlanKind, [number, number]> = { armazem: [8, 6], oficina: [6, 5], casa: [6, 5], taverna: [8, 6], capela: [7, 7], solar: [8, 6], cadeia: [5, 4] };
 
 export const idx = (m: LocalMap, x: number, y: number) => y * m.size + x;
 export const inMap = (m: LocalMap, x: number, y: number) => x >= 0 && y >= 0 && x < m.size && y < m.size;
@@ -79,9 +79,9 @@ export function villageRequests(data: GameData): PlanRequest[] {
   // O ofício da fé (sacerdote) trabalha na capela, não numa oficina.
   const priest = data.profissoes.find((p) => p.tags.includes('fe'));
   const out: PlanRequest[] = [{ kind: 'armazem' }, { kind: 'taverna' }, priest ? { kind: 'capela', profession: priest.id } : { kind: 'capela' }];
-  // O senhor mora no solar, ao lado da feira.
-  out.push({ kind: 'solar' });
-  for (const p of data.profissoes) if (!p.local && p !== priest && !p.tags.includes('nobre')) out.push({ kind: 'oficina', profession: p.id });
+  // O senhor mora no solar, ao lado da feira; a cadeia é dele.
+  out.push({ kind: 'solar' }, { kind: 'cadeia' });
+  for (const p of data.profissoes) if (!p.local && p !== priest && !p.tags.includes('cargo')) out.push({ kind: 'oficina', profession: p.id });
   const [minH, maxH] = data.config.populacao.moradoresPorCasa;
   const houses = Math.ceil(data.config.populacao.inicial / ((minH + maxH) / 2)) + data.mundo.local.casasSobrando;
   for (let i = 0; i < houses; i++) out.push({ kind: 'casa' });
@@ -456,6 +456,14 @@ function furnish(req: PlanRequest, x0: number, y0: number, w: number, h: number,
       furniture.push({ k: 'prateleira', x: ix + 2, y: backY }, { k: 'prateleira', x: ix + 3, y: backY });
       furniture.push({ k: 'caixote', x: ix, y: frontY }, { k: 'barril', x: ix + iw - 1, y: frontY });
     }
+  } else if (req.kind === 'cadeia') {
+    // Celas no fundo (catres), um banco para o carcereiro perto da porta.
+    for (let i = 0; i < iw; i++) {
+      beds.push({ x: ix + i, y: backY });
+      furniture.push({ k: 'cama', x: ix + i, y: backY });
+    }
+    furniture.push({ k: 'banco', x: ix, y: frontY });
+    spot = { x: ix + (iw >> 1), y: frontY };
   } else if (req.kind === 'oficina') {
     const sx = ix + (iw >> 1);
     furniture.push({ k: 'estacao', x: sx, y: backY });

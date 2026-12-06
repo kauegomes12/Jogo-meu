@@ -138,6 +138,13 @@
   "desgaste": "uso"
  },
  {
+  "id": "lanca",
+  "nome": "Lança",
+  "categoria": "ferramenta",
+  "durabilidade": 60,
+  "desgaste": "dia"
+ },
+ {
   "id": "foice",
   "nome": "Foice",
   "categoria": "ferramenta",

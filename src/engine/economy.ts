@@ -244,8 +244,8 @@ export function chooseRecipe(state: SimState, ctx: Ctx, s: Settlement, professio
 /** Bico: trabalho temporário em outro ofício que o civil aceita fazer. */
 export function chooseOddJob(state: SimState, ctx: Ctx, s: Settlement, civ: Civ): WorkChoice | undefined {
   const limiar = ctx.data.config.trabalho.limiarBico;
-  // O senhor não trabalha.
-  if (ctx.data.profissao.get(civ.profession)?.tags.includes('nobre')) return undefined;
+  // O senhor e a guarda não fazem bico.
+  if (ctx.data.profissao.get(civ.profession)?.tags.includes('cargo')) return undefined;
   let best: { recipe: ReceitaDef; score: number } | undefined;
   for (const p of ctx.data.profissoes) {
     if (p.id === civ.profession || refusingTrait(ctx, civ, p.id)) continue;

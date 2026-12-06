@@ -178,6 +178,11 @@ export class VillageView {
       const lord = state.families.find((f) => f.lord);
       return `Solar do senhor${lord ? ` · ${lord.money} moedas` : ''}`;
     }
+    if (p.kind === 'cadeia') {
+      const b = state.buildings.find((x) => x.plan === plan);
+      const n = b ? state.civs.filter((c) => c.alive && c.jail?.building === b.id).length : 0;
+      return `Cadeia do senhor${n > 0 ? ` · ${n} ${n === 1 ? 'preso' : 'presos'}` : ' · vazia'}`;
+    }
     if (p.kind === 'taverna') {
       const b = state.buildings.find((x) => x.plan === plan);
       const n = b ? state.civs.filter((c) => c.alive && c.task?.action === 'lazer' && c.task.target === b.id).length : 0;

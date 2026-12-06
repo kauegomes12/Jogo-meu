@@ -110,6 +110,14 @@ export interface Civ {
   ties: Tie[];
   /** Tick da última troca de ofício (não troca de novo antes de uma estação). */
   careerSince?: number;
+  /** Ofício de antes de virar guarda (para voltar a ele). */
+  prevProfession?: string;
+  /** Guarda: dias seguidos sem receber o salário. */
+  unpaid?: number;
+  /** Preso na cadeia até este tick. */
+  jail?: { until: number; building: number };
+  /** Quantas vezes foi pego roubando pela guarda. */
+  crimes?: number;
 }
 
 export interface Tie {
@@ -117,7 +125,7 @@ export interface Tie {
   v: number;
 }
 
-export type BuildingKind = 'armazem' | 'casa' | 'oficina' | 'taverna' | 'capela' | 'solar';
+export type BuildingKind = 'armazem' | 'casa' | 'oficina' | 'taverna' | 'capela' | 'solar' | 'cadeia';
 
 export interface Building {
   id: number;
@@ -191,8 +199,24 @@ export interface Settlement {
   occupation: Record<string, number>;
   /** Amostras do dia para a ocupação: decisões com trabalho no ofício e decisões ao todo. */
   occ: { busy: Record<string, number>; staff: Record<string, number> };
+  /** Nível de cada imposto (0 baixo, 1 normal, 2 alto) e quantos guardas o senhor quer. */
+  policy: Policy;
+  /** Impostos que o jogador fixou (o senhor não mexe neles). */
+  policyByPlayer: Record<string, boolean>;
+  /** Último tick em que o senhor mudou algum imposto. */
+  policyChanged: number;
+  /** Família do sacerdote (recebe o dízimo), se houver. */
+  church?: number;
+  /** Moedas arrecadadas e gastas, somadas desde a fundação (impostos, esmolas, salários da guarda). */
+  ledger: Record<string, number>;
   /** Último tick em que a falta de cada item foi anunciada. */
   lastShortageEvent: Record<string, number>;
+}
+
+export interface Policy {
+  feira: number;
+  talha: number;
+  dizimo: number;
 }
 
 export interface SimEvent {
@@ -203,7 +227,10 @@ export interface SimEvent {
   data: Record<string, string | number>;
 }
 
-export type Command = { type: 'setProfession'; civ: number; profession: string };
+export type Command =
+  | { type: 'setProfession'; civ: number; profession: string }
+  /** O jogador fixa um imposto num nível (ou devolve a decisão ao senhor com `level` null). */
+  | { type: 'setPolicy'; settlement: number; key: 'feira' | 'talha' | 'dizimo'; level: number | null };
 
 export interface CommandRecord {
   tick: number;
@@ -211,7 +238,7 @@ export interface CommandRecord {
 }
 
 export interface SimState {
-  version: 5;
+  version: 6;
   seed: string;
   tick: number;
   rng: RngState;

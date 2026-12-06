@@ -17,7 +17,7 @@ export const ACOES = [
   'dormir', 'comer', 'aquecer', 'lavar', 'beber', 'abastecer_casa', 'buscar_posse',
   'trabalhar', 'bico', 'acumular', 'roubar', 'dividir', 'ocioso', 'ficar_em_casa', 'bebedeira',
   'beber_agua', 'tratar', 'repousar', 'greve', 'isolar', 'brigar', 'comilanca', 'ir_embora',
-  'lazer', 'rezar', 'celebrar', 'mobiliar', 'comprar',
+  'lazer', 'rezar', 'celebrar', 'mobiliar', 'comprar', 'patrulhar', 'preso',
 ] as const;
 /** Como cada necessidade é satisfeita (cada uma tem lógica própria no código). */
 export const SATISFACOES = ['comer', 'dormir', 'aquecer', 'lavar', 'beber', 'agua', 'lazer', 'companhia', 'fe'] as const;
@@ -34,7 +34,7 @@ export const LEMBRANCAS_DO_CODIGO = [
   'foi_embora_casa', 'dormiu_chao', 'casa_fria', 'recebeu_ajuda', 'ajudou', 'bebeu', 'trabalho_paixao',
   'tiraram_oficio', 'apanhou', 'brigou', 'desabafou', 'foi_tratado', 'curou_alguem', 'chegou_vila', 'inspirado',
   'boa_conversa', 'conversa_amigo', 'discussao', 'amigo_morreu', 'noite_taverna', 'missa', 'missa_com_velas',
-  'sem_salario', 'pediu_esmola', 'casa_propria',
+  'sem_salario', 'pediu_esmola', 'casa_propria', 'preso', 'virou_guarda',
 ] as const;
 
 export type Local = (typeof LOCAIS)[number];
@@ -226,6 +226,16 @@ export const EfeitoSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('multDiscussao'), valor: z.number().nonnegative() }),
   /** Multiplica o ganho que a pessoa exige para trocar de ofício. */
   z.object({ tipo: z.literal('resistenciaTroca'), valor: z.number().positive() }),
+  /**
+   * Como a pessoa governa se for o senhor: níveis a mais (ou a menos) nos impostos e no dízimo,
+   * e quanto do que sobra no cofre vira esmola.
+   */
+  z.object({
+    tipo: z.literal('senhor'), imposto: z.number().int().default(0), dizimo: z.number().int().default(0),
+    esmola: z.number().positive().default(1),
+  }),
+  /** Como a pessoa age se for guarda: chance de fingir que não viu, chance de aceitar suborno. */
+  z.object({ tipo: z.literal('guarda'), ignora: z.number().min(0).max(1).default(0), suborno: z.number().min(0).max(1).default(0) }),
 ]);
 
 export const TracoSchema = z.object({
@@ -238,6 +248,39 @@ export const TracoSchema = z.object({
   incompativel: z.array(id).default([]),
   efeitos: z.array(EfeitoSchema),
 });
+
+// ---------- Políticas (impostos) ----------
+
+const ImpostoSchema = z.object({
+  nome: z.string(),
+  /** Artigo do nome ("a" taxa, "o" dízimo), para os textos. */
+  artigo: z.enum(['a', 'o']),
+  descricao: z.string(),
+  /** Alíquota em cada nível (baixo, normal, alto). */
+  niveis: z.array(z.number().min(0).max(1)).length(3),
+});
+
+/** Os impostos que o código sabe cobrar; os dados dão nome, texto e alíquotas. */
+export const PoliticasSchema = z.object({
+  niveis: z.array(z.string()).length(3),
+  impostos: z.object({ feira: ImpostoSchema, talha: ImpostoSchema, dizimo: ImpostoSchema }),
+  senhor: z.object({
+    /** O senhor só mexe num imposto de novo depois de tantos dias. */
+    diasEntreMudancas: z.number().nonnegative(),
+    /** Cofre abaixo desta fração da reserva: o senhor sobe impostos. */
+    cofreBaixo: z.number().nonnegative(),
+    /** Cofre acima de tantas vezes a reserva: o senhor baixa impostos. */
+    cofreAlto: z.number().nonnegative(),
+  }),
+  igreja: z.object({
+    /** Moedas que a família do sacerdote guarda antes de dar esmola. */
+    reserva: z.number().nonnegative(),
+    /** Fração do que passa da reserva que vira esmola, por dia. */
+    esmola: z.number().min(0).max(1),
+  }),
+});
+export type Politicas = z.infer<typeof PoliticasSchema>;
+export type ImpostoId = keyof Politicas['impostos'];
 
 // ---------- Configuração de simulação e balanceamento ----------
 
@@ -270,6 +313,31 @@ export const ConfigSchema = z.object({
     multPaixao: z.number().positive(),
     permitirBico: z.boolean(),
     limiarBico: z.number().min(0).max(1),
+  }),
+  /** Guarda, prisão e expulsão. */
+  lei: z.object({
+    /** Um guarda para cada tantos moradores (a partir de `populacaoMinima`). */
+    habitantesPorGuarda: z.number().positive(),
+    populacaoMinima: z.number().int().nonnegative(),
+    /** Moedas por dia que o senhor paga a cada guarda. */
+    salarioGuarda: z.number().int().nonnegative(),
+    /** O senhor só contrata se tiver o salário de todos por tantos dias. */
+    diasReservaSalario: z.number().nonnegative(),
+    /** Dias sem salário até o guarda largar o posto. */
+    diasSemSalario: z.number().int().positive(),
+    /** Distância (tiles) em que um guarda pode ver um roubo. */
+    raioGuarda: z.number().positive(),
+    /** Chance de um guarda por perto pegar o ladrão (cai com a distância; sem lança, pela metade). */
+    chancePegar: z.number().min(0).max(1),
+    multSemLanca: z.number().min(0).max(1),
+    /** O ladrão oferece suborno se tiver ao menos isto; o guarda leva até `subornoMax`. */
+    subornoMin: z.number().int().nonnegative(),
+    subornoMax: z.number().int().nonnegative(),
+    diasPrisao: z.number().positive(),
+    /** Na enésima vez em que é pego, o ladrão é expulso do vilarejo. */
+    vezesExpulsao: z.number().int().positive(),
+    /** Horas (fração do dia) em que os presos recebem comida e água. */
+    horasRefeicaoPresos: z.array(z.number().min(0).max(1)),
   }),
   /** Troca de ofício pelo ganho. */
   oficio: z.object({
@@ -374,7 +442,6 @@ export const ConfigSchema = z.object({
     /** Fração do caminho até o preço novo a cada recálculo (suaviza). */
     suavizacaoPreco: z.number().min(0).max(1),
     /** Parte de cada venda na feira que vai para o senhor. */
-    taxaFeira: z.number().min(0).max(1),
     /** O senhor compra mercadoria encalhada há tantos dias, com este desconto sobre o preço. */
     diasEncalhe: z.number().positive(),
     descontoSenhor: z.number().min(0).max(1),
@@ -404,7 +471,6 @@ export const ConfigSchema = z.object({
     taxaCurandeiro: z.number().int().nonnegative(),
     taxaTaverna: z.number().int().nonnegative(),
     /** Talha: parte por dia do dinheiro de cada família acima da isenção (por pessoa) que vai para o senhor. */
-    talha: z.number().min(0).max(1),
     isencaoTalhaPorPessoa: z.number().nonnegative(),
     /** Fração por dia do que passa da reserva do senhor que ele dá de esmola às famílias pobres. */
     esmolaSenhor: z.number().min(0).max(1),

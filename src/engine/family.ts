@@ -7,6 +7,7 @@ import { dailyConsumption } from './economy';
 import { emit } from './events';
 import { onCivGone, remember } from './mood';
 import { consignAll, lordFamily, lotsToLord, transfer } from './market';
+import { addLedger, churchFamily, giveAlms, lordCiv, taxRate, updateChurch, updateLordPolicy } from './policy';
 import type { Civ, Family, SimState } from './types';
 
 /** Como se fala de uma família no log: "o senhor" ou "a família Silva". */
@@ -110,34 +111,41 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
     if (fam.rent.unpaid === d.diasDespejo - 2) emit(state, 'aluguel_atrasado', [fam.members[0]!], { familia: fam.name, dono: familyLabel(owner) });
     if (fam.rent.unpaid >= d.diasDespejo) evict(state, ctx, fam, owner);
   }
-  // Talha: o senhor recolhe uma parte do dinheiro parado (acima do que a família precisa para viver).
-  const lord = lordFamily(ctx);
-  let talha = 0;
-  for (const fam of state.families) {
-    if (fam.gone || fam.lord) continue;
-    const free = fam.money - d.isencaoTalhaPorPessoa * Math.max(1, membersOf(ctx, fam).length);
-    if (free > 0) talha += transfer(fam, lord, Math.floor(free * d.talha));
-  }
-  if (talha > 0) emit(state, 'talha', [], { valor: talha });
-  // Esmola: o que passa da reserva do senhor volta às famílias mais pobres (as mais pobres primeiro).
-  let budget = Math.floor((lord.money - d.reservaSenhor) * d.esmolaSenhor);
-  if (budget > 0) {
-    const floor = d.isencaoTalhaPorPessoa / 2;
-    const poor = state.families
-      .filter((f) => !f.gone && !f.lord && membersOf(ctx, f).length > 0)
-      .map((f) => ({ f, gap: Math.floor(floor * membersOf(ctx, f).length - f.money) }))
-      .filter((x) => x.gap > 0)
-      .sort((a, b) => b.gap - a.gap || a.f.id - b.f.id);
-    let given = 0;
-    let n = 0;
-    for (const { f, gap } of poor) {
-      if (budget <= 0) break;
-      const g = transfer(lord, f, Math.min(gap, budget));
-      budget -= g;
-      given += g;
-      n++;
+  for (const s of state.settlements) {
+    updateChurch(state, ctx, s);
+    updateLordPolicy(state, ctx, s);
+    // Talha: o senhor recolhe uma parte do dinheiro parado (acima do que a família precisa para viver).
+    const lord = lordFamily(ctx);
+    const rate = taxRate(ctx, s, 'talha');
+    let talha = 0;
+    for (const fam of state.families) {
+      if (fam.gone || fam.lord) continue;
+      const free = fam.money - d.isencaoTalhaPorPessoa * Math.max(1, membersOf(ctx, fam).length);
+      if (free > 0) talha += transfer(fam, lord, Math.floor(free * rate));
     }
-    if (given > 0) emit(state, 'esmola_moedas', [], { valor: given, qtd: n });
+    addLedger(s, 'talha', talha);
+    if (talha > 0) emit(state, 'talha', [], { valor: talha });
+    // Esmola: parte do que passa da reserva do senhor volta às famílias mais pobres (quanto, depende dele).
+    const lc = lordCiv(ctx);
+    const share = Math.min(1, d.esmolaSenhor * (lc ? modsOf(ctx, lc).lord.esmola : 1));
+    const budget = Math.floor((lord.money - d.reservaSenhor) * share);
+    if (budget > 0) {
+      const [given, n] = giveAlms(state, ctx, lord, budget, d.isencaoTalhaPorPessoa / 2);
+      addLedger(s, 'esmola', given);
+      if (given > 0) emit(state, 'esmola_moedas', lc ? [lc.id] : [], { valor: given, qtd: n });
+    }
+    // A igreja também dá esmola com o dízimo que sobra.
+    const church = churchFamily(ctx, s);
+    const ig = ctx.data.politicas.igreja;
+    if (church) {
+      const b = Math.floor((church.money - ig.reserva) * ig.esmola);
+      if (b > 0) {
+        const [given, n] = giveAlms(state, ctx, church, b, d.isencaoTalhaPorPessoa / 2);
+        addLedger(s, 'esmola_igreja', given);
+        const priest = membersOf(ctx, church).find((c) => ctx.data.profissao.get(c.profession)?.tags.includes('fe'));
+        if (given > 0) emit(state, 'esmola_igreja', priest ? [priest.id] : [], { valor: given, qtd: n });
+      }
+    }
   }
   for (const s of state.settlements) s.medianWealth = medianWealth(state, ctx);
 }

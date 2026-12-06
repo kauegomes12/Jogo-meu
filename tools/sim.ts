@@ -45,6 +45,10 @@ function summarize(sim: Simulation): string {
   const broke = fams.filter((f) => f.money < 20).length;
   lines.push(`Dinheiro: total ${total} (entrou ${state.moneyIn}, saiu ${state.moneyOut})  senhor ${lord.money}  famílias ${fams.length}: mín ${money[0] ?? 0} meio ${money[money.length >> 1] ?? 0} máx ${money[money.length - 1] ?? 0}, quase sem nada ${broke}  aluguel ${fams.filter((f) => f.rent).length}`);
   const price = (k: string) => (s.prices[k] ?? 0).toFixed(1);
+  const s0 = state.settlements[0]!;
+  const ev = (t: string) => state.eventsByType[t] ?? 0;
+  const lvl = (k: 'feira' | 'talha' | 'dizimo') => sim.ctx.data.politicas.niveis[s0.policy[k]];
+  lines.push(`Lei: impostos feira ${lvl('feira')} talha ${lvl('talha')} dízimo ${lvl('dizimo')}  guardas ${state.civs.filter((c) => c.alive && c.profession === 'guarda').length}  roubos ${ev('roubo') + ev('furto_armazem') + ev('crise_furto')} presos ${ev('preso')} subornos ${ev('suborno')} expulsos ${ev('expulso')}  trocas de ofício ${ev('troca_oficio')}`);
   lines.push(`Preços: pão ${price('pao')} carne ${price('carne')} trigo ${price('trigo')} tora ${price('tora')} sabão ${price('sabao')} roupa ${price('roupa')} machado ${price('machado')}`);
   const byType = Object.entries(state.eventsByType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' ');
   lines.push(`Eventos: ${byType}`);

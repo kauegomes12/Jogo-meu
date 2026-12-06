@@ -27,6 +27,7 @@
   { "id": "forjar_foice", "profissao": "ferreiro", "entradas": { "ferro": 1, "cabo": 1, "carvao": 1 }, "saidas": { "foice": 1 }, "horas": 5 },
   { "id": "forjar_picareta", "profissao": "ferreiro", "entradas": { "ferro": 1, "cabo": 1, "carvao": 1 }, "saidas": { "picareta": 1 }, "horas": 5 },
   { "id": "forjar_martelo", "profissao": "ferreiro", "entradas": { "ferro": 1, "cabo": 1, "carvao": 1 }, "saidas": { "martelo": 1 }, "horas": 5 },
+  { "id": "forjar_lanca", "profissao": "ferreiro", "entradas": { "ferro": 1, "cabo": 1, "carvao": 1 }, "saidas": { "lanca": 1 }, "horas": 5 },
   { "id": "forjar_faca", "profissao": "ferreiro", "entradas": { "ferro": 1, "cabo": 1, "carvao": 1 }, "saidas": { "faca": 2 }, "horas": 4.4 },
   { "id": "soprar_vidro", "profissao": "vidreiro", "entradas": { "areia": 3, "cinza": 1, "carvao": 1 }, "saidas": { "vidro": 2 }, "horas": 5 },
   { "id": "fazer_oculos", "profissao": "oculista", "entradas": { "vidro": 1, "armacao": 1 }, "saidas": { "oculos": 1 }, "horas": 8.6 },

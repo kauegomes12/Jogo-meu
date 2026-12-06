@@ -7,7 +7,7 @@ import { eventImportance, formatEvent, formatTime, itemName } from '../text/form
 import type { FromWorker, Speed, ToWorker } from '../worker/protocol';
 import { itemIconUrl, portraitUrl } from './art';
 import { WorldView } from './map';
-import { civLink, economyPanel, esc, personBody, personHeader, peopleList } from './panels';
+import { civLink, economyPanel, esc, lordPanel, personBody, personHeader, peopleList } from './panels';
 import { VillageView } from './village';
 
 const data = defaultGameData();
@@ -318,6 +318,9 @@ function renderPanels(): void {
     if (body) body.innerHTML = personBody(data, state, civ);
   } else if (currentTab === 'economia') {
     $('#tab-economia').innerHTML = economyPanel(data, state, economy);
+  } else if (currentTab === 'senhor') {
+    // Não redesenha enquanto o jogador mexe num imposto.
+    if (!(document.activeElement as HTMLElement | null)?.classList.contains('policy-select')) $('#tab-senhor').innerHTML = lordPanel(data, state);
   } else if (currentTab === 'gente') {
     const el = $('#tab-gente');
     if (!el.querySelector('input')) {
@@ -348,6 +351,13 @@ document.addEventListener('change', (e) => {
     send({ type: 'command', cmd: { type: 'setProfession', civ: selected, profession: (t as HTMLSelectElement).value } });
     (t as HTMLSelectElement).blur();
     headerKey = '';
+  }
+  if (t.classList.contains('policy-select') && state) {
+    const v = (t as HTMLSelectElement).value;
+    const key = t.dataset.key as 'feira' | 'talha' | 'dizimo';
+    send({ type: 'command', cmd: { type: 'setPolicy', settlement: state.settlements[0]!.id, key, level: v === 'auto' ? null : Number(v) } });
+    (t as HTMLSelectElement).blur();
+    panelsDirty = true;
   }
   if (t.id === 'log-level' || t.id === 'log-only-selected') rebuildLog();
 });

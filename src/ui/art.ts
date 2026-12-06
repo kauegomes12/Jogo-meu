@@ -255,6 +255,7 @@ const WALL: Record<string, [string, string, string]> = {
   taverna: ['#7a4426', '#9a5c36', '#4a2814'],
   capela: ['#b4ada0', '#d6d0c4', '#7a7468'],
   solar: ['#a89a86', '#c9bca6', '#6e6252'],
+  cadeia: ['#5e5f62', '#7d7e82', '#38393c'],
 };
 
 function wall(g: CanvasRenderingContext2D, tx: number, ty: number, kind: string, isWall: (x: number, y: number) => boolean, season: Season): void {
@@ -262,7 +263,7 @@ function wall(g: CanvasRenderingContext2D, tx: number, ty: number, kind: string,
   const X = tx * T;
   const Y = ty * T;
   rect(g, X, Y, T, T, fill);
-  if (kind === 'oficina' || kind === 'capela' || kind === 'solar') {
+  if (kind === 'oficina' || kind === 'capela' || kind === 'solar' || kind === 'cadeia') {
     // Pedras.
     for (let j = 0; j < T; j += 4) for (let i = (j / 4) % 2 ? 0 : 4; i < T; i += 8) rect(g, X + i, Y + j, 1, 4, dark);
     for (let j = 3; j < T; j += 4) rect(g, X, Y + j, T, 1, dark);

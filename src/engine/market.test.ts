@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { familyOf } from './family';
 import { buy, consign, lordBuysStale, lordFamily, totalMoney } from './market';
+import { taxRate } from './policy';
 import { createSimulation, runTicks } from './sim';
 import type { Family, Settlement, SimState } from './types';
 
@@ -37,7 +38,7 @@ describe('famílias, dinheiro e feira', () => {
   it('quem compra paga ao dono; o senhor fica com a taxa', () => {
     const { state, ctx } = createSimulation('compra');
     const s = state.settlements[0]!;
-    const [seller, buyer] = state.families.filter((f) => !f.lord) as [Family, Family];
+    const [seller, buyer] = state.families.filter((f) => !f.lord && f.id !== s.church) as [Family, Family];
     const lord = lordFamily(ctx);
     consign(state, ctx, s, seller.id, 'movel', 3);
     const price = s.prices.movel!;
@@ -47,10 +48,12 @@ describe('famílias, dinheiro e feira', () => {
     // O lote do produtor sai antes do lote do senhor.
     expect(buy(ctx, s, buyer, 'movel', 2)).toBe(2);
     const cost = Math.round(price * 2);
-    const tax = Math.floor(cost * ctx.data.config.dinheiro.taxaFeira);
+    const tax = Math.floor(cost * taxRate(ctx, s, 'feira'));
+    const tithe = s.church !== undefined ? Math.floor(cost * taxRate(ctx, s, 'dizimo')) : 0;
     expect(buyer.money).toBe(m0.b - cost);
-    expect(seller.money).toBe(m0.s + cost - tax);
+    expect(seller.money).toBe(m0.s + cost - tax - tithe);
     expect(lord.money).toBe(m0.l + tax);
+    expect(s.ledger.feira).toBe(tax);
     expect(lotsMatchStock(s)).toBe(true);
     // Sem dinheiro, não leva.
     buyer.money = 0;

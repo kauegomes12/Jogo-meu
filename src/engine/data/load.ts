@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import {
   ConfigSchema, CriseSchema, DoencaSchema, ItemSchema, LEMBRANCAS_DO_CODIGO, LembrancaSchema, MundoSchema,
-  NecessidadeSchema, NomesSchema, ProfissaoSchema, ReceitaSchema, TextosSchema, TracoSchema,
+  NecessidadeSchema, NomesSchema, PoliticasSchema, ProfissaoSchema, ReceitaSchema, TextosSchema, TracoSchema,
   type Config, type CriseDef, type DoencaDef, type ItemDef, type LembrancaDef, type MundoConfig,
-  type NecessidadeDef, type Nomes, type ProfissaoDef, type ReceitaDef, type Textos, type TracoDef,
+  type NecessidadeDef, type Nomes, type Politicas, type ProfissaoDef, type ReceitaDef, type Textos, type TracoDef,
 } from './schema';
 
 export interface RawData {
@@ -19,6 +19,7 @@ export interface RawData {
   doencas: unknown;
   nomes: unknown;
   textos: unknown;
+  politicas: unknown;
 }
 
 export interface GameData {
@@ -26,6 +27,7 @@ export interface GameData {
   config: Config;
   nomes: Nomes;
   textos: Textos;
+  politicas: Politicas;
   itens: ItemDef[];
   profissoes: ProfissaoDef[];
   receitas: ReceitaDef[];
@@ -81,7 +83,8 @@ export function loadGameData(raw: RawData): GameData {
   const doencas = parse(z.array(DoencaSchema), raw.doencas, 'doencas.json', errors);
   const nomes = parse(NomesSchema, raw.nomes, 'nomes.json', errors);
   const textos = parse(TextosSchema, raw.textos, 'textos.json', errors);
-  if (!mundo || !config || !itens || !profissoes || !receitas || !necessidades || !tracos || !lembrancas || !crises || !doencas || !nomes || !textos) {
+  const politicas = parse(PoliticasSchema, raw.politicas, 'politicas.json', errors);
+  if (!mundo || !config || !itens || !profissoes || !receitas || !necessidades || !tracos || !lembrancas || !crises || !doencas || !nomes || !textos || !politicas) {
     throw new DataError('Dados inválidos:\n' + errors.join('\n'));
   }
 
@@ -143,7 +146,7 @@ export function loadGameData(raw: RawData): GameData {
     }
   }
   for (const p of profissoes) {
-    if (receitasPorProfissao.get(p.id)!.length === 0 && !p.tags.includes('nobre')) errors.push(`profissoes.json: "${p.id}" não tem nenhuma receita`);
+    if (receitasPorProfissao.get(p.id)!.length === 0 && !p.tags.includes('cargo')) errors.push(`profissoes.json: "${p.id}" não tem nenhuma receita`);
   }
   // Princípio "tudo é feito por alguém": todo item precisa ser produzido por alguma receita.
   for (const it of itens) {
@@ -198,7 +201,7 @@ export function loadGameData(raw: RawData): GameData {
   if (errors.length > 0) throw new DataError('Dados inválidos:\n' + errors.join('\n'));
 
   return {
-    mundo, config, nomes, textos, itens, profissoes, receitas, necessidades, tracos, lembrancas, crises, doencas,
+    mundo, config, nomes, textos, politicas, itens, profissoes, receitas, necessidades, tracos, lembrancas, crises, doencas,
     item, profissao, receita, necessidade, traco, lembranca, crise, doenca, receitasPorProfissao, receitasQueProduzem,
   };
 }

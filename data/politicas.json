@@ -1,0 +1,48 @@
+{
+  "niveis": [
+    "baixo",
+    "normal",
+    "alto"
+  ],
+  "impostos": {
+    "feira": {
+      "nome": "Taxa da feira",
+      "artigo": "a",
+      "descricao": "Parte de cada venda na feira que fica com o senhor.",
+      "niveis": [
+        0.02,
+        0.05,
+        0.1
+      ]
+    },
+    "talha": {
+      "nome": "Talha",
+      "artigo": "a",
+      "descricao": "Parte do dinheiro parado das famílias (acima do que precisam para viver), recolhida todo dia pelo senhor.",
+      "niveis": [
+        0.01,
+        0.02,
+        0.04
+      ]
+    },
+    "dizimo": {
+      "nome": "Dízimo",
+      "artigo": "o",
+      "descricao": "Parte de cada venda na feira que vai para a igreja; o sacerdote dá esmola com o que sobra.",
+      "niveis": [
+        0,
+        0.03,
+        0.06
+      ]
+    }
+  },
+  "senhor": {
+    "diasEntreMudancas": 5,
+    "cofreBaixo": 0.5,
+    "cofreAlto": 3
+  },
+  "igreja": {
+    "reserva": 300,
+    "esmola": 0.5
+  }
+}

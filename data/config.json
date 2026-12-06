@@ -60,6 +60,25 @@
     "permitirBico": true,
     "limiarBico": 0.15
   },
+  "lei": {
+    "habitantesPorGuarda": 40,
+    "populacaoMinima": 30,
+    "salarioGuarda": 55,
+    "diasReservaSalario": 15,
+    "diasSemSalario": 3,
+    "raioGuarda": 14,
+    "chancePegar": 0.6,
+    "multSemLanca": 0.5,
+    "subornoMin": 30,
+    "subornoMax": 120,
+    "diasPrisao": 3,
+    "vezesExpulsao": 3,
+    "horasRefeicaoPresos": [
+      0.3,
+      0.55,
+      0.8
+    ]
+  },
   "oficio": {
     "diasMinimos": 10,
     "ocupacaoBaixa": 0.3,
@@ -178,7 +197,6 @@
     "precoMin": 0.5,
     "precoMax": 2.0,
     "suavizacaoPreco": 0.25,
-    "taxaFeira": 0.05,
     "diasEncalhe": 2,
     "descontoSenhor": 0.3,
     "reservaSenhor": 4000,
@@ -205,7 +223,6 @@
     "taxaTaverna": 2,
     "humorPobreza": 6,
     "humorRiqueza": 6,
-    "talha": 0.02,
     "isencaoTalhaPorPessoa": 200,
     "esmolaSenhor": 0.25
   },

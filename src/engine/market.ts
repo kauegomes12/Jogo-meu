@@ -7,6 +7,7 @@
 import type { Ctx } from './context';
 import { emit } from './events';
 import { add, get } from './stock';
+import { addLedger, churchFamily, taxRate } from './policy';
 import type { Family, Lot, Settlement, SimState, Stock } from './types';
 
 export function familyById(ctx: Ctx, id: number): Family {
@@ -74,15 +75,20 @@ function cleanLots(s: Settlement, item: string): void {
   else s.lots[item] = kept;
 }
 
-/** Paga uma venda: o dono recebe, menos a taxa do senhor. */
-function paySale(ctx: Ctx, buyer: Family, sellerId: number, cost: number): void {
+/** Paga uma venda: o dono recebe, menos a taxa do senhor e o dízimo da igreja. */
+function paySale(ctx: Ctx, s: Settlement, buyer: Family, sellerId: number, cost: number): void {
   if (cost <= 0) return;
   const seller = familyById(ctx, sellerId);
   const lord = lordFamily(ctx);
   buyer.money -= cost;
-  const tax = seller === lord ? 0 : Math.floor(cost * ctx.data.config.dinheiro.taxaFeira);
-  seller.money += cost - tax;
+  const tax = seller === lord ? 0 : Math.floor(cost * taxRate(ctx, s, 'feira'));
+  const church = churchFamily(ctx, s);
+  const tithe = seller === lord || !church || church === seller ? 0 : Math.floor(cost * taxRate(ctx, s, 'dizimo'));
+  seller.money += cost - tax - tithe;
   lord.money += tax;
+  if (church) church.money += tithe;
+  addLedger(s, 'feira', tax);
+  addLedger(s, 'dizimo', tithe);
 }
 
 /**
@@ -101,7 +107,7 @@ export function buy(ctx: Ctx, s: Settlement, buyer: Family, item: string, want: 
     if (lot.f !== buyer.id) {
       n = Math.min(n, Math.floor(buyer.money / price));
       if (n <= 0) break;
-      paySale(ctx, buyer, lot.f, Math.round(price * n));
+      paySale(ctx, s, buyer, lot.f, Math.round(price * n));
     }
     lot.q -= n;
     got += n;

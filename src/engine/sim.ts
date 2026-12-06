@@ -4,6 +4,8 @@
  */
 import { decide } from './ai';
 import { changeProfession, updateCareers } from './career';
+import { initialPolicy, setPolicy, updateChurch } from './policy';
+import { updateGuards, updatePrisoners } from './law';
 import { coldNow, dayOf, isNight, seasonOf } from './calendar';
 import { createContext, refusingTrait, type Ctx } from './context';
 import { defaultGameData } from './data/bundle';
@@ -33,7 +35,11 @@ export function createSimulation(seed: string, data: GameData = defaultGameData(
   const local = generateLocalMap(world, data, seed);
   const state = createInitialState(seed, data, local);
   const ctx = createContext(state, data, world, local);
-  for (const s of state.settlements) recomputeTargets(state, ctx, s);
+  for (const s of state.settlements) {
+    initialPolicy(ctx, s);
+    updateChurch(state, ctx, s);
+    recomputeTargets(state, ctx, s);
+  }
   return { state, ctx };
 }
 
@@ -59,12 +65,17 @@ export function applyCommand(sim: Simulation, cmd: Command): void {
       emit(state, 'mudou_profissao', [civ.id], { profissao: cmd.profession });
       return;
     }
+    case 'setPolicy': {
+      const s = state.settlements.find((x) => x.id === cmd.settlement);
+      if (s) setPolicy(state, ctx, s, cmd.key, cmd.level);
+      return;
+    }
   }
 }
 
 function shouldInterrupt(sim: Simulation, civ: Civ): boolean {
   const t = civ.task;
-  if (!t) return false;
+  if (!t || civ.jail) return false;
   const { data } = sim.ctx;
   const crit = (n: string) => data.necessidade.get(n)?.critico ?? 0;
   const F = civ.needs.fome ?? 1;
@@ -136,6 +147,8 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
   burnHouseFuel(state, ctx);
   updateFamilies(state, ctx);
   updateCareers(state, ctx);
+  updateGuards(state, ctx);
+  updatePrisoners(state, ctx);
   // Ao fim da tarde o senhor compra o encalhe da feira.
   if (state.tick % tpd === Math.round(cfg.tempo.horaDormir * tpd) - 30) for (const s of state.settlements) lordBuysStale(state, ctx, s);
   checkImmigration(state, ctx);

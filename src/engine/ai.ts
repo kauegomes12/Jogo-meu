@@ -18,7 +18,7 @@ import { afraidToGoOut, isAtHome } from './needs';
 import { isRival } from './social';
 import { nextFloat, nextInt, pickWeighted } from './rng';
 import { foodValue, fuelValue, get, nonFoodCount, total } from './stock';
-import { Chao, idx, inMap, type Point } from './local';
+import { Chao, idx, inMap, restSpot, type Point } from './local';
 import type { Building, Civ, Op, Settlement, SimState, Step, Task } from './types';
 
 interface Candidate {
@@ -216,6 +216,12 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   const afraid = afraidToGoOut(ctx, civ);
   const crit = (need: string) => data.necessidade.get(need)?.critico ?? 0;
   const cands: Candidate[] = [];
+  // --- Preso: fica na cela até cumprir a pena (o carcereiro traz comida e água) ---
+  if (civ.jail) {
+    const jail = ctx.buildingById.get(civ.jail.building)!;
+    const n = state.civs.filter((c) => c.alive && c.jail?.building === jail.id && c.id < civ.id).length;
+    return task('preso', 'cadeia', [go(restSpot(planOf(ctx, jail), n)), { k: 'sleep', until: civ.jail.until }]);
+  }
   // --- Crise: a primeira tarefa sai na hora; depois, nada de trabalho até a crise passar ---
   if (civ.crisis && !civ.crisis.started) {
     civ.crisis.started = true;
@@ -407,6 +413,16 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
         task('buscar_posse', reason, [atStore(), { k: 'op', op: { t: 'getPossession', item, gift } }]));
       break;
     }
+  }
+
+  // --- Guarda: ronda pela feira, pela taverna e pelas portas das casas ---
+  if (!night && data.profissao.get(civ.profession)?.tags.includes('guarda')) {
+    add('patrulhar', 0.55, 'ronda', true, () => {
+      const spots = state.buildings.filter((b) => b.settlement === s.id && (isHome(b) || b.kind === 'armazem' || b.kind === 'taverna'));
+      const b = spots[Math.floor(nextFloat(state.rng) * spots.length)];
+      if (!b) return null;
+      return task('patrulhar', 'ronda', [go(planOf(ctx, b).door), { k: 'wait', n: nextInt(state.rng, T(0.02), T(0.05)) }]);
+    });
   }
 
   // --- Trabalho ---

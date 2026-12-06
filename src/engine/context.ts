@@ -40,6 +40,10 @@ export interface Mods {
   quarrel: number;
   /** Multiplica o ganho que a pessoa exige para trocar de ofício (preguiçoso resiste, curioso topa). */
   careerResist: number;
+  /** Se for o senhor: níveis a mais nos impostos e no dízimo, e multiplicador da esmola. */
+  lord: { imposto: number; dizimo: number; esmola: number };
+  /** Se for guarda: chance de fingir que não viu e de aceitar suborno. */
+  guard: { ignora: number; suborno: number };
 }
 
 export interface Ctx {
@@ -97,6 +101,7 @@ export function computeMods(traits: string[], data: GameData): Mods {
     pantryDays: data.config.economia.despensaDias, hoardItems: 0, durability: 1, impulses: [],
     moodBase: 0, moodTraits: [], crisisThreshold: 0, crisisWeight: {},
     noNeeds: [], quarrel: 1, careerResist: 1,
+    lord: { imposto: 0, dizimo: 0, esmola: 1 }, guard: { ignora: 0, suborno: 0 },
   };
   for (const tid of traits) {
     const t = data.traco.get(tid);
@@ -173,6 +178,15 @@ export function computeMods(traits: string[], data: GameData): Mods {
           break;
         case 'resistenciaTroca':
           m.careerResist *= e.valor;
+          break;
+        case 'senhor':
+          m.lord.imposto += e.imposto;
+          m.lord.dizimo += e.dizimo;
+          m.lord.esmola *= e.esmola;
+          break;
+        case 'guarda':
+          m.guard.ignora = 1 - (1 - m.guard.ignora) * (1 - e.ignora);
+          m.guard.suborno = 1 - (1 - m.guard.suborno) * (1 - e.suborno);
           break;
       }
     }

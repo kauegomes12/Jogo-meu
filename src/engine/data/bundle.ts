@@ -11,9 +11,10 @@ import crises from '../../../data/crises.json';
 import doencas from '../../../data/doencas.json';
 import nomes from '../../../data/nomes.json';
 import textos from '../../../data/textos.json';
+import politicas from '../../../data/politicas.json';
 import { loadGameData, type GameData, type RawData } from './load';
 
-export const RAW_DATA: RawData = { mundo, config, itens, profissoes, receitas, necessidades, tracos, lembrancas, crises, doencas, nomes, textos };
+export const RAW_DATA: RawData = { mundo, config, itens, profissoes, receitas, necessidades, tracos, lembrancas, crises, doencas, nomes, textos, politicas };
 
 let cached: GameData | undefined;
 export function defaultGameData(): GameData {

@@ -21,6 +21,7 @@
   { "id": "tecelao", "nome": "Tecelão", "oficina": "Tecelagem", "cor": "#d67fb0", "tags": ["fino"] },
   { "id": "alfaiate", "nome": "Alfaiate", "oficina": "Alfaiataria", "cor": "#9b4fb3", "tags": ["fino"] },
   { "id": "curandeiro", "nome": "Curandeiro", "oficina": "Casa do curandeiro", "cor": "#e8f0f0", "tags": ["fino", "cura"] },
-  { "id": "senhor", "nome": "Senhor da vila", "cor": "#7a2a8a", "tags": ["nobre"] },
+  { "id": "senhor", "nome": "Senhor da vila", "cor": "#7a2a8a", "tags": ["nobre", "cargo"] },
+  { "id": "guarda", "nome": "Guarda", "cor": "#3b4a6b", "tags": ["cargo", "guarda"], "ferramenta": "lanca" },
   { "id": "sacerdote", "nome": "Sacerdote", "cor": "#f0e6c8", "tags": ["fino", "fe"] }
 ]

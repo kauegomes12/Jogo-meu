@@ -17,6 +17,7 @@ import { departCiv, effectiveOwner, familyLabel, familyOf, foodScarce, membersOf
 import {
   buy, consign, consignAll, dailyFoodCost, familyById, foodByValue, lordGives, lordFamily, ownedBy, priceOf, takeFree, transfer,
 } from './market';
+import { tryCatch } from './law';
 import type { ReceitaDef } from './data/schema';
 import type { Civ, Family, Op, Settlement, SimState, Step, Stock } from './types';
 
@@ -514,6 +515,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       add(fam.stock, it, q);
       emit(state, 'roubo', [civ.id, victim.id], { qtd: q, item: it, motivo: impulse ? 'impulso' : 'desespero' });
       remember(state, ctx, victim, 'foi_roubado');
+      tryCatch(state, ctx, civ, { item: it, q, victim: vf });
       return true;
     }
 
@@ -525,6 +527,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       add(fam.stock, it, q);
       if (civ.task?.reason === 'crise') emit(state, 'crise_furto', [civ.id], { qtd: q, item: it, motivo: civ.crisis?.reason ?? '' });
       else emit(state, 'furto_armazem', [civ.id], { qtd: q, item: it, motivo: 'impulso' });
+      tryCatch(state, ctx, civ, { item: it, q });
       return true;
     }
 

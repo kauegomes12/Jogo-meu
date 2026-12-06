@@ -25,6 +25,7 @@ Abra no navegador o endereço que aparecer (normalmente http://localhost:5173).
 | Zoom | Roda do mouse |
 | Ver uma pessoa | Clicar nela no mapa, no nome no log ou na aba **Gente** |
 | Mudar o ofício de alguém | Painel da pessoa → seletor **Ofício** (ela pode recusar) |
+| Fixar um imposto | Aba **Senhor** → seletor ao lado do imposto |
 | Centralizar na feira | C |
 | Mapa do mundo / voltar à vila | M ou botão no canto do mapa |
 | Ir até quem está com problema | Clicar num alerta (canto do mapa) |
@@ -34,6 +35,9 @@ Abra no navegador o endereço que aparecer (normalmente http://localhost:5173).
 
 - **Dinheiro e feira:** cada família tem uma casa, um bolso e a despensa de casa. O que se produz vai à **feira**, em nome de quem produziu; quem compra paga ao dono. Artesão com dinheiro trabalha por conta própria e paga o uso da oficina ao dono; sem dinheiro, trabalha por salário para o mestre (ou para o senhor). O curandeiro cobra a visita, o sacerdote vive das ofertas da missa, a taverna cobra a entrada.
 - **O senhor da vila** mora no solar, é dono do armazém e fica com uma taxa de cada venda e a **talha** sobre o dinheiro parado. Ele compra o que encalha na feira e, com o cofre cheio, dá esmola aos mais pobres (comida, lenha, remédio, a ferramenta de trabalho). Forasteiros só vêm se houver casa vazia: compram ou alugam; quem não paga o aluguel é despejado.
+- **Aba Senhor:** quem governa e como (o ganancioso cobra mais e dá pouca esmola; o generoso, o contrário), os três impostos (taxa da feira, talha, dízimo) com o nível de cada um, as contas desde a fundação, a guarda e a cadeia. **Você pode fixar qualquer imposto** no seletor; "O senhor decide" devolve a escolha a ele.
+- **Guarda e cadeia:** o senhor contrata guardas (pagos com os impostos, armados com a lança do ferreiro) que fazem a ronda. Quem é pego roubando devolve o que levou e passa 3 dias na cadeia; na terceira vez, é expulso. Guarda covarde finge que não viu; guarda ganancioso aceita suborno.
+- **Troca de ofício:** quem fica parado no ofício (sem procura, fora de estação) muda para um ofício onde falta gente e se ganha mais. O log conta quanto rendia e quanto pode render.
 - **Aba Economia:** dinheiro do vilarejo, preço de cada item na feira, quanto disso é do senhor, e a situação de cada cadeia. "Falta X", "faltam padeiros" ou "ninguém é oculista" mostram onde uma cadeia travou.
 - **Log de acontecimentos:** roubos, flagrantes, bebedeiras, gente trancada em casa sem sabão, faltas na feira, esmolas, despejos, casas compradas.
 - **Alertas** no canto do mapa: fome, frio, gente trancada, doentes sem remédio, gente infeliz ou em crise, comida acabando, cadeias travadas. Clique para ir até as pessoas.

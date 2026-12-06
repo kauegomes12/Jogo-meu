@@ -92,6 +92,17 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
     flags.push(`<div class="flag sick">Doente: ${esc(d?.nome ?? c.disease.id)} ${c.disease.treated ? '(tratada, melhorando)' : '(sem tratamento)'}</div>`);
   }
   if (c.inspiredUntil !== undefined) flags.push('<div class="flag good">Inspirado: trabalha bem mais rápido</div>');
+  if (c.jail) {
+    const days = Math.max(0, (c.jail.until - state.tick) / data.config.tempo.ticksPorDia);
+    flags.push(`<div class="flag bad">Preso na cadeia: sai em ${days.toFixed(1)} dias</div>`);
+  }
+  if (prof?.tags.includes('guarda')) {
+    const was = c.prevProfession ? data.profissao.get(c.prevProfession)?.nome.toLowerCase() : undefined;
+    flags.push(`<div class="flag good">Guarda do senhor: ${data.config.lei.salarioGuarda} moedas por dia${was ? ` (era ${esc(was)})` : ''}</div>`);
+  }
+  if ((c.crimes ?? 0) > 0) {
+    flags.push(`<div class="flag bad">Pego roubando ${c.crimes} ${c.crimes === 1 ? 'vez' : 'vezes'} (na ${data.config.lei.vezesExpulsao}ª, é expulso)</div>`);
+  }
   const house = state.buildings.find((b) => b.id === c.home);
   const fam = state.families.find((f) => f.id === c.family);
   const s0 = state.settlements[0]!;
@@ -223,6 +234,73 @@ export function economyPanel(data: GameData, state: SimState, rows: EconomyRow[]
     html += `<tr><td><span class="dot" style="background:${p.cor}"></span>${esc(p.nome)}</td><td class="num">${people.length}</td><td class="num">${working}</td></tr>`;
   }
   return html + '</tbody></table>';
+}
+
+/** Painel do senhor: quem governa, impostos (que o jogador pode fixar), contas, guarda e cadeia. */
+export function lordPanel(data: GameData, state: SimState): string {
+  const s = state.settlements[0]!;
+  const lordFam = state.families.find((f) => f.lord);
+  const lord = state.civs.find((c) => c.alive && c.family === lordFam?.id && data.profissao.get(c.profession)?.tags.includes('nobre'));
+  const mods = lord ? computeMods(lord.traits, data) : undefined;
+  const traits = (lord?.traits ?? [])
+    .map((t) => data.traco.get(t))
+    .filter((t) => t !== undefined)
+    .map((t) => `<span class="chip ${t.categoria}" title="${esc(t.descricao)}">${esc(t.nome)}</span>`)
+    .join('');
+  const style: string[] = [];
+  if (mods) {
+    if (mods.lord.imposto > 0) style.push('gosta de cobrar impostos altos');
+    if (mods.lord.imposto < 0) style.push('prefere impostos baixos');
+    if (mods.lord.esmola < 1) style.push('dá pouca esmola');
+    if (mods.lord.esmola > 1) style.push('dá muita esmola');
+    if (mods.lord.dizimo > 0) style.push('quer um dízimo alto');
+    if (mods.lord.dizimo < 0) style.push('não liga para o dízimo');
+  }
+  const pol = data.politicas;
+  const taxes = (['feira', 'talha', 'dizimo'] as const).map((k) => {
+    const def = pol.impostos[k];
+    const lv = s.policy[k];
+    const byPlayer = s.policyByPlayer[k];
+    const opts = [`<option value="auto" ${byPlayer ? '' : 'selected'}>O senhor decide</option>`]
+      .concat(pol.niveis.map((n, i) => `<option value="${i}" ${byPlayer && lv === i ? 'selected' : ''}>${esc(n)} (${Math.round((def.niveis[i] ?? 0) * 100)}%)</option>`))
+      .join('');
+    return `<div class="row" title="${esc(def.descricao)}"><span>${esc(def.nome)}: <b>${esc(pol.niveis[lv] ?? '?')}</b> (${Math.round((def.niveis[lv] ?? 0) * 100)}%)</span>
+      <select class="policy-select" data-key="${k}">${opts}</select></div>`;
+  }).join('');
+  const L = (k: string) => s.ledger[k] ?? 0;
+  const spent = (k: string) => (L(k) > 0 ? `−${L(k)}` : '0');
+  const guards = state.civs.filter((c) => c.alive && data.profissao.get(c.profession)?.tags.includes('guarda'));
+  const spear = data.profissoes.find((p) => p.tags.includes('guarda'))?.ferramenta;
+  const guardList = guards.map((g) => `<div>${civLink(g)}${spear && !g.possessions.some((p) => p.item === spear) ? ' <span class="sub">(sem lança)</span>' : ''}${g.prevProfession ? ` <span class="sub">— era ${esc(data.profissao.get(g.prevProfession)?.nome.toLowerCase() ?? '')}</span>` : ''}</div>`).join('');
+  const prisoners = state.civs.filter((c) => c.alive && c.jail);
+  const prisonList = prisoners.map((c) => `<div>${civLink(c)} <span class="sub">— sai em ${Math.max(0, (c.jail!.until - state.tick) / data.config.tempo.ticksPorDia).toFixed(1)} dias · ${c.crimes ?? 0}ª vez</span></div>`).join('');
+  const ev = (t: string) => state.eventsByType[t] ?? 0;
+  const church = s.church !== undefined ? state.families.find((f) => f.id === s.church) : undefined;
+  return `
+    <h3>Quem governa</h3>
+    <div>${lord ? civLink(lord) : '<span class="empty">ninguém</span>'} · cofre <b>${lordFam?.money ?? 0}</b> moedas <span class="sub">(guarda ${data.config.dinheiro.reservaSenhor} de reserva)</span></div>
+    <div class="chips">${traits}</div>
+    <div class="sub">${style.length ? 'Por ser assim, ' + esc(style.join(', ')) + '.' : 'Governa sem exageros.'} Com o cofre baixo, sobe os impostos; com o cofre cheio, baixa.</div>
+    <h3>Impostos</h3>
+    ${taxes}
+    <p class="sub">Escolha um nível para fixar o imposto; "O senhor decide" devolve a escolha a ele.</p>
+    <h3>Contas desde a fundação</h3>
+    <div class="row"><span>Taxa da feira (para o senhor)</span><b>${L('feira')}</b></div>
+    <div class="row"><span>Talha (para o senhor)</span><b>${L('talha')}</b></div>
+    <div class="row"><span>Dízimo (para a igreja)</span><b>${L('dizimo')}</b></div>
+    <div class="row"><span>Salários da guarda</span><b>${spent('guarda')}</b></div>
+    <div class="row"><span>Esmola do senhor</span><b>${spent('esmola')}</b></div>
+    <div class="row"><span>Esmola da igreja</span><b>${spent('esmola_igreja')}</b></div>
+    <div class="row"><span>Igreja (família do sacerdote)</span><b>${church ? `${esc(church.name)} · ${church.money}` : '—'}</b></div>
+    <h3>Guarda (${guards.length})</h3>
+    ${guardList || '<div class="empty">nenhum guarda — o senhor contrata quando o vilarejo cresce e o cofre aguenta</div>'}
+    <h3>Cadeia (${prisoners.length})</h3>
+    ${prisonList || '<div class="empty">ninguém preso</div>'}
+    <div class="row"><span>Roubos e furtos</span><b>${ev('roubo') + ev('furto_armazem') + ev('crise_furto')}</b></div>
+    <div class="row"><span>Presos pela guarda</span><b>${ev('preso') + ev('expulso')}</b></div>
+    <div class="row"><span>Subornos aceitos</span><b>${ev('suborno')}</b></div>
+    <div class="row"><span>Guarda fingiu não ver</span><b>${ev('guarda_ignorou')}</b></div>
+    <div class="row"><span>Expulsos do vilarejo</span><b>${ev('expulso')}</b></div>`;
 }
 
 export function peopleList(data: GameData, state: SimState, filter: string): string {
