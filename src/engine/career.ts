@@ -5,7 +5,7 @@
  * o dos insumos) dividido entre quem já está no ofício, limitado ao que uma pessoa faz num dia.
  * Poucas trocas por dia, e ninguém troca de novo antes de uma estação.
  */
-import { modsOf, refusingTrait, type Ctx } from './context';
+import { modsOf, populationOf, professionOpen, refusingTrait, type Ctx, livingSettlements } from './context';
 import { emit } from './events';
 import { priceOf } from './market';
 import { remember } from './mood';
@@ -78,6 +78,12 @@ export function updateEarnings(state: SimState, ctx: Ctx, s: Settlement, count: 
   s.occ = { busy: {}, staff: {} };
 }
 
+/** O ofício tem receitas, mas nenhuma rende nesta estação (ex.: lavoura no inverno). */
+function offSeason(state: SimState, ctx: Ctx, prof: string): boolean {
+  const rs = ctx.data.receitasPorProfissao.get(prof) ?? [];
+  return rs.length > 0 && rs.every((r) => seasonMult(ctx, state, r) <= 0);
+}
+
 /** O produto do ofício está faltando (alguma receita dele tem falta acima do limiar). */
 function lacking(ctx: Ctx, s: Settlement, prof: string): boolean {
   const lim = ctx.data.config.oficio.faltaMinima;
@@ -108,12 +114,13 @@ export function updateCareers(state: SimState, ctx: Ctx): void {
   const tpd = cfg.tempo.ticksPorDia;
   if (state.tick % tpd !== Math.round(cfg.tempo.horaAcordar * tpd) - 20) return;
   const o = cfg.oficio;
-  for (const s of state.settlements) {
+  for (const s of livingSettlements(state)) {
     const civs = state.civs.filter((c) => c.alive && c.settlement === s.id);
     const count: Record<string, number> = {};
     for (const c of civs) count[c.profession] = (count[c.profession] ?? 0) + 1;
     updateEarnings(state, ctx, s, count);
-    const options = ctx.data.profissoes.filter((p) => !isFixedProfession(ctx, p.id));
+    const pop = populationOf(s);
+    const options = ctx.data.profissoes.filter((p) => !isFixedProfession(ctx, p.id) && professionOpen(ctx, s, p.id, pop));
     const moves: { civ: Civ; to: string; gain: number; from: number; target: number }[] = [];
     // Para onde se vai: ofício com trabalho para todos, produto faltando e que rende hoje.
     const wanted = options.filter((p) => (s.occupation[p.id] ?? 0) >= o.ocupacaoAlta && lacking(ctx, s, p.id) &&
@@ -123,6 +130,8 @@ export function updateCareers(state: SimState, ctx: Ctx): void {
       // Quem ama o próprio ofício não o larga por dinheiro.
       if (isFixedProfession(ctx, civ.profession) || civ.crisis || civ.profession === civ.passion) continue;
       if (civ.careerSince !== undefined && state.tick - civ.careerSince < o.diasMinimos * tpd) continue;
+      // Parado só pela estação (o agricultor no inverno): a terra volta a dar trabalho, não se larga o ofício.
+      if (offSeason(state, ctx, civ.profession)) continue;
       // Quem sai: ofício com gente parada. O último do ofício fica (para a cadeia não se perder).
       if ((s.occupation[civ.profession] ?? 0) >= o.ocupacaoBaixa || (count[civ.profession] ?? 0) <= 1) continue;
       const now = (s.earnings[civ.profession] ?? 0) * personalFactor(ctx, civ, civ.profession);

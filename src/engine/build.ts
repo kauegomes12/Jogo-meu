@@ -4,7 +4,7 @@
  * entra no mapa e pode ser vendida ou alugada como qualquer outra.
  */
 import { storehouseOf } from './ai';
-import { getSettlement, mapOf, spotOf, type Ctx } from './context';
+import { getSettlement, mapOf, spotOf, type Ctx, livingSettlements } from './context';
 import { emit, emitThrottled } from './events';
 import { effectiveOwner, emptyHouses, familyLabel, membersOf } from './family';
 import { findSites } from './init';
@@ -191,7 +191,7 @@ export function updateObras(state: SimState, ctx: Ctx): void {
   const tpd = cfg.tempo.ticksPorDia;
   if (state.tick % tpd !== Math.round((cfg.tempo.horaAcordar + 0.07) * tpd)) return;
   const c = cfg.construcao;
-  for (const s of state.settlements) {
+  for (const s of livingSettlements(state)) {
     const lord = lordFamily(ctx, s);
     // Material: o dono compra o que falta e pode pagar (famílias guardam o dinheiro de alguns dias de comida).
     for (const o of state.obras) {

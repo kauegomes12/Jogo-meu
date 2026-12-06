@@ -37,6 +37,8 @@ const names = new Map<number, string>();
 let recenter = true;
 /** Eventos do reino que aparecem no diário de todos os vilarejos do reino. */
 const REALM_EVENTS = new Set(['lei_muda', 'lei_jogador', 'vilarejo_muda_reino', 'tributo', 'tributo_atrasado']);
+/** Notícias do mundo: aparecem no diário de qualquer vilarejo. */
+const WORLD_EVENTS = new Set(['aldeia_fundada', 'reino_fundado', 'vilarejo_abandonado', 'capital_muda', 'reino_acaba', 'vilarejo_dominado', 'reino_absorvido']);
 
 // ---------- Worker ----------
 
@@ -49,6 +51,10 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     names.clear();
     groups.clear();
     $('#log').innerHTML = '';
+    return;
+  }
+  if (msg.type === 'territory') {
+    worldView.setTerritory(msg.territory);
     return;
   }
   if (msg.type === 'local') {
@@ -135,7 +141,7 @@ const name = (id: number) => state?.civs.find((c) => c.id === id)?.name ?? names
 
 /** O evento é do vilarejo visto (ou do reino dele, para leis e tributo)? */
 function isHere(ev: SimEvent): boolean {
-  if (ev.s === viewedId()) return true;
+  if (ev.s === viewedId() || ev.data.para === viewedId() || WORLD_EVENTS.has(ev.type)) return true;
   if (!state || !REALM_EVENTS.has(ev.type)) return false;
   const realm = (id: number | undefined) => state!.settlements.find((s) => s.id === id)?.realm;
   return realm(ev.s) === realm(viewedId());

@@ -81,8 +81,14 @@ export const MundoSchema = z.object({
     vilasExtras: z.number().int().nonnegative(),
     /** Moradores de um vilarejo que não é capital (mínimo, máximo). */
     populacaoVila: z.tuple([z.number().int().positive(), z.number().int().positive()]),
-    /** Raio do território de cada vilarejo, em tiles do mundo. */
-    raioTerritorio: z.number().positive(),
+    /** Raio do território de cada vilarejo: mínimo + tanto por morador, até um máximo (tiles do mundo). */
+    raioMinimo: z.number().nonnegative(),
+    raioPorMorador: z.number().nonnegative(),
+    raioMaximo: z.number().positive(),
+    /** Um vilarejo dentro do território de outro reino, com tantas vezes menos gente, passa a esse reino. */
+    fatorDominio: z.number().positive(),
+    /** Distância mínima de uma aldeia nova até outro vilarejo vivo. */
+    distanciaAldeia: z.number().positive(),
   }),
   /** Mapa de perto do vilarejo (1 tile ≈ 2 m). */
   local: z.object({
@@ -135,6 +141,8 @@ export const ProfissaoSchema = z.object({
   ferramenta: id.optional(),
   /** Profissões de coleta trabalham num local do terreno; as outras numa oficina no vilarejo. */
   local: z.enum(LOCAIS).optional(),
+  /** Moradores que o vilarejo precisa ter para haver alguém neste ofício (aldeia pequena: só o essencial). */
+  populacaoMinima: z.number().int().nonnegative().default(0),
 });
 
 export const ReceitaSchema = z.object({
@@ -403,6 +411,16 @@ export const ConfigSchema = z.object({
     hospedagemDia: z.number().int().nonnegative(),
   }),
   /** Troca de ofício pelo ganho. */
+  /** Compras na vila vizinha: o senhor compra fora o que ninguém faz no vilarejo (e comida, se está faltando). */
+  comercio: z.object({
+    faltaMinima: z.number().min(0).max(1),
+    diasComidaEmergencia: z.number().nonnegative(),
+    maxItensPorDia: z.number().int().positive(),
+    /** Quanto do dinheiro do cofre acima da reserva o senhor gasta por dia em compras fora. */
+    parteDoCofre: z.number().min(0).max(1),
+    /** Quanto da sobra do vizinho (acima da meta dele) dá para comprar. */
+    parteDaSobra: z.number().min(0).max(1),
+  }),
   oficio: z.object({
     diasMinimos: z.number().nonnegative(),
     ocupacaoBaixa: z.number().nonnegative(),
@@ -464,6 +482,33 @@ export const ConfigSchema = z.object({
     chanceInspiracaoPorDia: z.number().min(0).max(1),
     diasInspiracao: z.number().positive(),
     multInspiracao: z.number().positive(),
+  }),
+  /** Fundação de aldeias, migração entre vilarejos e abandono. */
+  fundacao: z.object({
+    /** Forasteiros mandados embora por falta de casa até gente do vilarejo sair para fundar uma aldeia. */
+    pressao: z.number().int().positive(),
+    /** Moradores que o vilarejo de origem precisa ter. */
+    populacaoOrigem: z.number().int().positive(),
+    /** Dias entre duas fundações saindo do mesmo vilarejo. */
+    diasEntre: z.number().positive(),
+    /** Moradores da aldeia nova (mínimo, máximo): famílias do vilarejo e forasteiros que vêm junto. */
+    populacao: z.tuple([z.number().int().positive(), z.number().int().positive()]),
+    /** Até onde se vai fundar, a partir do vilarejo de origem (tiles do mundo). */
+    raio: z.number().positive(),
+    /** Famílias do vilarejo que vão junto, no máximo. */
+    maxFamilias: z.number().int().nonnegative(),
+    /** Lugares tentados (cada um gera um mapa de perto). */
+    tentativas: z.number().int().positive(),
+    /** Com menos moradores do que isto, o vilarejo é abandonado e vira ruína. */
+    minimoMoradores: z.number().int().nonnegative(),
+    /** Até onde uma família vai morar quando sai do vilarejo (tiles do mundo). */
+    raioMigracao: z.number().positive(),
+    /** Entendimento mínimo com o povo do lugar para ir morar lá ou entrar no reino. */
+    afinidadeMinima: z.number().min(0).max(1),
+    /** Estação em que se sai para fundar (quem chega planta e colhe antes do inverno). */
+    estacao: z.enum(ESTACOES),
+    /** Famílias que saem por dia de um vilarejo com fome (sem comida em casa nem na feira). */
+    fugaFomePorDia: z.number().int().nonnegative(),
   }),
   imigracao: z.object({
     humorMedioMin: z.number().min(0).max(100),

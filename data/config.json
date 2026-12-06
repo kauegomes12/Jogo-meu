@@ -80,6 +80,13 @@
       0.8
     ]
   },
+  "comercio": {
+    "faltaMinima": 0.4,
+    "diasComidaEmergencia": 2,
+    "maxItensPorDia": 4,
+    "parteDoCofre": 0.15,
+    "parteDaSobra": 0.5
+  },
   "oficio": {
     "diasMinimos": 10,
     "ocupacaoBaixa": 0.3,
@@ -186,6 +193,20 @@
     "chanceInspiracaoPorDia": 0.15,
     "diasInspiracao": 2,
     "multInspiracao": 1.35
+  },
+  "fundacao": {
+    "pressao": 6,
+    "populacaoOrigem": 50,
+    "diasEntre": 20,
+    "populacao": [24, 36],
+    "raio": 220,
+    "maxFamilias": 6,
+    "tentativas": 8,
+    "minimoMoradores": 8,
+    "raioMigracao": 260,
+    "afinidadeMinima": 0.6,
+    "estacao": "primavera",
+    "fugaFomePorDia": 2
   },
   "imigracao": {
     "humorMedioMin": 52,

@@ -3,8 +3,8 @@
  * aplica comandos da UI no próximo tick e manda snapshots. O motor em si não sabe de nada disso.
  */
 import { economyReport } from '../engine/economy';
-import { mapOf } from '../engine/context';
-import { territoryGrid } from '../engine/realm';
+import { livingSettlements, mapOf } from '../engine/context';
+import { influenceRadius, realmOf, territoryGrid } from '../engine/realm';
 import { createSimulation, step, type Simulation } from '../engine/sim';
 import type { Command, SimEvent } from '../engine/types';
 import type { FromWorker, Speed, ToWorker } from './protocol';
@@ -32,6 +32,32 @@ let plansSent = 0;
 let viewed = 0;
 /** Eventos contados por vilarejo (o estado só conta no mundo todo). */
 let counts = new Map<number, Record<string, number>>();
+
+/** O que decide o território: vilarejos vivos, o reino de cada um e o raio (cresce com a gente). */
+let territoryKey = '';
+function currentTerritoryKey(): string {
+  const { state, ctx } = sim!;
+  return livingSettlements(state).map((s) => `${s.id}:${s.realm}:${Math.round(influenceRadius(ctx.data, s))}`).join(',');
+}
+
+function sendTerritory(): void {
+  if (!sim) return;
+  territoryKey = currentTerritoryKey();
+  const territory = territoryGrid(sim.state, sim.ctx.world, sim.ctx.data);
+  scope.postMessage({ type: 'territory', territory }, [territory.buffer]);
+}
+
+/** O vilarejo visto virou ruína: o jogador passa à capital do reino (ou ao primeiro vilarejo vivo). */
+function leaveRuin(): void {
+  const { state, ctx } = sim!;
+  const cur = ctx.settlementById.get(viewed)!;
+  if (cur.ruin === undefined) return;
+  const cap = ctx.settlementById.get(realmOf(state, cur).capital);
+  const next = cap && cap.ruin === undefined ? cap : livingSettlements(state)[0];
+  if (!next) return;
+  viewed = next.id;
+  sendLocal(true);
+}
 
 /** Vilarejo de um evento: o que veio no evento ou o de quem o protagoniza. */
 function eventPlace(ev: SimEvent): number {
@@ -105,6 +131,8 @@ function loop(): void {
     tpsWindow.push(now);
   }
   if (n > 0) {
+    leaveRuin();
+    if (currentTerritoryKey() !== territoryKey) sendTerritory();
     // Casa nova pronta: manda o mapa de perto de novo, antes do snapshot que já tem a construção.
     if (mapOf(sim.ctx, viewed).plans.length !== plansSent) sendLocal(false);
     sendSnapshot();
@@ -125,6 +153,7 @@ scope.onmessage = (e) => {
       const biome = world.biome.slice();
       const ore = world.ore.slice();
       const territory = territoryGrid(sim.state, world, data);
+      territoryKey = currentTerritoryKey();
       const villageSpan = mapOf(sim.ctx, viewed).size * data.mundo.local.escala;
       scope.postMessage({
         type: 'world', seed: msg.seed, width: world.width, height: world.height, biome, ore, territory, villageSpan,
@@ -145,7 +174,8 @@ scope.onmessage = (e) => {
       pending.push(msg.cmd);
       break;
     case 'view':
-      if (!sim?.ctx.settlementById.has(msg.settlement) || msg.settlement === viewed) break;
+      const target = sim?.ctx.settlementById.get(msg.settlement);
+      if (!target || target.ruin !== undefined || msg.settlement === viewed) break;
       viewed = msg.settlement;
       sendLocal(true);
       sendSnapshot();

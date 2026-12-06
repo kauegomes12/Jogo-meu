@@ -2,14 +2,15 @@
  * Famílias: quem mora junto divide um bolso e a despensa da casa.
  * Aluguel, compra de casa, despejo e herança (família que acaba deixa tudo para o senhor).
  */
-import { getSettlement, modsOf, type Ctx } from './context';
+import { getSettlement, modsOf, type Ctx, livingSettlements } from './context';
 import { dailyConsumption } from './economy';
 import { emit } from './events';
 import { onCivGone, remember } from './mood';
 import { consignAll, lordFamily, lotsToLord, transfer } from './market';
 import { payLodging } from './build';
 import { addLedger, churchFamily, giveAlms, lordCiv, taxRate, updateChurch, updateLordPolicy } from './policy';
-import type { Civ, Family, Settlement, SimState } from './types';
+import { migrateFamily } from './settle';
+import type { Building, Civ, Family, Settlement, SimState } from './types';
 
 /** Como se fala de uma família no log: "o senhor" ou "a família Silva". */
 export function familyLabel(f: Family): string {
@@ -71,7 +72,7 @@ export function leaveFamily(state: SimState, ctx: Ctx, civ: Civ, kind: 'morte' |
   if (fam.members.length === 0) endFamily(state, ctx, fam);
 }
 
-function endFamily(state: SimState, ctx: Ctx, fam: Family): void {
+export function endFamily(state: SimState, ctx: Ctx, fam: Family): void {
   if (fam.lord) return;
   fam.gone = true;
   const s = getSettlement(ctx, fam.settlement);
@@ -116,7 +117,7 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
     if (fam.rent.unpaid === d.diasDespejo - 2) emit(state, 'aluguel_atrasado', [fam.members[0]!], { familia: fam.name, dono: familyLabel(owner) });
     if (fam.rent.unpaid >= d.diasDespejo) evict(state, ctx, fam, owner);
   }
-  for (const s of state.settlements) {
+  for (const s of livingSettlements(state)) {
     updateChurch(state, ctx, s);
     updateLordPolicy(state, ctx, s);
     // Talha: o senhor recolhe uma parte do dinheiro parado (acima do que a família precisa para viver).
@@ -152,18 +153,34 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
       }
     }
   }
-  for (const s of state.settlements) {
+  for (const s of livingSettlements(state)) {
     s.medianWealth = medianWealth(state, ctx, s);
     s.folk = countFolk(state, s.id);
   }
 }
 
-/** Despejo: a família inteira vai embora do vilarejo. */
+/** Despejo: a família inteira sai do vilarejo (muda para um vilarejo afim com casa vazia, ou vai embora). */
 function evict(state: SimState, ctx: Ctx, fam: Family, owner: Family): void {
   const members = membersOf(ctx, fam);
   if (members.length === 0) return;
   emit(state, 'despejo', [members[0]!.id], { familia: fam.name, dono: familyLabel(owner), qtd: members.length });
+  if (migrateFamily(state, ctx, fam, 'despejo')) return;
   for (const c of members) departCiv(state, ctx, c);
+}
+
+/** A família passa a morar em `house` (casa vazia): compra, se tem dinheiro bastante, ou aluga do dono. */
+export function takeHouse(state: SimState, ctx: Ctx, fam: Family, house: Building, civ: Civ): void {
+  const d = ctx.data.config.dinheiro;
+  const owner = effectiveOwner(ctx, house.owner, getSettlement(ctx, house.settlement));
+  if (owner !== fam && fam.money >= d.precoCasa + d.aluguelDia * 10) {
+    transfer(fam, owner, d.precoCasa);
+    house.owner = fam.id;
+    emit(state, 'casa_comprada', [civ.id], { familia: fam.name, valor: d.precoCasa, dono: familyLabel(owner) });
+    remember(state, ctx, civ, 'casa_propria');
+  } else if (owner !== fam) {
+    fam.rent = { landlord: owner.id, perDay: d.aluguelDia, unpaid: 0 };
+    emit(state, 'casa_alugada', [civ.id], { valor: d.aluguelDia, dono: familyLabel(owner) });
+  }
 }
 
 /** Tira um civil do vilarejo agora (vai embora); cama, família e laços são resolvidos em onCivGone. */

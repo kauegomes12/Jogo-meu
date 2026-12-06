@@ -5,7 +5,7 @@
  * o ganancioso aceita suborno.
  */
 import { changeProfession, isFixedProfession } from './career';
-import { modsOf, refusingTrait, type Ctx } from './context';
+import { modsOf, refusingTrait, type Ctx, livingSettlements } from './context';
 import { emit } from './events';
 import { departCiv, familyOf } from './family';
 import { consign, foodByValue, lordFamily, lordGives, transfer } from './market';
@@ -63,7 +63,7 @@ export function updateGuards(state: SimState, ctx: Ctx): void {
   const lei = cfg.lei;
   const gp = guardProfession(ctx);
   if (!gp) return;
-  for (const s of state.settlements) {
+  for (const s of livingSettlements(state)) {
     const lord = lordFamily(ctx, s);
     const civs = state.civs.filter((c) => c.alive && c.settlement === s.id);
     const guards = civs.filter((c) => isGuard(ctx, c));

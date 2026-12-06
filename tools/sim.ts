@@ -6,7 +6,8 @@
  */
 import { defaultGameData } from '../src/engine/data/bundle';
 import { CAT_FOOD, CAT_FUEL, economyReport } from '../src/engine/economy';
-import { LAWS, kingOf, realmOf } from '../src/engine/realm';
+import { LAWS, kingOf, livingRealms, realmOf } from '../src/engine/realm';
+import { getSettlement, livingSettlements } from '../src/engine/context';
 import { createSimulation, step, type Simulation } from '../src/engine/sim';
 import type { Settlement } from '../src/engine/types';
 import { foodValue, fuelValue } from '../src/engine/stock';
@@ -40,10 +41,15 @@ function villageLines(sim: Simulation, s: Settlement): string[] {
   const alive = people.filter((c) => c.alive).length;
   const deaths = people.filter((c) => !c.alive);
   const lines: string[] = [];
+  const origin = s.founded ? ` — fundada por gente de ${getSettlement(ctx, s.founded.from).name} em ${formatTime(data, s.founded.tick)}` : '';
+  if (s.ruin !== undefined) {
+    const died = people.filter((c) => !c.alive && c.departed === undefined).length;
+    return [`Ruína ${s.name} @ (${s.x},${s.y}) — abandonada em ${formatTime(data, s.ruin)}; mortos lá ${died} de ${people.length}${origin}`];
+  }
   const realm = realmOf(state, s);
   const role = realm.capital === s.id ? `capital do ${realm.name}` : `vassalo do ${realm.name}`;
   const folk = Object.entries(s.folk).map(([p, n]) => `${p} ${n}`).join(', ');
-  lines.push(`Vilarejo ${s.name} @ (${s.x},${s.y}) — ${data.povo.get(s.povo)!.nome}, ${role}; moradores: ${folk}`);
+  lines.push(`Vilarejo ${s.name} @ (${s.x},${s.y}) — ${data.povo.get(s.povo)!.nome}, ${role}; moradores: ${folk}${origin}`);
   lines.push(`Vivos: ${alive}/${people.length}  Mortes: ${deaths.map((d) => `${d.name} (${d.departed !== undefined ? 'foi embora' : d.death?.cause})`).join(', ') || 'nenhuma'}`);
   lines.push(`Comida: ${foodValue(s.stock, data).toFixed(0)}/${s.targets[CAT_FOOD]} nutrição   Combustível: ${fuelValue(s.stock, data).toFixed(0)}/${s.targets[CAT_FUEL]}`);
   const mine = state.families.filter((f) => f.settlement === s.id);
@@ -68,8 +74,8 @@ function summarize(sim: Simulation): string {
   const lines: string[] = [];
   const alive = state.civs.filter((c) => c.alive).length;
   const total = state.families.reduce((a, f) => a + f.money, 0);
-  lines.push(`Mundo — ${formatTime(data, state.tick)}: ${state.settlements.length} vilarejos, ${state.realms.length} reinos, vivos ${alive}/${state.civs.length}, dinheiro ${total} (entrou ${state.moneyIn}, saiu ${state.moneyOut})`);
-  for (const r of state.realms) {
+  lines.push(`Mundo — ${formatTime(data, state.tick)}: ${livingSettlements(state).length} vilarejos (${state.settlements.length - livingSettlements(state).length} ruínas), ${livingRealms(state).length} reinos, vivos ${alive}/${state.civs.length}, dinheiro ${total} (entrou ${state.moneyIn}, saiu ${state.moneyOut})`);
+  for (const r of livingRealms(state)) {
     const laws = LAWS.map((k) => `${data.politicas.reino.leis[k].nome.toLowerCase()} ${data.politicas.reino.leis[k].nomesNiveis[r.laws[k]]}`).join(', ');
     const king = kingOf(sim.ctx, r);
     lines.push(`${r.name} (${data.povo.get(r.povo)!.nome}): rei ${king?.name ?? '—'}; ${laws}; tributo recebido ${r.ledger.tributo ?? 0}`);

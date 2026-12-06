@@ -28,7 +28,11 @@
     "raioReino": 150,
     "vilasExtras": 1,
     "populacaoVila": [60, 80],
-    "raioTerritorio": 48
+    "raioMinimo": 16,
+    "raioPorMorador": 0.8,
+    "raioMaximo": 140,
+    "fatorDominio": 2,
+    "distanciaAldeia": 80
   },
   "local": {
     "tamanho": 128,

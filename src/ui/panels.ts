@@ -312,6 +312,7 @@ export function lordPanel(data: GameData, state: SimState, s: Settlement, lotCou
     <div class="row"><span>Dízimo (para a igreja)</span><b>${L('dizimo')}</b></div>
     <div class="row"><span>Salários da guarda</span><b>${spent('guarda')}</b></div>
     <div class="row"><span>Esmola do senhor</span><b>${spent('esmola')}</b></div>
+    <div class="row"><span>Compras fora (o que ninguém faz aqui)</span><b>${spent('compras')}</b></div>
     <div class="row"><span>Esmola da igreja</span><b>${spent('esmola_igreja')}</b></div>
     <div class="row"><span>Igreja (família do sacerdote)</span><b>${church ? `${esc(church.name)} · ${church.money}` : '—'}</b></div>
     <h3>Guarda (${guards.length})</h3>
@@ -383,16 +384,19 @@ export function realmPanel(data: GameData, state: SimState, s: Settlement, names
   }).join('');
   const pop = (x: Settlement) => Object.values(x.folk).reduce((a, n) => a + n, 0);
   const povo = (id: string) => data.povo.get(id)?.nome ?? id;
-  const villages = state.settlements.filter((x) => x.realm === realm.id).map((x) => {
-    const role = x.id === realm.capital ? '♛ capital' : `vassalo · tributo pago ${x.ledger.tributo ?? 0}`;
+  const alive = state.settlements.filter((x) => x.ruin === undefined);
+  const villages = alive.filter((x) => x.realm === realm.id).map((x) => {
+    const role = (x.id === realm.capital ? '♛ capital' : `vassalo · tributo pago ${x.ledger.tributo ?? 0}`) +
+      (x.founded ? ` · aldeia fundada por gente de ${esc(state.settlements.find((o) => o.id === x.founded!.from)?.name ?? '?')}` : '');
     const cur = x.id === s.id ? ' <span class="sub">(você está aqui)</span>' : '';
     return `<div class="row"><span><a href="#" data-village="${x.id}">${esc(x.name)}</a>${cur}</span><b>${pop(x)} moradores · ${role}</b></div>`;
   }).join('');
-  const others = state.realms.filter((r) => r.id !== realm.id).map((r) => {
-    const vs = state.settlements.filter((x) => x.realm === r.id);
+  const others = state.realms.filter((r) => r.id !== realm.id && r.end === undefined).map((r) => {
+    const vs = alive.filter((x) => x.realm === r.id);
     const links = vs.map((x) => `<a href="#" data-village="${x.id}">${esc(x.name)}</a>`).join(', ');
     return `<div class="row"><span>${esc(r.name)} <span class="sub">(${esc(povo(r.povo))})</span></span><b>${vs.reduce((a, x) => a + pop(x), 0)} pessoas</b></div><div class="sub">${links}</div>`;
   }).join('');
+  const ruins = state.settlements.filter((x) => x.ruin !== undefined).map((x) => esc(x.name));
   return `
     <h3>${esc(realm.name)}</h3>
     <div>Rei: ${king} <span class="sub">— o senhor da capital, ${esc(capital?.name ?? '?')}</span></div>
@@ -406,5 +410,6 @@ export function realmPanel(data: GameData, state: SimState, s: Settlement, names
     ${villages}
     <h3>Outros reinos</h3>
     ${others || '<div class="empty">nenhum</div>'}
-    <p class="sub">Toque no nome de um vilarejo para ir até ele. No mapa do mundo, as cores mostram o território de cada reino.</p>`;
+    ${ruins.length ? `<h3>Ruínas</h3><div class="sub">${ruins.join(', ')}</div>` : ''}
+    <p class="sub">Toque no nome de um vilarejo para ir até ele. No mapa do mundo, as cores mostram o território de cada reino: ele cresce com a gente de cada vilarejo, e um vilarejo pequeno cercado por um vizinho muito maior passa ao reino dele. Vilarejos cheios, sem casa para quem chega, fundam aldeias na primavera; vilarejos que se esvaziam viram ruína.</p>`;
 }

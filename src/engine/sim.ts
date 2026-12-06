@@ -8,7 +8,7 @@ import { initialPolicy, setPolicy, updateChurch } from './policy';
 import { updateGuards, updatePrisoners } from './law';
 import { updateObras } from './build';
 import { coldNow, dayOf, isNight, seasonOf } from './calendar';
-import { createContext, mapOf, placeOf, refusingTrait, type Ctx } from './context';
+import { createContext, mapOf, placeOf, refusingTrait, type Ctx, livingSettlements } from './context';
 import { defaultGameData } from './data/bundle';
 import type { GameData } from './data/load';
 import { CAT_FOOD, CAT_FUEL, recomputeTargets } from './economy';
@@ -16,6 +16,8 @@ import { emit } from './events';
 import { executeTask } from './exec';
 import { createEmptyState, foundVillage, planWorld } from './init';
 import { foundRealm, setLaw, updateRealms } from './realm';
+import { updateTrade } from './trade';
+import { updateSettlements } from './settle';
 import { afraidToGoOut, burnHouseFuel, rollImpulses, updateNeeds } from './needs';
 import { checkImmigration } from './population';
 import { familyOf, updateFamilies } from './family';
@@ -58,7 +60,7 @@ export function createSimulation(seed: string, data: GameData = defaultGameData(
   plan.forEach((p, i) => {
     if (!p.capital) placed[i]!.realm = realms.get(p.povo)!.id;
   });
-  for (const s of state.settlements) {
+  for (const s of livingSettlements(state)) {
     initialPolicy(state, ctx, s);
     updateChurch(state, ctx, s);
     recomputeTargets(state, ctx, s);
@@ -145,7 +147,7 @@ function shouldInterrupt(sim: Simulation, civ: Civ): boolean {
 function checkShortages(sim: Simulation): void {
   const { state, ctx } = sim;
   const gap = ctx.data.config.tempo.ticksPorDia * 2;
-  for (const s of state.settlements) {
+  for (const s of livingSettlements(state)) {
     const announce = (key: string, type: string, item: string) => {
       const last = s.lastShortageEvent[key];
       if (last !== undefined && state.tick - last < gap) return;
@@ -173,7 +175,7 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
     emit(state, 'estacao', [], { estacao: seasonOf(state.tick, cfg) });
   }
   if (state.tick % cfg.economia.ticksEntreMetas === 0) {
-    for (const s of state.settlements) recomputeTargets(state, ctx, s);
+    for (const s of livingSettlements(state)) recomputeTargets(state, ctx, s);
     checkShortages(sim);
   }
   burnHouseFuel(state, ctx);
@@ -183,13 +185,15 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
   updatePrisoners(state, ctx);
   updateObras(state, ctx);
   updateRealms(state, ctx);
+  updateTrade(state, ctx);
+  updateSettlements(state, ctx);
   // Ao fim da tarde o senhor compra o encalhe da feira.
-  if (state.tick % tpd === Math.round(cfg.tempo.horaDormir * tpd) - 30) for (const s of state.settlements) lordBuysStale(state, ctx, s);
+  if (state.tick % tpd === Math.round(cfg.tempo.horaDormir * tpd) - 30) for (const s of livingSettlements(state)) lordBuysStale(state, ctx, s);
   checkImmigration(state, ctx);
   updateCommunity(state, ctx);
   updateSocial(state, ctx);
   // Árvores rebrotam (a lista está em ordem de rebrota).
-  for (const s of state.settlements) {
+  for (const s of livingSettlements(state)) {
     const felled = placeOf(ctx, s.id).felled;
     while (s.felled.length > 0 && s.felled[0]!.until <= state.tick) felled.delete(s.felled.shift()!.i);
   }

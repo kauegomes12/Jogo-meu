@@ -243,6 +243,28 @@ export function mapOf(ctx: Ctx, settlement: number): LocalMap {
   return ctx.places.get(settlement)!.local;
 }
 
+/** Vilarejos vivos (não abandonados), na ordem de fundação. */
+export function livingSettlements(state: SimState): Settlement[] {
+  return state.settlements.filter((s) => s.ruin === undefined);
+}
+
+/** Moradores do vilarejo (contados pelo motor uma vez por dia). */
+export function populationOf(s: Settlement): number {
+  let n = 0;
+  for (const v of Object.values(s.folk)) n += v;
+  return n;
+}
+
+/**
+ * O ofício pode existir neste vilarejo? Precisa de gente bastante (aldeia pequena só tem o
+ * essencial) e, se é de coleta, de lugar para coletar no mapa.
+ */
+export function professionOpen(ctx: Ctx, s: Settlement, prof: string, pop = populationOf(s)): boolean {
+  const p = ctx.data.profissao.get(prof);
+  if (!p || pop < p.populacaoMinima) return false;
+  return !p.local || (s.sites[p.local]?.length ?? 0) > 0;
+}
+
 export function getSettlement(ctx: Ctx, id: number): Settlement {
   return ctx.settlementById.get(id)!;
 }

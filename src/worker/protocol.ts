@@ -61,4 +61,10 @@ export interface SnapshotMsg {
   tps: number;
 }
 
-export type FromWorker = WorldMsg | LocalMsg | SnapshotMsg;
+/** Território novo (um vilarejo cresceu, nasceu, virou ruína ou mudou de reino). */
+export interface TerritoryMsg {
+  type: 'territory';
+  territory: Int32Array;
+}
+
+export type FromWorker = WorldMsg | LocalMsg | SnapshotMsg | TerritoryMsg;

@@ -127,7 +127,7 @@ export function planWorld(world: World, data: GameData, seed: string): PlannedVi
 /** Estado vazio do mundo (sem vilarejos). */
 export function createEmptyState(seed: string, data: GameData): SimState {
   return {
-    version: 8, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng: createRng('sim:' + seed), nextId: 1,
+    version: 9, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng: createRng('sim:' + seed), nextId: 1,
     settlements: [], realms: [], buildings: [], civs: [], families: [], moneyIn: 0, moneyOut: 0, events: [],
     eventCount: 0, eventsByType: {}, produced: {}, obras: [], commandLog: [],
   };
@@ -146,7 +146,16 @@ function uniquePlaceName(state: SimState, rng: RngState, lang: LinguaDef): strin
   return name;
 }
 
-export function foundVillage(state: SimState, data: GameData, local: LocalMap, mapKey: string, povo: string, pop: number): Settlement {
+export interface FoundOptions {
+  /** Multiplica o estoque inicial da feira e o cofre do senhor (aldeia pequena começa com menos). */
+  scale?: number;
+  /** Para quantos moradores a vila foi planejada (casas e ofícios); padrão: `pop`. Os que faltam chegam depois. */
+  planPop?: number;
+}
+
+export function foundVillage(state: SimState, data: GameData, local: LocalMap, mapKey: string, povo: string, pop: number, opts: FoundOptions = {}): Settlement {
+  const scale = opts.scale ?? 1;
+  const planPop = opts.planPop ?? pop;
   const rng = state.rng;
   const lang = languageOf(data, povo);
   const cfg = data.config;
@@ -183,8 +192,9 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
     mapKey,
     lord: 0,
     realm: 0,
-    planPop: pop,
+    planPop,
     taxMark: 0,
+    pressure: 0,
     felled: [],
     storehouse: store.id,
     stock: {},
@@ -210,7 +220,7 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
   // O senhor da vila e a sua família (por enquanto, só ele) moram no solar.
   const lordProf = data.profissoes.find((p) => p.tags.includes('nobre'));
   const usedNames = new Set<string>(state.civs.map((c) => c.name));
-  const lordFam = newFamily(state, undefined, sId, `de ${settlement.name}`, solar.id, d.dinheiroSenhor);
+  const lordFam = newFamily(state, undefined, sId, `de ${settlement.name}`, solar.id, Math.round(d.dinheiroSenhor * scale));
   lordFam.lord = true;
   settlement.lord = lordFam.id;
   solar.owner = lordFam.id;
@@ -218,12 +228,14 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
   for (const b of mine) if (b.kind === 'cadeia') b.owner = lordFam.id;
 
   // Pessoas: traços primeiro, depois ofícios que cada uma aceita.
-  // Ofícios: os da tabela, menos os de coleta sem lugar para coletar neste mapa.
+  // Ofícios: os da tabela, menos os de coleta sem lugar para coletar neste mapa e os que pedem
+  // mais gente do que a vila tem (aldeia pequena: só o essencial).
   const n = pop;
   const weights: Record<string, number> = {};
   for (const [prof, w] of Object.entries(cfg.populacao.profissoesIniciais)) {
-    const local = data.profissao.get(prof)?.local;
-    if (!local || (settlement.sites[local]?.length ?? 0) > 0) weights[prof] = w;
+    const def = data.profissao.get(prof);
+    const local = def?.local;
+    if ((!local || (settlement.sites[local]?.length ?? 0) > 0) && (def?.populacaoMinima ?? 0) <= planPop) weights[prof] = w;
   }
   const alloc = allocate(weights, n);
   // Vilarejo pequeno: a proporção pode zerar o padre ou o curandeiro; tira um do ofício mais cheio.
@@ -302,7 +314,8 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
   }
 
   // Despensas: alguns dias de comida e um pouco de sabão em casa; o resto é do senhor, à venda na feira.
-  const stock: Stock = { ...cfg.economia.estoqueInicial };
+  const stock: Stock = {};
+  for (const [k, q] of Object.entries(cfg.economia.estoqueInicial)) stock[k] = Math.floor(q * scale);
   const foodItem = data.itens.filter((it) => it.categoria === 'comida' && (stock[it.id] ?? 0) > 0)
     .sort((a, b) => (stock[b.id] ?? 0) - (stock[a.id] ?? 0))[0];
   const fome = data.necessidade.get('fome');

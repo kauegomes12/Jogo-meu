@@ -40,6 +40,9 @@
   },
   "motivos": {
     "noite": "é noite",
+    "despejo": "foi despejada",
+    "abandono": "o vilarejo se esvaziou",
+    "fundar": "foi fundar uma aldeia",
     "cansaco": "está exausto",
     "fome": "está com fome",
     "frio": "está com frio",
@@ -289,7 +292,7 @@
       "importancia": 2
     },
     "despejo": {
-      "texto": "Despejo: {dono} pôs a família {familia} ({qtd} pessoas) na rua, e ela deixou o vilarejo.",
+      "texto": "Despejo: {dono} pôs a família {familia} ({qtd} pessoas) na rua.",
       "importancia": 3
     },
     "faltam_casas": {
@@ -324,6 +327,10 @@
       "texto": "Por sua ordem, {imposto} agora está no nível {nivel}.",
       "importancia": 3
     },
+    "compra_fora": {
+      "texto": "{a} mandou buscar {qtd} {item} em {vila} por {valor} moedas: aqui ninguém faz ou está faltando.",
+      "importancia": 1
+    },
     "lei_muda": {
       "texto": "O rei {a} mudou {lei} do {reino} para {nivel}.",
       "importancia": 3
@@ -339,6 +346,42 @@
     "tributo_atrasado": {
       "texto": "{a} devia {devido} moedas de tributo ao rei {b}, mas o cofre de {vila} só tinha {valor}.",
       "importancia": 2
+    },
+    "migrou": {
+      "texto": "{a} deixou {de} e foi morar em {vila} ({motivo}).",
+      "importancia": 3
+    },
+    "familia_migrou": {
+      "texto": "A família de {a} ({qtd} pessoas) deixou {de} e foi morar em {vila} ({motivo}).",
+      "importancia": 3
+    },
+    "aldeia_fundada": {
+      "texto": "Gente de {origem} fundou a aldeia de {vila}, com {qtd} moradores, no {reino}.",
+      "importancia": 3
+    },
+    "reino_fundado": {
+      "texto": "{vila} não responde a rei nenhum: nasce o {reino}, e o senhor de lá é o rei.",
+      "importancia": 3
+    },
+    "vilarejo_abandonado": {
+      "texto": "{vila} foi abandonado: os {qtd} que restavam partiram e o lugar virou ruína.",
+      "importancia": 3
+    },
+    "capital_muda": {
+      "texto": "Com {antiga} abandonada, a coroa do {reino} passou a {vila}: o senhor de lá agora é o rei.",
+      "importancia": 3
+    },
+    "reino_acaba": {
+      "texto": "O {reino} acabou: {vila}, a última terra dele, foi abandonada.",
+      "importancia": 3
+    },
+    "vilarejo_dominado": {
+      "texto": "{vila}, pequena demais perto dos vizinhos, passou do {antigo} ao {reino}: valem as leis do reino novo.",
+      "importancia": 3
+    },
+    "reino_absorvido": {
+      "texto": "O {reino} acabou: {vila} foi absorvida pelo {vencedor}.",
+      "importancia": 3
     },
     "vilarejo_muda_reino": {
       "texto": "{vila} deixou o {antigo} e agora responde ao {reino}: valem as leis do reino novo.",

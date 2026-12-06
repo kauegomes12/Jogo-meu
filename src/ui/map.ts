@@ -38,6 +38,13 @@ export class WorldView {
     this.g = canvas.getContext('2d')!;
   }
 
+  /** Território novo (vem do worker quando muda). */
+  setTerritory(t: Int32Array): void {
+    if (!this.world) return;
+    this.world.territory = t;
+    this.borders = undefined;
+  }
+
   setWorld(w: WorldMsg): void {
     this.world = w;
     const c = document.createElement('canvas');
@@ -108,6 +115,7 @@ export class WorldView {
     let best: Settlement | undefined;
     let bestD = reach;
     for (const s of state.settlements) {
+      if (s.ruin !== undefined) continue;
       const d = Math.max(Math.abs(s.x + 0.5 - p.x), Math.abs(s.y + 0.5 - p.y));
       if (d <= bestD) {
         bestD = d;
@@ -119,10 +127,11 @@ export class WorldView {
 
   /** Enquadra todos os vilarejos (com a área de cada um) na tela. */
   fitVillages(state: SimState): void {
-    if (state.settlements.length === 0) return;
+    const alive = state.settlements.filter((s) => s.ruin === undefined);
+    if (alive.length === 0) return;
     const pad = (this.world?.villageSpan ?? 16) * 1.5;
-    const xs = state.settlements.map((s) => s.x);
-    const ys = state.settlements.map((s) => s.y);
+    const xs = alive.map((s) => s.x);
+    const ys = alive.map((s) => s.y);
     const x0 = Math.min(...xs) - pad;
     const x1 = Math.max(...xs) + pad;
     const y0 = Math.min(...ys) - pad;
@@ -169,6 +178,8 @@ export class WorldView {
       if (v) return `${v.name} · ${population(v)} moradores · ${state.realms.find((r) => r.id === v.realm)?.name ?? ''} — clique para entrar`;
     }
     const p = this.screenToWorld(px, py);
+    const ruin = state?.settlements.find((s) => s.ruin !== undefined && Math.abs(s.x + 0.5 - p.x) <= 4 && Math.abs(s.y + 0.5 - p.y) <= 4);
+    if (ruin) return `Ruínas de ${ruin.name} — vilarejo abandonado`;
     const x = Math.floor(p.x);
     const y = Math.floor(p.y);
     if (x < 0 || y < 0 || x >= this.world.width || y >= this.world.height) return '';
@@ -210,10 +221,26 @@ export class WorldView {
     g.setTransform(1, 0, 0, 1, 0, 0);
     const fs = Math.round(12 * dpr);
     g.textAlign = 'center';
-    for (const s of state.settlements) {
+    const order = [...state.settlements.filter((s) => s.ruin !== undefined), ...state.settlements.filter((s) => s.ruin === undefined)];
+    for (const s of order) {
       const sx = ox + (s.x + 0.5) * z;
       const sy = oy + (s.y + 0.5) * z;
-      const capital = state.realms.some((r) => r.capital === s.id);
+      if (s.ruin !== undefined) {
+        // Ruína: marca cinza, pequena, com o nome apagado (um vilarejo vivo no mesmo lugar fica por cima).
+        const m = 3 * dpr;
+        g.fillStyle = '#000a';
+        g.fillRect(sx - m - dpr, sy - m - dpr, 2 * m + 2 * dpr, 2 * m + 2 * dpr);
+        g.fillStyle = '#8a8478';
+        g.fillRect(sx - m, sy - m, 2 * m, 2 * m);
+        if (state.settlements.some((o) => o.ruin === undefined && Math.abs(o.x - s.x) < 8 && Math.abs(o.y - s.y) < 8)) continue;
+        g.font = `italic ${Math.round(11 * dpr)}px system-ui, sans-serif`;
+        g.fillStyle = '#000b';
+        g.fillText(`ruínas de ${s.name}`, sx + dpr, sy - m - 4 * dpr + dpr);
+        g.fillStyle = '#c8c0b0';
+        g.fillText(`ruínas de ${s.name}`, sx, sy - m - 4 * dpr);
+        continue;
+      }
+      const capital = state.realms.some((r) => r.capital === s.id && r.end === undefined);
       const [r, gg, b] = realmColor(state, s.realm);
       const m = (capital ? 7 : 5) * dpr;
       g.fillStyle = '#000c';

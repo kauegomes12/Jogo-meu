@@ -1,11 +1,10 @@
 /** Gente que chega: forasteiros vêm morar num vilarejo que vai bem (humor alto, comida sobrando) se há casa vazia. */
-import { computeMods, mapOf, type Ctx } from './context';
+import { computeMods, mapOf, professionOpen, type Ctx, livingSettlements } from './context';
 import { dailyConsumption } from './economy';
 import { emit } from './events';
 import { createCiv, rollPerson } from './init';
 import { remember } from './mood';
-import { effectiveOwner, emptyHouses, familyLabel, newFamily } from './family';
-import { transfer } from './market';
+import { emptyHouses, newFamily, takeHouse } from './family';
 import { chance, nextInt, pick } from './rng';
 import { foodValue } from './stock';
 import type { Building, Civ, Family, Settlement, SimState } from './types';
@@ -13,9 +12,10 @@ import { freeLots, startObra } from './build';
 import { buildingOfKind } from './community';
 
 /** O ofício mais em falta (falta do produto dividida por quem já trabalha nele) que a pessoa aceita. */
-function neededProfession(state: SimState, ctx: Ctx, s: Settlement, traits: string[]): string {
+export function neededProfession(state: SimState, ctx: Ctx, s: Settlement, traits: string[]): string {
   const refused = computeMods(traits, ctx.data).refuse;
-  const accepted = ctx.data.profissoes.filter((p) => !p.tags.includes('cargo') && !p.tags.some((tag) => refused.includes(tag)));
+  const accepted = ctx.data.profissoes.filter((p) => !p.tags.includes('cargo') && !p.tags.some((tag) => refused.includes(tag)) &&
+    professionOpen(ctx, s, p.id));
   let best: { id: string; score: number } | undefined;
   for (const p of accepted) {
     let sh = 0;
@@ -61,7 +61,7 @@ export function checkImmigration(state: SimState, ctx: Ctx): void {
   const tpd = cfg.tempo.ticksPorDia;
   if (state.tick % tpd !== Math.round(cfg.tempo.horaAcordar * tpd)) return;
   const im = cfg.imigracao;
-  for (const s of state.settlements) {
+  for (const s of livingSettlements(state)) {
     const civs = state.civs.filter((c) => c.alive && c.settlement === s.id);
     if (civs.length === 0 || civs.length >= im.maxPopulacao) continue;
     const avgMood = civs.reduce((a, c) => a + c.mood, 0) / civs.length;
@@ -79,6 +79,8 @@ export function checkImmigration(state: SimState, ctx: Ctx): void {
         s.lastShortageEvent.casas = state.tick;
         emit(state, 'faltam_casas', [], {}, s.id);
       }
+      // Gente que queria morar aqui e não tem onde: um dia, vai fundar uma aldeia por perto.
+      s.pressure++;
       const tavern = buildingOfKind(state, s.id, 'taverna');
       const busy = state.obras.filter((o) => o.settlement === s.id).length >= cc.maxObras;
       if (!tavern || busy || freeLots(state, ctx, s).length === 0 || state.families.some((f) => !f.gone && f.lodging && f.settlement === s.id)) continue;
@@ -96,16 +98,7 @@ export function checkImmigration(state: SimState, ctx: Ctx): void {
     const d = cfg.dinheiro;
     const money = nextInt(state.rng, d.dinheiroForasteiro[0], d.dinheiroForasteiro[1]);
     const { fam, civ } = arrive(state, ctx, s, house, money);
-    const owner = effectiveOwner(ctx, house.owner, s);
-    if (money >= d.precoCasa + d.aluguelDia * 10) {
-      transfer(fam, owner, d.precoCasa);
-      house.owner = fam.id;
-      emit(state, 'casa_comprada', [civ.id], { familia: fam.name, valor: d.precoCasa, dono: familyLabel(owner) });
-      remember(state, ctx, civ, 'casa_propria');
-    } else {
-      fam.rent = { landlord: owner.id, perDay: d.aluguelDia, unpaid: 0 };
-      emit(state, 'casa_alugada', [civ.id], { valor: d.aluguelDia, dono: familyLabel(owner) });
-    }
+    takeHouse(state, ctx, fam, house, civ);
     remember(state, ctx, civ, 'chegou_vila');
     announceArrival(state, s, civ);
   }

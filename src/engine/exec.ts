@@ -19,6 +19,7 @@ import {
 } from './market';
 import { tryCatch } from './law';
 import { workObra } from './build';
+import { migrateCiv } from './settle';
 import type { ReceitaDef } from './data/schema';
 import type { Civ, Family, Op, Settlement, SimState, Step, Stock } from './types';
 
@@ -624,6 +625,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
 
     case 'leave': {
       dropCarried(state, ctx, civ, s);
+      if (migrateCiv(state, ctx, civ, civ.crisis?.reason ?? 'crise')) return true;
       emit(state, 'foi_embora', [civ.id]);
       departCiv(state, ctx, civ);
       return true;

@@ -182,6 +182,14 @@ export interface Lot {
 export interface Settlement {
   id: number;
   name: string;
+  /** Abandonado (tick): virou ruína, sem moradores; o lugar pode ser fundado de novo. */
+  ruin?: number;
+  /** Fundado durante o jogo (tick) e de onde saíram os fundadores. */
+  founded?: { tick: number; from: number };
+  /** Forasteiros mandados embora por falta de casa desde a última fundação (empurra gente a fundar). */
+  pressure: number;
+  /** Tick da última aldeia fundada por gente daqui. */
+  lastFounding?: number;
   /** Posição no mapa do mundo (centro do mapa de perto). */
   x: number;
   y: number;
@@ -272,6 +280,8 @@ export interface Realm {
   lawsChanged: number;
   /** Moedas recebidas de tributo, somadas desde a fundação. */
   ledger: Record<string, number>;
+  /** Acabou (tick): a capital foi abandonada sem outro vilarejo, ou o reino foi absorvido por outro. */
+  end?: number;
 }
 
 export interface Laws {
@@ -309,7 +319,7 @@ export interface CommandRecord {
 }
 
 export interface SimState {
-  version: 8;
+  version: 9;
   seed: string;
   tick: number;
   rng: RngState;

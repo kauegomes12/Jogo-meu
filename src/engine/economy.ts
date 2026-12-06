@@ -3,7 +3,7 @@
  * demanda derivada pelas cadeias de receitas e escolha de trabalho.
  */
 import { coldAhead, seasonOf } from './calendar';
-import { isHome, modsOf, refusingTrait, type Ctx, type Mods } from './context';
+import { isHome, modsOf, professionOpen, refusingTrait, type Ctx, type Mods } from './context';
 import { updatePrices } from './market';
 import type { ReceitaDef } from './data/schema';
 import { foodValue, fuelValue, get } from './stock';
@@ -313,6 +313,7 @@ export function economyReport(state: SimState, ctx: Ctx, s: Settlement): Economy
       const inputsPlenty = r0 !== undefined && Object.keys(r0.entradas).length > 0 &&
         Object.keys(r0.entradas).every((inp) => (s.shortage[inp] ?? 0) <= 0.05 && get(s.stock, inp) > 0);
       if (main.length === 0) status = 'subproduto';
+      else if (!main.some((r) => professionOpen(ctx, s, r.profissao))) status = 'vem de fora';
       else if (sh > 0.3 && inputsPlenty) status = `faltam ${ctx.data.profissao.get(r0.profissao)?.nome.toLowerCase() ?? r0.profissao}s`;
       else if (workers > 0) status = 'em produção';
       else {
