@@ -760,6 +760,7 @@ const ICONS: Record<string, { rows: string[]; pal: Record<string, string> }> = {
   roupa: { rows: ['........', '.OO..OO.', 'OCCOOCCO', 'OCCCCCCO', '.OCCCCO.', '.OCCCCO.', '.OOOOOO.', '........'], pal: { O: '#2a1a3a', C: '#9b4fb3' } },
   ferro: { rows: ['........', '........', '..OOOOO.', '.OLLLLO.', 'OMMMMMO.', 'ODDDDO..', 'OOOOO...', '........'], pal: { O: '#1e2024', L: '#c0c6d0', M: '#8a909a', D: '#5a6070' } },
   minerio: { rows: ['........', '...OO...', '..OGRO..', '.OGGGRO.', 'OGRGGGGO', 'OGGGRGGO', '.OOOOOO.', '........'], pal: { O: '#2a2a28', G: '#7c7c76', R: '#c26a3a' } },
+  pedra: { rows: ['........', '...OO...', '..OGGO..', '.OGgGGO.', 'OGGGGgGO', 'OGgGGGGO', '.OOOOOO.', '........'], pal: { O: '#3a3a36', G: '#a39a8a', g: '#cfc7b6' } },
   areia: { rows: ['........', '........', '...SS...', '..SsSS..', '.SSSSsS.', 'SSsSSSSS', '........', '........'], pal: { S: '#d6bf8a', s: '#b8a070' } },
   vidro: { rows: ['........', '.OOOOOO.', '.OGGWGO.', '.OGWGGO.', '.OWGGGO.', '.OGGGGO.', '.OOOOOO.', '........'], pal: { O: '#2a4a5a', G: '#8fd3e3', W: '#e8fbff' } },
   oculos: { rows: ['........', '........', 'OOO..OOO', 'OGOOOOGO', 'OGO..OGO', 'OOO..OOO', '........', '........'], pal: { O: '#2a2a2a', G: '#8fd3e3' } },

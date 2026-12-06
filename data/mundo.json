@@ -37,6 +37,7 @@
     "diasRebrotaArvore": 20,
     "anelRuas": 12,
     "pocos": 4,
-    "pastoMinimo": 200
+    "pastoMinimo": 200,
+    "lotes": 16
   }
 }

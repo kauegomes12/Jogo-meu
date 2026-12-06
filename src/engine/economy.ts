@@ -113,6 +113,11 @@ export function recomputeTargets(state: SimState, ctx: Ctx, s: Settlement): void
       addT(it.id, Math.min(missing, 4) + 1);
     }
   }
+  // Obras: o material que falta entregar vira procura na feira (pedra para o pedreiro, tábua para o serrador).
+  for (const o of state.obras) {
+    if (o.settlement !== s.id) continue;
+    for (const [it, q] of Object.entries(data.config.construcao.materiais)) addT(it, Math.max(0, q - (o.have[it] ?? 0)));
+  }
   const foodTarget = foodPerDay * (eco.diasReservaComida + eco.diasReservaInverno * winterReserveFactor(state, ctx));
   targets[CAT_FOOD] = foodTarget;
 

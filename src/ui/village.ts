@@ -5,7 +5,7 @@
 import { hourOf, seasonOf, seasonProgress } from '../engine/calendar';
 import type { GameData } from '../engine/data/load';
 import { Chao, Obj, type BuildingPlan } from '../engine/local';
-import type { Civ, SimState } from '../engine/types';
+import type { Civ, Obra, SimState } from '../engine/types';
 import {
   PAWN_H, PAWN_W, T, TREE_H, TREE_W, hash, itemIcon, lookOf, pawnSprite, renderGround, treeSprite,
   type Dir, type Look, type Season,
@@ -16,6 +16,8 @@ export interface LocalInfo {
   ground: Uint8Array;
   obj: Uint8Array;
   plans: BuildingPlan[];
+  /** Lotes vazios reservados para casas novas. */
+  lots?: BuildingPlan[];
 }
 
 const ZOOMS = [0.75, 1, 1.5, 2, 3, 4];
@@ -63,6 +65,29 @@ export class VillageView {
     this.prev.clear();
     this.cur.clear();
     this.looks.clear();
+  }
+
+  get lotCount(): number {
+    return this.local?.lots?.length ?? 0;
+  }
+
+  /** Uma casa nova ficou pronta: troca o mapa sem perder a animação das pessoas. */
+  updateLocal(local: LocalInfo): void {
+    this.local = local;
+    this.ground = undefined;
+    this.groundKey = '';
+  }
+
+  /** Lote sob o ponto (que ainda não virou casa) e a obra nele, se houver. */
+  private lotAt(state: SimState, x: number, y: number): { lot: number; plan: BuildingPlan; obra?: Obra } | undefined {
+    const lots = this.local?.lots ?? [];
+    for (let i = 0; i < lots.length; i++) {
+      const p = lots[i]!;
+      if (x < p.x || y < p.y || x >= p.x + p.w || y >= p.y + p.h) continue;
+      if (state.buildings.some((b) => b.lot === i)) return undefined;
+      return { lot: i, plan: p, obra: state.obras.find((o) => o.lot === i) };
+    }
+    return undefined;
   }
 
   onSnapshot(state: SimState): void {
@@ -159,6 +184,8 @@ export class VillageView {
     const i = y * m.size + x;
     const plan = m.plans.findIndex((b) => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h);
     if (plan >= 0) return this.buildingName(state, plan);
+    const lot = this.lotAt(state, x, y);
+    if (lot) return lot.obra ? this.obraName(state, lot.obra) : 'Lote vazio · reservado para uma casa nova';
     const o = m.obj[i];
     const felled = state.felled.some((f) => f.i === i);
     const obj = o === Obj.Arvore ? (felled ? ' · toco (vai rebrotar)' : ' · árvore') : o === Obj.Rocha ? ' · rocha' : o === Obj.Minerio ? ' · minério de ferro' : o === Obj.Arbusto ? ' · arbusto' : o === Obj.Poco ? ' · poço' : '';
@@ -203,6 +230,76 @@ export class VillageView {
     const f = fam(first.family);
     const rent = f?.rent ? ' · de aluguel' : '';
     return `Casa dos ${f?.name ?? '?'}${rent} · móveis ${b?.comfort ?? 0}/${this.data.config.conforto.moveisPorCasa}`;
+  }
+
+  obraName(state: SimState, o: Obra): string {
+    const f = state.families.find((x) => x.id === o.owner);
+    const who = !f ? '' : f.lord ? ' do senhor' : ` dos ${f.name}`;
+    const pct = Math.floor(Math.min(1, o.done / o.total) * 100);
+    const missing = Object.entries(this.data.config.construcao.materiais)
+      .map(([it, q]) => [it, q - (o.have[it] ?? 0)] as const)
+      .filter(([, q]) => q > 0)
+      .map(([it, q]) => `${q} ${(this.data.item.get(it)?.nome ?? it).toLowerCase()}`);
+    const n = state.civs.filter((c) => c.alive && c.task?.action === 'construir' && c.task.target === o.id).length;
+    return `Obra da casa${who} · ${pct}%${n > 0 ? ` · ${n} trabalhando` : ''}${missing.length ? ` · falta: ${missing.join(', ')}` : ''}`;
+  }
+
+  /** Lote vazio: estacas nos cantos. Obra: paredes de pedra subindo com o progresso, andaime e material. */
+  private drawLots(g: CanvasRenderingContext2D, state: SimState, ox: number, oy: number, s: number, x0: number, y0: number, x1: number, y1: number): void {
+    const lots = this.local?.lots ?? [];
+    const px = (tx: number) => ox + tx * T * s;
+    const py = (ty: number) => oy + ty * T * s;
+    for (let i = 0; i < lots.length; i++) {
+      const p = lots[i]!;
+      if (p.x + p.w < x0 || p.x > x1 || p.y + p.h < y0 || p.y > y1) continue;
+      if (state.buildings.some((b) => b.lot === i)) continue;
+      const o = state.obras.find((q) => q.lot === i);
+      if (!o) {
+        g.fillStyle = '#7a5a32';
+        for (const [cx, cy] of [[p.x, p.y], [p.x + p.w - 1, p.y], [p.x, p.y + p.h - 1], [p.x + p.w - 1, p.y + p.h - 1]] as const) {
+          g.fillRect(px(cx) + 7 * s, py(cy) + 4 * s, 2 * s, 8 * s);
+        }
+        continue;
+      }
+      // Perímetro, em volta, a partir do canto de cima; a parte feita é pedra.
+      const ring: [number, number][] = [];
+      for (let x = p.x; x < p.x + p.w; x++) ring.push([x, p.y]);
+      for (let y = p.y + 1; y < p.y + p.h; y++) ring.push([p.x + p.w - 1, y]);
+      for (let x = p.x + p.w - 2; x >= p.x; x--) ring.push([x, p.y + p.h - 1]);
+      for (let y = p.y + p.h - 2; y > p.y; y--) ring.push([p.x, y]);
+      const walls = ring.filter(([x, y]) => !(x === p.door.x && y === p.door.y));
+      const done = Math.round(Math.min(1, o.done / o.total) * walls.length);
+      g.fillStyle = 'rgba(150,120,80,0.35)';
+      g.fillRect(px(p.x + 1), py(p.y + 1), (p.w - 2) * T * s, (p.h - 2) * T * s);
+      walls.forEach(([x, y], k) => {
+        if (k < done) {
+          g.fillStyle = '#8f877a';
+          g.fillRect(px(x) + 1 * s, py(y) + 2 * s, 14 * s, 13 * s);
+          g.fillStyle = '#b5ad9e';
+          g.fillRect(px(x) + 2 * s, py(y) + 3 * s, 5 * s, 5 * s);
+          g.fillRect(px(x) + 9 * s, py(y) + 9 * s, 5 * s, 5 * s);
+          g.fillStyle = '#5c564c';
+          g.fillRect(px(x) + 1 * s, py(y) + 8 * s, 14 * s, 1 * s);
+        } else {
+          g.fillStyle = '#9a6a36';
+          g.fillRect(px(x) + 1 * s, py(y) + 6 * s, 14 * s, 3 * s);
+          g.fillStyle = '#6a4420';
+          g.fillRect(px(x) + 1 * s, py(y) + 9 * s, 14 * s, 1 * s);
+        }
+      });
+      // Andaime nos cantos.
+      g.fillStyle = '#8a5a2a';
+      for (const [cx, cy] of [[p.x, p.y], [p.x + p.w - 1, p.y], [p.x, p.y + p.h - 1], [p.x + p.w - 1, p.y + p.h - 1]] as const) {
+        g.fillRect(px(cx) + 1 * s, py(cy) - 6 * s, 2 * s, 20 * s);
+        g.fillRect(px(cx) + 13 * s, py(cy) - 6 * s, 2 * s, 20 * s);
+        g.fillRect(px(cx) + 1 * s, py(cy) - 2 * s, 14 * s, 2 * s);
+      }
+      // Material entregue, ao lado da porta.
+      const mx = p.x + 1;
+      const my = p.y + p.h - 2;
+      if ((o.have.pedra ?? 0) > 0) g.drawImage(itemIcon('pedra'), px(mx), py(my), 8 * s, 8 * s);
+      if ((o.have.tabua ?? 0) > 0) g.drawImage(itemIcon('tabua'), px(mx) + 8 * s, py(my), 8 * s, 8 * s);
+    }
   }
 
   private lookFor(c: Civ): Look {
@@ -250,6 +347,8 @@ export class VillageView {
     if (x1 > x0 && y1 > y0) {
       g.drawImage(this.ground, x0 * T, y0 * T, (x1 - x0) * T, (y1 - y0) * T, ox + x0 * tp, oy + y0 * tp, (x1 - x0) * tp, (y1 - y0) * tp);
     }
+
+    this.drawLots(g, state, ox, oy, s, x0, y0, x1, y1);
 
     // Fogo nas lareiras das casas com lenha.
     const now = performance.now();
@@ -369,6 +468,19 @@ export class VillageView {
         g.fillStyle = p.kind === 'casa' ? '#e8dcc0' : '#f7e9c8';
         g.fillText(text, x, y);
       });
+      // Obras: rótulo com o progresso, sempre (são raras e o jogador quer achá-las).
+      for (const o of state.obras) {
+        const p = m.lots?.[o.lot];
+        if (!p) continue;
+        const f = state.families.find((x) => x.id === o.owner);
+        const text = `Obra${f ? (f.lord ? ' do senhor' : ` dos ${f.name}`) : ''} · ${Math.floor(Math.min(1, o.done / o.total) * 100)}%`;
+        const x = ox + (p.x + p.w / 2) * tp;
+        const y = oy + p.y * tp - 8 * s;
+        g.fillStyle = 'rgba(0,0,0,0.65)';
+        g.fillText(text, x + dpr, y + dpr);
+        g.fillStyle = '#ffd890';
+        g.fillText(text, x, y);
+      }
     }
   }
 

@@ -45,6 +45,10 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     headerKey = '';
     return;
   }
+  if (msg.type === 'local') {
+    village.updateLocal(msg.local);
+    return;
+  }
   const first = !state;
   state = msg.state;
   economy = msg.economy;
@@ -320,7 +324,7 @@ function renderPanels(): void {
     $('#tab-economia').innerHTML = economyPanel(data, state, economy);
   } else if (currentTab === 'senhor') {
     // Não redesenha enquanto o jogador mexe num imposto.
-    if (!(document.activeElement as HTMLElement | null)?.classList.contains('policy-select')) $('#tab-senhor').innerHTML = lordPanel(data, state);
+    if (!(document.activeElement as HTMLElement | null)?.classList.contains('policy-select')) $('#tab-senhor').innerHTML = lordPanel(data, state, village.lotCount);
   } else if (currentTab === 'gente') {
     const el = $('#tab-gente');
     if (!el.querySelector('input')) {

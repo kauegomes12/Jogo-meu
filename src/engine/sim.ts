@@ -6,6 +6,7 @@ import { decide } from './ai';
 import { changeProfession, updateCareers } from './career';
 import { initialPolicy, setPolicy, updateChurch } from './policy';
 import { updateGuards, updatePrisoners } from './law';
+import { updateObras } from './build';
 import { coldNow, dayOf, isNight, seasonOf } from './calendar';
 import { createContext, refusingTrait, type Ctx } from './context';
 import { defaultGameData } from './data/bundle';
@@ -149,6 +150,7 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
   updateCareers(state, ctx);
   updateGuards(state, ctx);
   updatePrisoners(state, ctx);
+  updateObras(state, ctx);
   // Ao fim da tarde o senhor compra o encalhe da feira.
   if (state.tick % tpd === Math.round(cfg.tempo.horaDormir * tpd) - 30) for (const s of state.settlements) lordBuysStale(state, ctx, s);
   checkImmigration(state, ctx);

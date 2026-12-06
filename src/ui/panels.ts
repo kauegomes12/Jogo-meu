@@ -171,7 +171,7 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
     <div>${possessions}</div>
     ${missing.length ? `<div class="sub" style="color:var(--bad)">${missing.join(' · ')}</div>` : ''}
     <h3>Família ${esc(fam?.lord ? 'do senhor' : fam?.name ?? '')}</h3>
-    <div>Dinheiro: <b>${fam?.money ?? 0}</b> moedas${fam?.rent ? ` · aluguel ${fam.rent.perDay}/dia${fam.rent.unpaid ? ` (${fam.rent.unpaid} dias atrasado)` : ''}` : home && home.owner === fam?.id ? ' · casa própria' : ''}</div>
+    <div>Dinheiro: <b>${fam?.money ?? 0}</b> moedas${fam?.lodging ? ` · hospedado na taverna (${fam.lodging.perDay}/dia) enquanto a casa fica pronta` : fam?.rent ? ` · aluguel ${fam.rent.perDay}/dia${fam.rent.unpaid ? ` (${fam.rent.unpaid} dias atrasado)` : ''}` : home && home.owner === fam?.id ? ' · casa própria' : ''}</div>
     <div>Despensa: ${stockList(data, fam?.stock ?? {})}</div>
     <div>Lenha: ${home ? home.fuel.toFixed(1) : '?'} · móveis ${home?.comfort ?? 0}/${data.config.conforto.moveisPorCasa} · mora com ${mates.length ? mates.join(', ') : 'ninguém'}</div>
     <h3>Amigos e rivais</h3>
@@ -237,7 +237,7 @@ export function economyPanel(data: GameData, state: SimState, rows: EconomyRow[]
 }
 
 /** Painel do senhor: quem governa, impostos (que o jogador pode fixar), contas, guarda e cadeia. */
-export function lordPanel(data: GameData, state: SimState): string {
+export function lordPanel(data: GameData, state: SimState, lotCount = 0): string {
   const s = state.settlements[0]!;
   const lordFam = state.families.find((f) => f.lord);
   const lord = state.civs.find((c) => c.alive && c.family === lordFam?.id && data.profissao.get(c.profession)?.tags.includes('nobre'));
@@ -276,6 +276,23 @@ export function lordPanel(data: GameData, state: SimState): string {
   const prisonList = prisoners.map((c) => `<div>${civLink(c)} <span class="sub">— sai em ${Math.max(0, (c.jail!.until - state.tick) / data.config.tempo.ticksPorDia).toFixed(1)} dias · ${c.crimes ?? 0}ª vez</span></div>`).join('');
   const ev = (t: string) => state.eventsByType[t] ?? 0;
   const church = s.church !== undefined ? state.families.find((f) => f.id === s.church) : undefined;
+  // Obras e casas.
+  const famName = (id: number) => {
+    const f = state.families.find((x) => x.id === id);
+    return !f ? '' : f.lord ? ' do senhor' : ` dos ${esc(f.name)}`;
+  };
+  const obras = state.obras.map((o) => {
+    const pct = Math.floor(Math.min(1, o.done / o.total) * 100);
+    const missing = Object.entries(data.config.construcao.materiais)
+      .map(([it, q]) => [it, q - (o.have[it] ?? 0)] as const).filter(([, q]) => q > 0)
+      .map(([it, q]) => `${q} ${esc((data.item.get(it)?.nome ?? it).toLowerCase())}`);
+    const why = o.purpose === 'morar' ? 'para morar' : 'para vender ou alugar';
+    return `<div>Casa${famName(o.owner)} <span class="sub">(${why})</span> · <b>${pct}%</b>${missing.length ? ` <span class="sub">— falta ${missing.join(', ')}</span>` : ''}</div>`;
+  }).join('');
+  const emptyH = state.buildings.filter((b) => b.kind === 'casa' && b.residents.length === 0).length;
+  const newH = state.buildings.filter((b) => b.lot !== undefined).length;
+  const usedLots = new Set([...state.buildings.filter((b) => b.lot !== undefined).map((b) => b.lot), ...state.obras.map((o) => o.lot)]);
+  const lodgers = state.families.filter((f) => !f.gone && f.lodging);
   return `
     <h3>Quem governa</h3>
     <div>${lord ? civLink(lord) : '<span class="empty">ninguém</span>'} · cofre <b>${lordFam?.money ?? 0}</b> moedas <span class="sub">(guarda ${data.config.dinheiro.reservaSenhor} de reserva)</span></div>
@@ -300,7 +317,13 @@ export function lordPanel(data: GameData, state: SimState): string {
     <div class="row"><span>Presos pela guarda</span><b>${ev('preso') + ev('expulso')}</b></div>
     <div class="row"><span>Subornos aceitos</span><b>${ev('suborno')}</b></div>
     <div class="row"><span>Guarda fingiu não ver</span><b>${ev('guarda_ignorou')}</b></div>
-    <div class="row"><span>Expulsos do vilarejo</span><b>${ev('expulso')}</b></div>`;
+    <div class="row"><span>Expulsos do vilarejo</span><b>${ev('expulso')}</b></div>
+    <h3>Obras (${state.obras.length})</h3>
+    ${obras || '<div class="empty">nenhuma obra — quando forasteiros procuram casa e não há casa vazia, o senhor ou uma família rica encomenda uma</div>'}
+    <div class="row"><span>Casas vazias</span><b>${emptyH}</b></div>
+    <div class="row"><span>Casas novas construídas</span><b>${newH}</b></div>
+    <div class="row"><span>Lotes livres</span><b>${Math.max(0, lotCount - usedLots.size)}</b></div>
+    ${lodgers.length ? `<div class="row"><span>Hospedados na taverna</span><b>${lodgers.map((f) => esc(f.name)).join(', ')}</b></div>` : ''}`;
 }
 
 export function peopleList(data: GameData, state: SimState, filter: string): string {

@@ -35,7 +35,8 @@
     "mobiliar": "Levando um móvel para casa",
     "comprar": "Fazendo compras na feira",
     "patrulhar": "Fazendo a ronda",
-    "preso": "Preso na cadeia"
+    "preso": "Preso na cadeia",
+    "construir": "Trabalhando numa obra"
   },
   "motivos": {
     "noite": "é noite",
@@ -74,7 +75,12 @@
     "cofre_cheio": "o cofre está cheio",
     "gosto_senhor": "é o seu jeito de governar",
     "cofre_sem_salario": "o cofre não paga mais guardas",
-    "sem_salario": "o senhor não pagou o salário"
+    "sem_salario": "o senhor não pagou o salário",
+    "obra": "há obra para tocar",
+    "servente": "ajuda numa obra enquanto falta serviço no ofício",
+    "obra_morar": "para morar nela",
+    "obra_senhor": "para os forasteiros que procuram casa",
+    "obra_alugar": "para vender ou alugar"
   },
   "eventos": {
     "estacao": {
@@ -348,6 +354,22 @@
     "expulso": {
       "texto": "{b} pegou {a} roubando pela {vezes}ª vez: o senhor expulsou {a} do vilarejo.",
       "importancia": 3
+    },
+    "obra_encomendada": {
+      "texto": "Obra de casa nova encomendada por {dono}, {motivo} (custo estimado: {valor} moedas).",
+      "importancia": 2
+    },
+    "casa_pronta": {
+      "texto": "Ficou pronta a casa nova de {dono}, em {dias} dias ({motivo}).",
+      "importancia": 3
+    },
+    "forasteiro_hospedado": {
+      "texto": "{a} chegou com posses: hospedou-se na taverna ({valor} moedas ao dia) e mandou construir a sua casa.",
+      "importancia": 2
+    },
+    "obra_sem_dinheiro": {
+      "texto": "{a} parou de trabalhar na obra: {dono} não tem como pagar as horas.",
+      "importancia": 1
     }
   }
 }

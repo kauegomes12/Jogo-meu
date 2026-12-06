@@ -1,6 +1,9 @@
 /** Escolha do lugar do vilarejo no mapa do mundo. */
 import type { GameData } from './data/load';
 import { LOCAIS } from './data/schema';
+
+/** Locais que pesam na escolha do lugar. A pedreira fica de fora: há colina onde há minério. */
+const SCORED = LOCAIS.filter((l) => l !== 'pedreira');
 import { Biome, isBlocking, matchesLocal, type World } from './world';
 
 export interface Site {
@@ -40,13 +43,13 @@ export function scoreSite(world: World, data: GameData, cx: number, cy: number):
         if (bi === Biome.Floresta) forest++;
       }
       if (d2 <= 9 && bi === Biome.Agua) water = true;
-      for (const l of LOCAIS) {
+      for (const l of SCORED) {
         if (matchesLocal(world, i, l) && (nearest[l] === undefined || d2 < nearest[l]!)) nearest[l] = d2;
       }
     }
   }
   let score = 0;
-  for (const l of LOCAIS) {
+  for (const l of SCORED) {
     const d2 = nearest[l];
     if (d2 === undefined) score -= 10;
     else score += 2 - Math.sqrt(d2) / R;

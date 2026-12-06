@@ -64,9 +64,9 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
   const cfg = data.config;
   const d = cfg.dinheiro;
   const state: SimState = {
-    version: 6, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1,
+    version: 7, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1,
     settlements: [], buildings: [], civs: [], families: [], moneyIn: 0, moneyOut: 0, events: [],
-    eventCount: 0, eventsByType: {}, produced: {}, felled: [], commandLog: [],
+    eventCount: 0, eventsByType: {}, produced: {}, felled: [], obras: [], commandLog: [],
   };
   const newId = () => state.nextId++;
   const sId = newId();

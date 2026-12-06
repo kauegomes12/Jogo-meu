@@ -19,7 +19,8 @@ export type Step =
    * O caminho é calculado na primeira vez e guardado aqui, para o estado continuar sendo a verdade.
    */
   | { k: 'move'; x: number; y: number; adj?: boolean; path?: number[] }
-  | { k: 'wait'; n: number }
+  /** Esperar n ticks, ou até o tick `until` (hora marcada, como o fim da missa). */
+  | { k: 'wait'; n: number; until?: number }
   | { k: 'work'; recipe: string; n: number }
   | { k: 'sleep'; until: number }
   | { k: 'op'; op: Op };
@@ -48,7 +49,8 @@ export type Op =
   | { t: 'startMass' }
   | { t: 'pray' }
   | { t: 'furnish' }
-  | { t: 'shop' };
+  | { t: 'shop' }
+  | { t: 'build'; obra: number; ticks: number };
 
 /** Uma lembrança que pesa no humor até `until`. `n` = quantas vezes se somou. */
 export interface Memory {
@@ -133,6 +135,8 @@ export interface Building {
   settlement: number;
   /** Índice da planta no mapa local (geometria, porta, móveis). */
   plan: number;
+  /** Casa erguida num lote (índice em LocalMap.lots); a planta é refeita a partir dele ao carregar. */
+  lot?: number;
   profession?: string;
   residents: number[];
   fuel: number;
@@ -156,6 +160,8 @@ export interface Family {
   stock: Stock;
   /** A família do senhor da vila. */
   lord?: boolean;
+  /** Hospedada na taverna enquanto a casa encomendada fica pronta: valor por dia e dias sem pagar. */
+  lodging?: { perDay: number; unpaid: number };
   /** Mora de aluguel: dono, valor por dia e dias sem pagar. */
   rent?: { landlord: number; perDay: number; unpaid: number };
   /** Acabou (morreram todos ou foram embora). */
@@ -213,6 +219,24 @@ export interface Settlement {
   lastShortageEvent: Record<string, number>;
 }
 
+/** Obra de uma casa num lote vazio: quem paga, para quê, materiais e trabalho. */
+export interface Obra {
+  id: number;
+  settlement: number;
+  /** Índice do lote no mapa local. */
+  lot: number;
+  /** Família dona da obra (paga materiais e salários, fica com a casa). */
+  owner: number;
+  /** morar: a família dona se muda para lá; vender: fica vazia, para vender ou alugar. */
+  purpose: 'morar' | 'vender';
+  /** Materiais já entregues na obra. */
+  have: Stock;
+  /** Ticks de trabalho feitos e o total. */
+  done: number;
+  total: number;
+  started: number;
+}
+
 export interface Policy {
   feira: number;
   talha: number;
@@ -238,7 +262,7 @@ export interface CommandRecord {
 }
 
 export interface SimState {
-  version: 6;
+  version: 7;
   seed: string;
   tick: number;
   rng: RngState;
@@ -257,5 +281,7 @@ export interface SimState {
   produced: Record<string, number>;
   /** Árvores derrubadas no mapa local: tile e tick em que rebrotam (ordem de derrubada). */
   felled: { i: number; until: number }[];
+  /** Obras em andamento (casas novas em lotes vazios). */
+  obras: Obra[];
   commandLog: CommandRecord[];
 }

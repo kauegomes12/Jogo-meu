@@ -19,6 +19,7 @@ import { isRival } from './social';
 import { nextFloat, nextInt, pickWeighted } from './rng';
 import { foodValue, fuelValue, get, nonFoodCount, total } from './stock';
 import { Chao, idx, inMap, restSpot, type Point } from './local';
+import { isBuilder, obraToWork } from './build';
 import type { Building, Civ, Op, Settlement, SimState, Step, Task } from './types';
 
 interface Candidate {
@@ -428,9 +429,26 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   // --- Trabalho ---
   if (!night) {
     const own = chooseRecipe(state, ctx, s, civ.profession, true);
+    // Obra: o pedreiro vai antes de cortar pedra; quem está sem trabalho pode ajudar (servente).
+    const builder = isBuilder(ctx, civ);
+    const obra = state.obras.length > 0 && (builder || !own.ok) && !data.profissao.get(civ.profession)?.tags.includes('cargo')
+      ? obraToWork(state, ctx, s, civ) : undefined;
     // Amostra para a troca de ofício: havia trabalho no ofício quando a pessoa foi decidir?
     s.occ.staff[civ.profession] = (s.occ.staff[civ.profession] ?? 0) + 1;
-    if (own.ok) s.occ.busy[civ.profession] = (s.occ.busy[civ.profession] ?? 0) + 1;
+    if (own.ok || (builder && obra)) s.occ.busy[civ.profession] = (s.occ.busy[civ.profession] ?? 0) + 1;
+    if (obra) {
+      const reason = builder ? 'obra' : 'servente';
+      add('construir', builder ? 0.6 : 0.4, reason, true, () => {
+        const lot = ctx.local.lots[obra.lot]!;
+        const tph = cfg.tempo.ticksPorDia / 24;
+        const n = Math.max(1, Math.round(tph));
+        const steps: Step[] = [go(lot.door)];
+        for (let h = 0; h < cfg.construcao.horasPorIda; h++) {
+          steps.push({ k: 'wait', n }, { k: 'op', op: { t: 'build', obra: obra.id, ticks: n } });
+        }
+        return task('construir', reason, steps, { target: obra.id });
+      });
+    }
     if (own.ok) {
       const r = own.recipe;
       add('trabalhar', 0.55, 'demanda', true, () => workPlan(state, ctx, civ, s, r, 'trabalhar', 'demanda'));
@@ -510,7 +528,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
       add('rezar', 0.5 + (1 - Fe) * 0.8, 'missa', true, () =>
         task('rezar', 'missa', [
           go(seatIn(state, ctx, chapel, civ.id)),
-          { k: 'wait', n: Math.max(1, mass.end - state.tick) },
+          { k: 'wait', n: 1, until: mass.end },
           { k: 'op', op: { t: 'pray' } },
         ], { target: chapel.id }));
     } else if (!night && Fe < 0.2) {

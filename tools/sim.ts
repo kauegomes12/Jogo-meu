@@ -49,6 +49,7 @@ function summarize(sim: Simulation): string {
   const ev = (t: string) => state.eventsByType[t] ?? 0;
   const lvl = (k: 'feira' | 'talha' | 'dizimo') => sim.ctx.data.politicas.niveis[s0.policy[k]];
   lines.push(`Lei: impostos feira ${lvl('feira')} talha ${lvl('talha')} dízimo ${lvl('dizimo')}  guardas ${state.civs.filter((c) => c.alive && c.profession === 'guarda').length}  roubos ${ev('roubo') + ev('furto_armazem') + ev('crise_furto')} presos ${ev('preso')} subornos ${ev('suborno')} expulsos ${ev('expulso')}  trocas de ofício ${ev('troca_oficio')}`);
+  lines.push(`Obras: casas novas ${state.buildings.filter((b) => b.lot !== undefined).length} em andamento ${state.obras.length} encomendas ${ev('obra_encomendada')} hospedados ${ev('forasteiro_hospedado')} faltam_casas ${ev('faltam_casas')}  casas vazias ${state.buildings.filter((b) => b.kind === 'casa' && b.residents.length === 0).length}`);
   lines.push(`Preços: pão ${price('pao')} carne ${price('carne')} trigo ${price('trigo')} tora ${price('tora')} sabão ${price('sabao')} roupa ${price('roupa')} machado ${price('machado')}`);
   const byType = Object.entries(state.eventsByType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' ');
   lines.push(`Eventos: ${byType}`);

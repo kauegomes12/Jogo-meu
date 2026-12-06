@@ -4,6 +4,7 @@
   { "id": "cacador", "nome": "Caçador", "cor": "#8a5a2b", "tags": ["coleta", "sujo"], "ferramenta": "faca", "local": "floresta" },
   { "id": "lenhador", "nome": "Lenhador", "cor": "#3f7d3a", "tags": ["coleta", "pesado"], "ferramenta": "machado", "local": "floresta" },
   { "id": "minerador", "nome": "Minerador", "cor": "#7a7a85", "tags": ["coleta", "sujo", "ar_ruim", "pesado"], "ferramenta": "picareta", "local": "minerio" },
+  { "id": "pedreiro", "nome": "Pedreiro", "cor": "#a39a8a", "tags": ["coleta", "pesado", "obra"], "ferramenta": "picareta", "local": "pedreira" },
   { "id": "areeiro", "nome": "Areeiro", "cor": "#e8d9a8", "tags": ["coleta", "pesado"], "local": "areia" },
   { "id": "erveiro", "nome": "Erveiro", "cor": "#6db35a", "tags": ["coleta"], "local": "floresta" },
   { "id": "carvoeiro", "nome": "Carvoeiro", "oficina": "Carvoaria", "cor": "#2b2b2b", "tags": ["sujo", "ar_ruim"] },

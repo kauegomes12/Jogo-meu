@@ -54,6 +54,8 @@ export interface LocalMap {
   /** Custo de passar pelo tile (0 = bloqueado). */
   cost: Uint8Array;
   plans: BuildingPlan[];
+  /** Lotes vazios reservados para casas novas (a planta da casa que pode ser erguida ali). */
+  lots: BuildingPlan[];
   /** Poços (tile do poço; bebe-se de pé ao lado). */
   wells: Point[];
   /** Saída do mapa: por onde quem vai embora deixa o vilarejo. */
@@ -157,7 +159,7 @@ function localMapAt(world: World, data: GameData, seed: string, site: Site): Loc
   }
 
   const map: LocalMap = {
-    size: L, ground, obj, cost: new Uint8Array(L * L), plans: [], wells: [], exit: { x: L >> 1, y: L >> 1 },
+    size: L, ground, obj, cost: new Uint8Array(L * L), plans: [], lots: [], wells: [], exit: { x: L >> 1, y: L >> 1 },
     center: { x: L >> 1, y: L >> 1 }, worldX: site.x, worldY: site.y,
   };
   layoutVillage(map, data, rng);
@@ -338,6 +340,70 @@ function layoutVillage(m: LocalMap, data: GameData, rng: RngState): void {
       m.obj[k] = Obj.Nada;
     }
   }
+
+  // Lotes para casas futuras: o que sobra perto das ruas, depois das lavouras (que não são tocadas).
+  for (let i = 0; i < L * L; i++) if (m.ground[i] === Chao.Lavoura || m.obj[i] === Obj.Poco) occupied[i] = 1;
+  dist = roadDistance(m, occupied);
+  const [w, h] = SIZES.casa;
+  for (let n = 0; n < cfg.lotes; n++) {
+    let placed = false;
+    for (let pass = 0; pass < 3 && !placed; pass++) {
+      const maxRoad = pass === 0 ? 3 : pass === 1 ? 10 : 20;
+      for (const cand of cands) {
+        if (pass < 2 && cand.d > R * R) break;
+        const x0 = cand.x - (w >> 1);
+        const y0 = cand.y - (h >> 1);
+        if (!fits(m, occupied, x0, y0, w, h)) continue;
+        const door = bestDoor(m, occupied, dist, x0, y0, w, h);
+        if (!door || door.d > maxRoad) continue;
+        reserveLot(m, occupied, x0, y0, w, h, door);
+        dist = roadDistance(m, occupied);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) break;
+  }
+}
+
+/** Reserva um lote: abre o caminho até a rua e limpa o terreno, sem erguer paredes. */
+function reserveLot(m: LocalMap, occupied: Uint8Array, x0: number, y0: number, w: number, h: number, door: Door): void {
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) occupied[idx(m, x, y)] = 1;
+  roadFromDoor(m, occupied, door);
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+    const i = idx(m, x, y);
+    m.obj[i] = Obj.Nada;
+    if (m.ground[i] === Chao.Mata) m.ground[i] = Chao.Grama;
+  }
+  m.lots.push(furnish({ kind: 'casa' }, x0, y0, w, h, { x: door.x, y: door.y }));
+}
+
+/** Ergue a casa de um lote: paredes, piso, porta e a planta na lista de construções. Devolve o índice da planta. */
+export function buildLot(m: LocalMap, lot: number): number {
+  const p = m.lots[lot]!;
+  for (let y = p.y; y < p.y + p.h; y++) {
+    for (let x = p.x; x < p.x + p.w; x++) {
+      const i = idx(m, x, y);
+      const wall = x === p.x || y === p.y || x === p.x + p.w - 1 || y === p.y + p.h - 1;
+      m.ground[i] = wall ? Chao.Parede : Chao.Piso;
+      m.obj[i] = Obj.Nada;
+    }
+  }
+  m.ground[idx(m, p.door.x, p.door.y)] = Chao.Porta;
+  for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) m.cost[idx(m, x, y)] = tileCost(m, idx(m, x, y));
+  m.plans.push(p);
+  return m.plans.length - 1;
+}
+
+/** O tile é parede de um lote (para tirar quem estiver ali quando a casa fica pronta)? */
+export function lotWalls(m: LocalMap, lot: number): Set<number> {
+  const p = m.lots[lot]!;
+  const out = new Set<number>();
+  for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) {
+    const wall = x === p.x || y === p.y || x === p.x + p.w - 1 || y === p.y + p.h - 1;
+    if (wall && !(x === p.door.x && y === p.door.y)) out.add(idx(m, x, y));
+  }
+  return out;
 }
 
 function fits(m: LocalMap, occupied: Uint8Array, x0: number, y0: number, w: number, h: number): boolean {
@@ -382,7 +448,8 @@ function bestDoor(m: LocalMap, occupied: Uint8Array, dist: Int32Array, x0: numbe
   return best;
 }
 
-function placeBuilding(m: LocalMap, occupied: Uint8Array, req: PlanRequest, x0: number, y0: number, w: number, h: number, door: Door): void {
+/** Caminho da porta até a rua, seguindo para o centro da vila. */
+function roadFromDoor(m: LocalMap, occupied: Uint8Array, door: Door): void {
   // Caminho da porta até a rua, seguindo a distância decrescente.
   let px = door.ox;
   let py = door.oy;
@@ -417,6 +484,10 @@ function placeBuilding(m: LocalMap, occupied: Uint8Array, req: PlanRequest, x0: 
     [px, py] = next;
   }
 
+}
+
+function placeBuilding(m: LocalMap, occupied: Uint8Array, req: PlanRequest, x0: number, y0: number, w: number, h: number, door: Door): void {
+  roadFromDoor(m, occupied, door);
   for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) occupied[idx(m, x, y)] = 1;
   for (let y = y0; y < y0 + h; y++) {
     for (let x = x0; x < x0 + w; x++) {
@@ -517,17 +588,18 @@ function furnish(req: PlanRequest, x0: number, y0: number, w: number, h: number,
 
 // ---------- Passagem ----------
 
+function tileCost(m: LocalMap, i: number): number {
+  const g = m.ground[i];
+  const o = m.obj[i];
+  if (g === Chao.Agua || g === Chao.Penhasco || g === Chao.Parede || o === Obj.Rocha || o === Obj.Minerio || o === Obj.Poco) return 0;
+  if (g === Chao.Rua || g === Chao.Piso || g === Chao.Porta) return 7;
+  if (o === Obj.Arvore) return 16;
+  if (g === Chao.Mata || g === Chao.Lavoura || o === Obj.Arbusto) return 12;
+  return 10;
+}
+
 function computeCost(m: LocalMap): void {
-  for (let i = 0; i < m.size * m.size; i++) {
-    const g = m.ground[i];
-    const o = m.obj[i];
-    let c = 10;
-    if (g === Chao.Agua || g === Chao.Penhasco || g === Chao.Parede || o === Obj.Rocha || o === Obj.Minerio || o === Obj.Poco) c = 0;
-    else if (g === Chao.Rua || g === Chao.Piso || g === Chao.Porta) c = 7;
-    else if (o === Obj.Arvore) c = 16;
-    else if (g === Chao.Mata || g === Chao.Lavoura || o === Obj.Arbusto) c = 12;
-    m.cost[i] = c;
-  }
+  for (let i = 0; i < m.size * m.size; i++) m.cost[i] = tileCost(m, i);
 }
 
 /** Tile da borda do mapa mais perto do centro (a pé), por onde se sai do vilarejo. */
@@ -558,6 +630,7 @@ export function matchesLocalTile(m: LocalMap, i: number, local: Local): boolean 
     case 'floresta': return o === Obj.Arvore;
     case 'areia': return g === Chao.Areia && o === Obj.Nada;
     case 'minerio': return o === Obj.Minerio;
+    case 'pedreira': return o === Obj.Rocha;
   }
 }
 

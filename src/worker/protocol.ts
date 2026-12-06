@@ -17,15 +17,19 @@ export interface WorldMsg {
   height: number;
   biome: Uint8Array;
   ore: Uint8Array;
-  /** Mapa de perto do vilarejo (estático; árvores derrubadas vêm no estado). */
+  /** Mapa de perto do vilarejo (árvores derrubadas vêm no estado; casas novas, numa mensagem 'local'). */
+  local: LocalMsg['local'] & { worldX: number; worldY: number; escala: number };
+}
+
+/** O mapa de perto mudou (uma casa nova ficou pronta): chão, objetos, plantas e lotes atualizados. */
+export interface LocalMsg {
+  type: 'local';
   local: {
     size: number;
     ground: Uint8Array;
     obj: Uint8Array;
     plans: BuildingPlan[];
-    worldX: number;
-    worldY: number;
-    escala: number;
+    lots: BuildingPlan[];
   };
 }
 
@@ -40,4 +44,4 @@ export interface SnapshotMsg {
   tps: number;
 }
 
-export type FromWorker = WorldMsg | SnapshotMsg;
+export type FromWorker = WorldMsg | LocalMsg | SnapshotMsg;

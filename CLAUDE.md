@@ -81,7 +81,7 @@ src/engine/    motor puro: rng, noise, world (terreno do mundo), site (local do 
                population (forasteiros), social (conversas, laços), community (taverna, capela, móveis),
                family (famílias, aluguel, despejo, talha, esmola), market (feira, preços, compra e venda),
                career (troca de ofício pelo ganho), policy (senhor, impostos, dízimo),
-               law (guarda, cadeia, expulsão), ai (utilidade), exec (tarefas), economy (metas e receitas),
+               law (guarda, cadeia, expulsão), build (lotes e obras de casas), ai (utilidade), exec (tarefas), economy (metas e receitas),
                data/ (schemas)
 src/text/      formatação de textos do log (pura; usada pela UI e pelas ferramentas)
 src/worker/    laço de tempo + mensagens UI <-> motor

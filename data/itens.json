@@ -33,6 +33,11 @@
   "categoria": "bruto"
  },
  {
+  "id": "pedra",
+  "nome": "Pedra",
+  "categoria": "bruto"
+ },
+ {
   "id": "ervas",
   "nome": "Ervas medicinais",
   "categoria": "bruto"

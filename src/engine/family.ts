@@ -7,6 +7,7 @@ import { dailyConsumption } from './economy';
 import { emit } from './events';
 import { onCivGone, remember } from './mood';
 import { consignAll, lordFamily, lotsToLord, transfer } from './market';
+import { payLodging } from './build';
 import { addLedger, churchFamily, giveAlms, lordCiv, taxRate, updateChurch, updateLordPolicy } from './policy';
 import type { Civ, Family, SimState } from './types';
 
@@ -90,6 +91,11 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
   const tpd = cfg.tempo.ticksPorDia;
   if (state.tick % tpd !== Math.round((cfg.tempo.horaAcordar + 0.05) * tpd)) return;
   const d = cfg.dinheiro;
+  for (const fam of state.families) {
+    if (fam.gone || !fam.lodging) continue;
+    const r = payLodging(state, ctx, fam);
+    if (r === 'expulso') evict(state, ctx, fam, effectiveOwner(ctx, ctx.buildingById.get(fam.house)?.owner));
+  }
   for (const fam of state.families) {
     if (fam.gone || !fam.rent) continue;
     const house = ctx.buildingById.get(fam.house)!;

@@ -10,14 +10,14 @@ const qtdMap = z.record(id, z.number().positive());
 // ---------- Vocabulário fixo do código ----------
 
 /** Feições do terreno onde uma coleta pode acontecer. */
-export const LOCAIS = ['planicie', 'campo', 'floresta', 'areia', 'minerio'] as const;
+export const LOCAIS = ['planicie', 'campo', 'floresta', 'areia', 'minerio', 'pedreira'] as const;
 export const ESTACOES = ['primavera', 'verao', 'outono', 'inverno'] as const;
 /** Ações que a IA dos civis sabe executar. */
 export const ACOES = [
   'dormir', 'comer', 'aquecer', 'lavar', 'beber', 'abastecer_casa', 'buscar_posse',
   'trabalhar', 'bico', 'acumular', 'roubar', 'dividir', 'ocioso', 'ficar_em_casa', 'bebedeira',
   'beber_agua', 'tratar', 'repousar', 'greve', 'isolar', 'brigar', 'comilanca', 'ir_embora',
-  'lazer', 'rezar', 'celebrar', 'mobiliar', 'comprar', 'patrulhar', 'preso',
+  'lazer', 'rezar', 'celebrar', 'mobiliar', 'comprar', 'patrulhar', 'preso', 'construir',
 ] as const;
 /** Como cada necessidade é satisfeita (cada uma tem lógica própria no código). */
 export const SATISFACOES = ['comer', 'dormir', 'aquecer', 'lavar', 'beber', 'agua', 'lazer', 'companhia', 'fe'] as const;
@@ -86,6 +86,8 @@ export const MundoSchema = z.object({
     sitiosPorLocal: z.number().int().positive(),
     /** Pasto mínimo (tiles de grama livre) no mapa de perto para a fundação aceitar o lugar. */
     pastoMinimo: z.number().int().nonnegative(),
+    /** Lotes vazios reservados para casas futuras. */
+    lotes: z.number().int().nonnegative(),
     diasRebrotaArvore: z.number().positive(),
     pocos: z.number().int().nonnegative(),
   }),
@@ -338,6 +340,32 @@ export const ConfigSchema = z.object({
     vezesExpulsao: z.number().int().positive(),
     /** Horas (fração do dia) em que os presos recebem comida e água. */
     horasRefeicaoPresos: z.array(z.number().min(0).max(1)),
+  }),
+  /** Obras: casas novas erguidas em lotes vazios. */
+  construcao: z.object({
+    /** Materiais de uma casa (comprados na feira pelo dono da obra). */
+    materiais: qtdMap,
+    /** Horas de trabalho de uma casa (somadas entre todos os que trabalham nela). */
+    horas: z.number().positive(),
+    /** Obras ao mesmo tempo no vilarejo. */
+    maxObras: z.number().int().nonnegative(),
+    /** Gente trabalhando numa mesma obra ao mesmo tempo. */
+    maxTrabalhadores: z.number().int().positive(),
+    /** Rendimento de quem ajuda sem ser do ofício (servente). */
+    multServente: z.number().positive(),
+    /** Horas de trabalho seguidas numa ida à obra. */
+    horasPorIda: z.number().positive(),
+    /** Família que encomenda casa para alugar precisa ter o custo vezes isto. */
+    folgaRico: z.number().positive(),
+    /** O senhor encomenda se tiver o custo além da reserva. */
+    folgaSenhor: z.number().nonnegative(),
+    /** Casas vazias abaixo das quais o senhor e os ricos querem construir. */
+    casasVaziasMin: z.number().int().nonnegative(),
+    /** Forasteiro com posses (que pode encomendar a própria casa): chance e dinheiro. */
+    chanceForasteiroRico: z.number().min(0).max(1),
+    dinheiroForasteiroRico: z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]),
+    /** Moedas por dia de quem se hospeda na taverna enquanto a casa fica pronta. */
+    hospedagemDia: z.number().int().nonnegative(),
   }),
   /** Troca de ofício pelo ganho. */
   oficio: z.object({

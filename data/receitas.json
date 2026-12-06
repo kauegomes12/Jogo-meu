@@ -9,6 +9,7 @@
     "estacoes": { "inverno": 0.6 } },
   { "id": "cortar_lenha", "profissao": "lenhador", "saidas": { "tora": 3 }, "horas": 3.6 },
   { "id": "minerar", "profissao": "minerador", "saidas": { "minerio": 2 }, "horas": 4.4 },
+  { "id": "cortar_pedra", "profissao": "pedreiro", "saidas": { "pedra": 2 }, "horas": 3 },
   { "id": "cavar_areia", "profissao": "areeiro", "saidas": { "areia": 3 }, "horas": 3.6,
     "estacoes": { "inverno": 0.5 } },
 

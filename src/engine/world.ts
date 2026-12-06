@@ -115,6 +115,8 @@ export function matchesLocal(world: World, i: number, local: Local): boolean {
       return b === Biome.Areia;
     case 'minerio':
       return world.ore[i] === 1 && b === Biome.Colina;
+    case 'pedreira':
+      return b === Biome.Colina;
   }
 }
 

@@ -4,7 +4,7 @@
  */
 import type { Acao, ReceitaDef } from './data/schema';
 import type { GameData } from './data/load';
-import { restSpot, type BuildingPlan, type LocalMap, type Point } from './local';
+import { buildLot, restSpot, type BuildingPlan, type LocalMap, type Point } from './local';
 import type { Building, Civ, Family, SimState } from './types';
 import type { World } from './world';
 
@@ -209,6 +209,13 @@ export function createContext(state: SimState, data: GameData, world: World, loc
     ctx.mods.set(c.id, computeMods(c.traits, data));
   }
   for (const b of state.buildings) ctx.buildingById.set(b.id, b);
+  // Casas erguidas em lotes durante o jogo: refaz as paredes no mapa, na mesma ordem (o índice da planta bate).
+  const built = state.buildings.filter((b) => b.lot !== undefined).sort((a, b) => a.plan - b.plan);
+  for (const b of built) {
+    if (local.plans.length > b.plan) continue;
+    const plan = buildLot(local, b.lot!);
+    if (plan !== b.plan) throw new Error(`Planta da casa ${b.id} não bate com o lote ${b.lot}`);
+  }
   return ctx;
 }
 

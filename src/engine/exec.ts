@@ -7,7 +7,7 @@ import { findPath } from './path';
 import { dailyConsumption, hasNeed, possessionOf, seasonMult, workSpeed } from './economy';
 import { emit, emitThrottled } from './events';
 import { applyTreatment, injure, treatedBy } from './health';
-import { itemOfCategory } from './community';
+import { itemOfCategory, massWindow } from './community';
 import { remember } from './mood';
 import { distance, isAtHome } from './needs';
 import { coldAhead, coldNow } from './calendar';
@@ -18,6 +18,7 @@ import {
   buy, consign, consignAll, dailyFoodCost, familyById, foodByValue, lordGives, lordFamily, ownedBy, priceOf, takeFree, transfer,
 } from './market';
 import { tryCatch } from './law';
+import { workObra } from './build';
 import type { ReceitaDef } from './data/schema';
 import type { Civ, Family, Op, Settlement, SimState, Step, Stock } from './types';
 
@@ -44,6 +45,11 @@ export function executeTask(state: SimState, ctx: Ctx, civ: Civ): void {
         return;
       }
       case 'wait':
+        if (st.until !== undefined) {
+          if (state.tick < st.until) return;
+          t.i++;
+          continue;
+        }
         st.n--;
         if (st.n <= 0) t.i++;
         return;
@@ -265,6 +271,8 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
     case 'deposit':
       dropCarried(state, ctx, civ, s);
       return true;
+    case 'build':
+      return workObra(state, ctx, civ, op.obra, op.ticks);
 
     case 'takeInputs': {
       dropCarried(state, ctx, civ, s);
@@ -643,7 +651,10 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       const vela = itemOfCategory(data, 'culto');
       const candles = vela !== undefined && buy(ctx, s, fam, vela, 2) > 0;
       const tpd = data.config.tempo.ticksPorDia;
-      chapel.mass = { until: state.tick + Math.round(data.config.fe.duracaoMissaDias * tpd), priest: civ.id, candles, n: 0 };
+      // A missa vai pelo menos até a hora marcada (os fiéis rezam no fim do horário, mesmo que o padre comece cedo).
+      const slot = massWindow(state, ctx);
+      const until = Math.max(state.tick + Math.round(data.config.fe.duracaoMissaDias * tpd), slot?.end ?? 0);
+      chapel.mass = { until, priest: civ.id, candles, n: 0 };
       return true;
     }
 

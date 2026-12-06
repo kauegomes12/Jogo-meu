@@ -39,7 +39,8 @@
       "alfaiate": 2,
       "erveiro": 2,
       "curandeiro": 1,
-      "sacerdote": 1
+      "sacerdote": 1,
+      "pedreiro": 2
     },
     "chancePosseInicial": {
       "roupa": 0.85,
@@ -241,5 +242,25 @@
       0.75
     ],
     "duracaoMissaDias": 0.06
+  },
+  "construcao": {
+    "materiais": {
+      "pedra": 16,
+      "tabua": 18
+    },
+    "horas": 72,
+    "maxObras": 2,
+    "maxTrabalhadores": 4,
+    "multServente": 0.6,
+    "horasPorIda": 3,
+    "folgaRico": 1.6,
+    "folgaSenhor": 1500,
+    "casasVaziasMin": 1,
+    "chanceForasteiroRico": 0.35,
+    "dinheiroForasteiroRico": [
+      2200,
+      4000
+    ],
+    "hospedagemDia": 8
   }
 }

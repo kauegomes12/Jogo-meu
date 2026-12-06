@@ -24,6 +24,8 @@ let carry = 0;
 let last = performance.now();
 let tpsWindow: number[] = [];
 let timer: ReturnType<typeof setInterval> | undefined;
+/** Quantas plantas o mapa tinha na última vez que foi mandado à UI. */
+let plansSent = 0;
 
 function sendSnapshot(): void {
   if (!sim) return;
@@ -62,7 +64,17 @@ function loop(): void {
     pending = [];
     tpsWindow.push(now);
   }
-  if (n > 0) sendSnapshot();
+  if (n > 0) {
+    // Casa nova pronta: manda o mapa de perto de novo, antes do snapshot que já tem a construção.
+    const local = sim.ctx.local;
+    if (local.plans.length !== plansSent) {
+      plansSent = local.plans.length;
+      const ground = local.ground.slice();
+      const obj = local.obj.slice();
+      scope.postMessage({ type: 'local', local: { size: local.size, ground, obj, plans: local.plans, lots: local.lots } }, [ground.buffer, obj.buffer]);
+    }
+    sendSnapshot();
+  }
 }
 
 scope.onmessage = (e) => {
@@ -74,13 +86,14 @@ scope.onmessage = (e) => {
       speed = 0;
       pending = [];
       const { world, local, data } = sim.ctx;
+      plansSent = local.plans.length;
       const biome = world.biome.slice();
       const ore = world.ore.slice();
       const ground = local.ground.slice();
       const obj = local.obj.slice();
       scope.postMessage({
         type: 'world', seed: msg.seed, width: world.width, height: world.height, biome, ore,
-        local: { size: local.size, ground, obj, plans: local.plans, worldX: local.worldX, worldY: local.worldY, escala: data.mundo.local.escala },
+        local: { size: local.size, ground, obj, plans: local.plans, lots: local.lots, worldX: local.worldX, worldY: local.worldY, escala: data.mundo.local.escala },
       }, [biome.buffer, ore.buffer, ground.buffer, obj.buffer]);
       sendSnapshot();
       last = performance.now();
