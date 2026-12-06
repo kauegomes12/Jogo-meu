@@ -74,6 +74,8 @@ export interface Civ {
   id: number;
   name: string;
   sex: 'm' | 'f';
+  /** Povo de origem (língua, aparência, cultura). */
+  povo: string;
   settlement: number;
   home: number;
   alive: boolean;
@@ -183,6 +185,10 @@ export interface Settlement {
   /** Posição no mapa do mundo (centro do mapa de perto). */
   x: number;
   y: number;
+  /** Povo de quem fundou o vilarejo (a língua dos nomes e de quem chega de fora). */
+  povo: string;
+  /** Moradores vivos de cada povo (contado uma vez por dia). */
+  folk: Record<string, number>;
   /** Chave do gerador do mapa de perto (com x e y, refaz o mesmo mapa ao carregar). */
   mapKey: string;
   /** Família do senhor da vila. */

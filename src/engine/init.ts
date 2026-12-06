@@ -4,7 +4,8 @@ import type { GameData } from './data/load';
 import { LOCAIS, type TracoDef } from './data/schema';
 import { createRng, chance, nextFloat, nextInt, pick, pickWeighted, shuffle, type RngState } from './rng';
 import { distanceField, matchesLocalTile, restSpot, standTiles, type LocalMap, type Point } from './local';
-import { newFamily } from './family';
+import { countFolk, newFamily } from './family';
+import { firstName, languageOf, placeName, surname as surnameIn } from './names';
 import type { Building, Civ, Settlement, SimState, Stock } from './types';
 
 /** Tiles de cada local de coleta no mapa local, alcançáveis a partir do armazém, do mais perto ao mais longe. */
@@ -26,13 +27,14 @@ export function findSites(data: GameData, local: LocalMap, from: Point): Record<
   return out;
 }
 
-function pickTraits(rng: RngState, data: GameData): string[] {
+function pickTraits(rng: RngState, data: GameData, povo: string): string[] {
+  const culture = data.povo.get(povo)?.cultura ?? {};
   const chosen: TracoDef[] = [];
   const ok = (t: TracoDef) =>
     !chosen.some((c) => c.id === t.id || c.incompativel.includes(t.id) || t.incompativel.includes(c.id));
   const draw = (cat: TracoDef['categoria']) => {
     const pool = data.tracos.filter((t) => t.categoria === cat && ok(t));
-    const t = pickWeighted(rng, pool, (x) => x.peso);
+    const t = pickWeighted(rng, pool, (x) => x.peso * (cat === 'personalidade' ? culture[x.id] ?? 1 : 1));
     if (t) chosen.push(t);
   };
   draw('defeito');
@@ -72,8 +74,9 @@ export function createEmptyState(seed: string, data: GameData): SimState {
  * Funda um vilarejo no mapa de perto `local` (gerado com a chave `mapKey`): construções, senhor,
  * famílias, ofícios e o estoque inicial da feira. Devolve o vilarejo novo.
  */
-export function foundVillage(state: SimState, data: GameData, local: LocalMap, mapKey: string): Settlement {
+export function foundVillage(state: SimState, data: GameData, local: LocalMap, mapKey: string, povo: string): Settlement {
   const rng = state.rng;
+  const lang = languageOf(data, povo);
   const cfg = data.config;
   const d = cfg.dinheiro;
   const newId = () => state.nextId++;
@@ -100,9 +103,11 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
 
   const settlement: Settlement = {
     id: sId,
-    name: pick(rng, data.nomes.vilarejos),
+    name: placeName(rng, lang),
     x: local.worldX,
     y: local.worldY,
+    povo,
+    folk: {},
     mapKey,
     lord: 0,
     felled: [],
@@ -141,7 +146,7 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
   const n = cfg.populacao.inicial;
   const pool = shuffle(rng, allocate(cfg.populacao.profissoesIniciais, n));
   const people: Person[] = [];
-  for (let i = 0; i < n; i++) people.push(rollPerson(rng, data, usedNames));
+  for (let i = 0; i < n; i++) people.push(rollPerson(rng, data, usedNames, povo));
 
   // Famílias de tamanho sorteado, cada uma na sua casa; se as casas acabarem, o resto se espreme nas existentes.
   const order = shuffle(rng, people.map((_, i) => i));
@@ -153,8 +158,8 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
     const size = Math.min(order.length - i, nextInt(rng, minH, maxH));
     const house = housesList[hi % housesList.length]!;
     hi++;
-    let surname = pick(rng, data.nomes.sobrenomes);
-    for (let t = 0; t < 20 && surnames.has(surname); t++) surname = pick(rng, data.nomes.sobrenomes);
+    let surname = surnameIn(rng, lang);
+    for (let t = 0; t < 20 && surnames.has(surname); t++) surname = surnameIn(rng, lang);
     surnames.add(surname);
     const fam = newFamily(state, undefined, sId, surname, house.id, nextInt(rng, d.dinheiroFamilia[0], d.dinheiroFamilia[1]) + d.dinheiroPorPessoa * size);
     house.owner = fam.id;
@@ -175,7 +180,7 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
     state.civs.push(civ);
   };
   if (lordProf) {
-    const lp = rollPerson(rng, data, usedNames);
+    const lp = rollPerson(rng, data, usedNames, povo);
     lp.name = `${lp.first} ${lordFam.name}`;
     const lord = createCiv(state, data, rng, { ...lp, profession: lordProf.id }, sId, solar.id, lordFam.id);
     lordFam.members.push(lord.id);
@@ -234,6 +239,7 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
     settlement.lots[k] = [{ f: lordFam.id, q: stock[k]!, t: state.tick }];
     settlement.stock[k] = stock[k]!;
   }
+  settlement.folk = countFolk(state, sId);
   return settlement;
 }
 
@@ -247,7 +253,7 @@ function nameWithSurname(rng: RngState, data: GameData, p: Person, surname: stri
   let first = p.first;
   let name = `${first} ${surname}`;
   for (let t = 0; t < 20 && used.has(name); t++) {
-    first = pick(rng, p.sex === 'm' ? data.nomes.masculinos : data.nomes.femininos);
+    first = firstName(rng, languageOf(data, p.povo), p.sex);
     name = `${first} ${surname}`;
   }
   used.add(name);
@@ -256,29 +262,31 @@ function nameWithSurname(rng: RngState, data: GameData, p: Person, surname: stri
 
 export interface Person {
   traits: string[];
+  povo: string;
   sex: 'm' | 'f';
   first: string;
   name: string;
 }
 
 /** Sorteia nome, sexo e traços de uma pessoa nova (nome sem repetir os de quem já existe). */
-export function rollPerson(rng: RngState, data: GameData, usedNames: Set<string>): Person {
+export function rollPerson(rng: RngState, data: GameData, usedNames: Set<string>, povo: string): Person {
+  const lang = languageOf(data, povo);
   const sex: 'm' | 'f' = chance(rng, 0.5) ? 'm' : 'f';
   let name = '';
   let first = '';
   for (let tries = 0; tries < 30; tries++) {
-    first = pick(rng, sex === 'm' ? data.nomes.masculinos : data.nomes.femininos);
-    name = `${first} ${pick(rng, data.nomes.sobrenomes)}`;
+    first = firstName(rng, lang, sex);
+    name = `${first} ${surnameIn(rng, lang)}`;
     if (!usedNames.has(name)) break;
   }
   usedNames.add(name);
-  return { traits: pickTraits(rng, data), sex, first, name };
+  return { traits: pickTraits(rng, data, povo), povo, sex, first, name };
 }
 
 /** Monta um civil (paixão, perícias, necessidades, posses). Não o coloca em casa nem no estado. */
 export function createCiv(
   state: SimState, data: GameData, rng: RngState,
-  p: { traits: string[]; sex: 'm' | 'f'; name: string; profession: string }, settlement: number, home: number, family: number,
+  p: { traits: string[]; povo: string; sex: 'm' | 'f'; name: string; profession: string }, settlement: number, home: number, family: number,
 ): Civ {
   const cfg = data.config;
   const profession = p.profession;
@@ -313,7 +321,7 @@ export function createCiv(
     possessions.push({ item: tool, dur: (data.item.get(tool)!.durabilidade ?? 1) * (0.3 + 0.7 * nextFloat(rng)) });
   }
   return {
-    id: state.nextId++, name: p.name, sex: p.sex, settlement, home, alive: true,
+    id: state.nextId++, name: p.name, sex: p.sex, povo: p.povo, settlement, home, alive: true,
     x: 0, y: 0, profession, passion, traits: p.traits, skills, needs, health: 1,
     family, carried: {}, possessions, task: null, lastEvent: {}, flags: {},
     mood: cfg.humor.base + mods.moodBase, memories: [], ties: [],

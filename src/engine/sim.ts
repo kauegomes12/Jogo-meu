@@ -35,7 +35,7 @@ export function createSimulation(seed: string, data: GameData = defaultGameData(
   const world = generateWorld(seed, data.mundo);
   const state = createEmptyState(seed, data);
   const local = generateLocalMap(world, data, seed);
-  const s0 = foundVillage(state, data, local, seed);
+  const s0 = foundVillage(state, data, local, seed, data.povos[0]!.id);
   const ctx = createContext(state, data, world, new Map([[s0.id, local]]));
   for (const s of state.settlements) {
     initialPolicy(ctx, s);
@@ -102,6 +102,8 @@ function shouldInterrupt(sim: Simulation, civ: Civ): boolean {
     if (get(fam.stock, 'cerveja') > 0 || canGet(sim.ctx, s, fam, 'cerveja') > 0) return true;
   }
   if (t.action === 'ocioso' && isNight(sim.state.tick, data.config)) return true;
+  // Bico que entra pela noite: quem já está cansado larga e vai dormir (senão vira a madrugada e perde o dia seguinte).
+  if (t.action === 'bico' && (civ.needs.energia ?? 1) < 0.35 && isNight(sim.state.tick, data.config)) return true;
   // Hora da missa: o sacerdote larga o que fazia (só no tick em que os fiéis começam a ir).
   if (data.profissao.get(civ.profession)?.tags.includes('fe') && !civ.crisis &&
       !['dormir', 'celebrar', 'tratar', 'repousar', 'beber_agua'].includes(t.action)) {

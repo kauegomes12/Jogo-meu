@@ -236,6 +236,8 @@ export const EfeitoSchema = z.discriminatedUnion('tipo', [
     tipo: z.literal('senhor'), imposto: z.number().int().default(0), dizimo: z.number().int().default(0),
     esmola: z.number().positive().default(1),
   }),
+  /** Não confia em gente de outro povo: humor que perde com o vilarejo cheio de estrangeiros e briga mais com eles. */
+  z.object({ tipo: z.literal('desconfiaEstrangeiros'), humor: z.number().nonnegative(), discussao: z.number().positive() }),
   /** Como a pessoa age se for guarda: chance de fingir que não viu, chance de aceitar suborno. */
   z.object({ tipo: z.literal('guarda'), ignora: z.number().min(0).max(1).default(0), suborno: z.number().min(0).max(1).default(0) }),
 ]);
@@ -435,6 +437,13 @@ export const ConfigSchema = z.object({
     diasComidaMin: z.number().nonnegative(),
     chancePorDia: z.number().min(0).max(1),
     maxPopulacao: z.number().int().positive(),
+    /** Chance de o forasteiro ser de outro povo (e não do povo do vilarejo). */
+    chanceOutroPovo: z.number().min(0).max(1),
+  }),
+  /** Povos e línguas: quanto uma conversa rende entre línguas diferentes. */
+  povos: z.object({
+    /** Multiplica a chance de conversar: mesma língua, língua da mesma família, língua estrangeira. */
+    entendimento: z.object({ mesmaLingua: z.number().min(0).max(1), mesmaFamilia: z.number().min(0).max(1), estrangeira: z.number().min(0).max(1) }),
   }),
   social: z.object({
     chanceFlagrante: z.number().min(0).max(1),
@@ -527,11 +536,46 @@ export const ConfigSchema = z.object({
 
 // ---------- Nomes e textos ----------
 
-export const NomesSchema = z.object({
-  masculinos: z.array(z.string()).min(10),
-  femininos: z.array(z.string()).min(10),
-  sobrenomes: z.array(z.string()).min(10),
-  vilarejos: z.array(z.string()).min(1),
+const SilabasSchema = z.object({
+  inicio: z.array(z.string().min(1)).min(3),
+  meio: z.array(z.string().min(1)).min(1),
+  fimMasculino: z.array(z.string()).min(2),
+  fimFeminino: z.array(z.string()).min(2),
+  fimSobrenome: z.array(z.string()).min(2),
+  fimLugar: z.array(z.string()).min(2),
+});
+
+/**
+ * Uma língua: nomes tirados de listas (masculinos, femininos, sobrenomes, vilarejos) ou montados
+ * de sílabas (começo + meio opcional + fim). Línguas da mesma `familia` se entendem em parte.
+ */
+export const LinguaSchema = z.object({
+  nome: z.string(),
+  familia: id,
+  masculinos: z.array(z.string()).min(10).optional(),
+  femininos: z.array(z.string()).min(10).optional(),
+  sobrenomes: z.array(z.string()).min(10).optional(),
+  vilarejos: z.array(z.string()).min(1).optional(),
+  silabas: SilabasSchema.optional(),
+});
+
+export const NomesSchema = z.object({ linguas: z.record(id, LinguaSchema) });
+
+const cor = z.string().regex(/^#[0-9a-f]{6}$/i);
+
+/**
+ * Um povo: língua, aparência (tons de pele e de cabelo de onde se sorteia a de cada pessoa)
+ * e cultura, que só muda o peso de sorteio dos traços de personalidade (nunca dos defeitos).
+ */
+export const PovoSchema = z.object({
+  id,
+  nome: z.string(),
+  adjetivo: z.string(),
+  lingua: id,
+  descricao: z.string(),
+  pele: z.array(cor).min(1),
+  cabelo: z.array(cor).min(1),
+  cultura: z.record(id, z.number().positive()).default({}),
 });
 
 export const TextosSchema = z.object({
@@ -555,4 +599,6 @@ export type Efeito = z.infer<typeof EfeitoSchema>;
 export type TracoDef = z.infer<typeof TracoSchema>;
 export type Config = z.infer<typeof ConfigSchema>;
 export type Nomes = z.infer<typeof NomesSchema>;
+export type LinguaDef = z.infer<typeof LinguaSchema>;
+export type PovoDef = z.infer<typeof PovoSchema>;
 export type Textos = z.infer<typeof TextosSchema>;

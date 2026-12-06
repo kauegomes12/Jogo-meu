@@ -30,7 +30,10 @@ function neededProfession(state: SimState, ctx: Ctx, s: Settlement, traits: stri
 /** Chega um forasteiro com o seu dinheiro e vai morar em `home` (casa vazia, ou a taverna enquanto a casa fica pronta). */
 function arrive(state: SimState, ctx: Ctx, s: Settlement, home: Building, money: number): { fam: Family; civ: Civ } {
   const { data } = ctx;
-  const person = rollPerson(state.rng, data, new Set(state.civs.map((c) => c.name)));
+  // Quase sempre do povo do vilarejo; às vezes, gente de outro povo.
+  const others = data.povos.filter((p) => p.id !== s.povo);
+  const povo = others.length > 0 && chance(state.rng, data.config.imigracao.chanceOutroPovo) ? pick(state.rng, others).id : s.povo;
+  const person = rollPerson(state.rng, data, new Set(state.civs.map((c) => c.name)), povo);
   const profession = neededProfession(state, ctx, s, person.traits);
   state.moneyIn += money;
   const fam = newFamily(state, ctx, s.id, person.name.slice(person.first.length + 1), home.id, money);
@@ -44,6 +47,11 @@ function arrive(state: SimState, ctx: Ctx, s: Settlement, home: Building, money:
   ctx.civById.set(civ.id, civ);
   ctx.mods.set(civ.id, computeMods(civ.traits, data));
   return { fam, civ };
+}
+
+function announceArrival(state: SimState, s: Settlement, civ: Civ): void {
+  if (civ.povo === s.povo) emit(state, 'forasteiro', [civ.id], { profissao: civ.profession });
+  else emit(state, 'forasteiro_estrangeiro', [civ.id], { profissao: civ.profession, povo: civ.povo });
 }
 
 /** Uma vez por dia, ao amanhecer: talvez chegue alguém. */
@@ -80,7 +88,7 @@ export function checkImmigration(state: SimState, ctx: Ctx): void {
       fam.lodging = { perDay: cc.hospedagemDia, unpaid: 0 };
       emit(state, 'forasteiro_hospedado', [civ.id], { valor: cc.hospedagemDia });
       remember(state, ctx, civ, 'chegou_vila');
-      emit(state, 'forasteiro', [civ.id], { profissao: civ.profession });
+      announceArrival(state, s, civ);
       startObra(state, ctx, s, fam, 'morar');
       continue;
     }
@@ -88,7 +96,6 @@ export function checkImmigration(state: SimState, ctx: Ctx): void {
     const d = cfg.dinheiro;
     const money = nextInt(state.rng, d.dinheiroForasteiro[0], d.dinheiroForasteiro[1]);
     const { fam, civ } = arrive(state, ctx, s, house, money);
-    const profession = civ.profession;
     const owner = effectiveOwner(ctx, house.owner, s);
     if (money >= d.precoCasa + d.aluguelDia * 10) {
       transfer(fam, owner, d.precoCasa);
@@ -100,6 +107,6 @@ export function checkImmigration(state: SimState, ctx: Ctx): void {
       emit(state, 'casa_alugada', [civ.id], { valor: d.aluguelDia, dono: familyLabel(owner) });
     }
     remember(state, ctx, civ, 'chegou_vila');
-    emit(state, 'forasteiro', [civ.id], { profissao: profession });
+    announceArrival(state, s, civ);
   }
 }

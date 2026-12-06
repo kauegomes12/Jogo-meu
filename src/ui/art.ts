@@ -619,11 +619,12 @@ export interface Look {
 const SKIN = ['#f0c8a0', '#e3b48c', '#d9a77a', '#b07a4f', '#8a5a36', '#6e4428'];
 const HAIR = ['#2a1c12', '#4a2e18', '#6a3e1e', '#a8743a', '#c9a050', '#8a2e1a', '#3a3a3a', '#d8d0c0'];
 
-export function lookOf(id: number, sex: 'm' | 'f', cloth: string): Look {
+/** Aparência da pessoa: pele e cabelo sorteados (por id) entre os tons do seu povo. */
+export function lookOf(id: number, sex: 'm' | 'f', cloth: string, skins: readonly string[] = SKIN, hairs: readonly string[] = HAIR): Look {
   const h = (k: number) => hash(id, k, 501);
   return {
-    skin: SKIN[Math.floor(h(1) * SKIN.length)]!,
-    hair: HAIR[Math.floor(h(2) * HAIR.length)]!,
+    skin: skins[Math.floor(h(1) * skins.length)]!,
+    hair: hairs[Math.floor(h(2) * hairs.length)]!,
     style: Math.floor(h(3) * 3),
     beard: sex === 'm' && h(4) < 0.35,
     female: sex === 'f',

@@ -1,14 +1,47 @@
 {
-  "masculinos": ["Bento", "Rui", "Tomé", "Álvaro", "Gonçalo", "Martim", "Afonso", "Duarte", "Fernão", "Vasco",
-    "Nuno", "Lourenço", "Diogo", "Estêvão", "Gaspar", "Inácio", "Jerónimo", "Lucas", "Mateus", "Pedro",
-    "Simão", "Tiago", "Vicente", "Baltasar", "Caetano", "Damião", "Elias", "Fabrício", "Gil", "Henrique",
-    "João", "Manuel", "Sebastião", "Teodoro", "Abel", "Brás", "Custódio", "Domingos", "Joaquim", "Silvestre"],
-  "femininos": ["Marta", "Inês", "Beatriz", "Leonor", "Catarina", "Isabel", "Joana", "Margarida", "Teresa", "Brites",
-    "Constança", "Filipa", "Guiomar", "Helena", "Luzia", "Madalena", "Mécia", "Rosa", "Sancha", "Violante",
-    "Aurora", "Benedita", "Clara", "Dulce", "Eulália", "Francisca", "Graça", "Iria", "Júlia", "Lúcia",
-    "Maria", "Natália", "Olívia", "Paula", "Quitéria", "Rita", "Sofia", "Tomásia", "Úrsula", "Vitória"],
-  "sobrenomes": ["Almeida", "Barros", "Carvalho", "Dias", "Esteves", "Ferreira", "Gomes", "Henriques", "Lopes", "Machado",
-    "Nogueira", "Oliveira", "Pereira", "Queirós", "Ribeiro", "Sardinha", "Teixeira", "Valente", "Xavier", "Moura",
-    "Pinto", "Rocha", "Serra", "Matos", "Fontes", "Brandão", "Cunha", "Lobo", "Mendes", "Vieira"],
-  "vilarejos": ["Vale do Junco", "Pedra Alta", "Ribeira Funda", "Moinhos Velhos", "Santa Eira", "Fonte Fria"]
+  "linguas": {
+    "valense": {
+      "nome": "valense",
+      "familia": "ocidental",
+      "masculinos": ["Bento", "Rui", "Tomé", "Álvaro", "Gonçalo", "Martim", "Afonso", "Duarte", "Fernão", "Vasco", "Nuno",
+        "Lourenço", "Diogo", "Estêvão", "Gaspar", "Inácio", "Jerónimo", "Lucas", "Mateus", "Pedro", "Simão",
+        "Tiago", "Vicente", "Baltasar", "Caetano", "Damião", "Elias", "Fabrício", "Gil", "Henrique", "João",
+        "Manuel", "Sebastião", "Teodoro", "Abel", "Brás", "Custódio", "Domingos", "Joaquim", "Silvestre"],
+      "femininos": ["Marta", "Inês", "Beatriz", "Leonor", "Catarina", "Isabel", "Joana", "Margarida", "Teresa", "Brites",
+        "Constança", "Filipa", "Guiomar", "Helena", "Luzia", "Madalena", "Mécia", "Rosa", "Sancha",
+        "Violante", "Aurora", "Benedita", "Clara", "Dulce", "Eulália", "Francisca", "Graça", "Iria", "Júlia",
+        "Lúcia", "Maria", "Natália", "Olívia", "Paula", "Quitéria", "Rita", "Sofia", "Tomásia", "Úrsula",
+        "Vitória"],
+      "sobrenomes": ["Almeida", "Barros", "Carvalho", "Dias", "Esteves", "Ferreira", "Gomes", "Henriques", "Lopes",
+        "Machado", "Nogueira", "Oliveira", "Pereira", "Queirós", "Ribeiro", "Sardinha", "Teixeira",
+        "Valente", "Xavier", "Moura", "Pinto", "Rocha", "Serra", "Matos", "Fontes", "Brandão", "Cunha",
+        "Lobo", "Mendes", "Vieira"],
+      "vilarejos": ["Vale do Junco", "Pedra Alta", "Ribeira Funda", "Moinhos Velhos", "Santa Eira", "Fonte Fria"]
+    },
+    "sarena": {
+      "nome": "sarena",
+      "familia": "ocidental",
+      "silabas": {
+        "inicio": ["A", "Sa", "Le", "Mi", "Na", "Ze", "I", "Ca", "Te", "O", "Ya", "Su", "Ela", "Ri", "Lu", "Ma"],
+        "meio": ["ri", "la", "me", "si", "na", "vi", "lu", "ra", "de"],
+        "fimMasculino": ["r", "n", "el", "im", "os", "ad", "ir", "on"],
+        "fimFeminino": ["a", "ia", "ela", "ine", "isa", "ara", "iel"],
+        "fimSobrenome": ["ari", "enne", "oli", "adim", "ena", "ossi", "alem"],
+        "fimLugar": ["ara", "una", "el", "ima", "ossa", "ira", "emi"]
+      }
+    },
+    "brumana": {
+      "nome": "brumana",
+      "familia": "nortenha",
+      "silabas": {
+        "inicio": ["Bra", "Ka", "Hal", "Tor", "Gru", "Ske", "Dra", "Vol", "Har", "Ru", "Sig", "Bo", "Ul", "Ing", "Gor",
+          "Fen"],
+        "meio": ["ra", "dor", "ga", "ver", "ul", "an", "ke", "mo"],
+        "fimMasculino": ["k", "rd", "mund", "bert", "grim", "olf", "rik", "old"],
+        "fimFeminino": ["hild", "run", "da", "wyn", "gard", "la", "ra"],
+        "fimSobrenome": ["mar", "vald", "horn", "dal", "berg", "stad"],
+        "fimLugar": ["holm", "dal", "garde", "furt", "hal", "strand"]
+      }
+    }
+  }
 }

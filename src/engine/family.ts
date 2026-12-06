@@ -152,7 +152,10 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
       }
     }
   }
-  for (const s of state.settlements) s.medianWealth = medianWealth(state, ctx, s);
+  for (const s of state.settlements) {
+    s.medianWealth = medianWealth(state, ctx, s);
+    s.folk = countFolk(state, s.id);
+  }
 }
 
 /** Despejo: a família inteira vai embora do vilarejo. */
@@ -192,6 +195,13 @@ export function wealthRatio(ctx: Ctx, civ: Civ, median: number): number {
   if (!fam) return 1;
   const n = Math.max(1, membersOf(ctx, fam).length);
   return median > 0 ? fam.money / n / median : 1;
+}
+
+/** Moradores vivos de cada povo num vilarejo (em ordem de chegada do povo). */
+export function countFolk(state: SimState, settlement: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const c of state.civs) if (c.alive && c.settlement === settlement) out[c.povo] = (out[c.povo] ?? 0) + 1;
+  return out;
 }
 
 /** Casas vazias de um vilarejo (para forasteiros), em ordem de id. */

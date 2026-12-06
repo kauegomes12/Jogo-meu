@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import {
   ConfigSchema, CriseSchema, DoencaSchema, ItemSchema, LEMBRANCAS_DO_CODIGO, LembrancaSchema, MundoSchema,
-  NecessidadeSchema, NomesSchema, PoliticasSchema, ProfissaoSchema, ReceitaSchema, TextosSchema, TracoSchema,
+  NecessidadeSchema, NomesSchema, PoliticasSchema, PovoSchema, ProfissaoSchema, ReceitaSchema, TextosSchema, TracoSchema,
   type Config, type CriseDef, type DoencaDef, type ItemDef, type LembrancaDef, type MundoConfig,
-  type NecessidadeDef, type Nomes, type Politicas, type ProfissaoDef, type ReceitaDef, type Textos, type TracoDef,
+  type LinguaDef, type NecessidadeDef, type Politicas, type PovoDef, type ProfissaoDef, type ReceitaDef, type Textos, type TracoDef,
 } from './schema';
 
 export interface RawData {
@@ -20,12 +20,16 @@ export interface RawData {
   nomes: unknown;
   textos: unknown;
   politicas: unknown;
+  povos: unknown;
 }
 
 export interface GameData {
   mundo: MundoConfig;
   config: Config;
-  nomes: Nomes;
+  /** Línguas por id (nomes de pessoas e de lugares). */
+  linguas: Map<string, LinguaDef>;
+  povos: PovoDef[];
+  povo: Map<string, PovoDef>;
   textos: Textos;
   politicas: Politicas;
   itens: ItemDef[];
@@ -84,7 +88,8 @@ export function loadGameData(raw: RawData): GameData {
   const nomes = parse(NomesSchema, raw.nomes, 'nomes.json', errors);
   const textos = parse(TextosSchema, raw.textos, 'textos.json', errors);
   const politicas = parse(PoliticasSchema, raw.politicas, 'politicas.json', errors);
-  if (!mundo || !config || !itens || !profissoes || !receitas || !necessidades || !tracos || !lembrancas || !crises || !doencas || !nomes || !textos || !politicas) {
+  const povos = parse(z.array(PovoSchema).min(1), raw.povos, 'povos.json', errors);
+  if (!mundo || !config || !itens || !profissoes || !receitas || !necessidades || !tracos || !lembrancas || !crises || !doencas || !nomes || !textos || !politicas || !povos) {
     throw new DataError('Dados inválidos:\n' + errors.join('\n'));
   }
 
@@ -198,10 +203,27 @@ export function loadGameData(raw: RawData): GameData {
     if (k !== 'ferramenta') needItem(k, 'config.json: chancePosseInicial');
   }
 
+  // Línguas: cada tipo de nome vem de uma lista ou das sílabas.
+  const linguas = new Map(Object.entries(nomes.linguas));
+  for (const [lid, l] of linguas) {
+    const lists = [l.masculinos, l.femininos, l.sobrenomes, l.vilarejos];
+    if (!l.silabas && lists.some((x) => !x)) errors.push(`nomes.json: a língua "${lid}" precisa de sílabas ou de todas as listas`);
+  }
+  const povo = indexById(povos, 'povos.json', errors);
+  for (const p of povos) {
+    const where = `povos.json: "${p.id}"`;
+    if (!linguas.has(p.lingua)) errors.push(`${where}: língua "${p.lingua}" não existe em nomes.json`);
+    for (const t of Object.keys(p.cultura)) {
+      const def = traco.get(t);
+      if (!def) errors.push(`${where}: cultura cita traço inexistente "${t}"`);
+      else if (def.categoria !== 'personalidade') errors.push(`${where}: cultura só pode mudar traços de personalidade ("${t}" é ${def.categoria})`);
+    }
+  }
+
   if (errors.length > 0) throw new DataError('Dados inválidos:\n' + errors.join('\n'));
 
   return {
-    mundo, config, nomes, textos, politicas, itens, profissoes, receitas, necessidades, tracos, lembrancas, crises, doencas,
+    mundo, config, linguas, povos, povo, textos, politicas, itens, profissoes, receitas, necessidades, tracos, lembrancas, crises, doencas,
     item, profissao, receita, necessidade, traco, lembranca, crise, doenca, receitasPorProfissao, receitasQueProduzem,
   };
 }

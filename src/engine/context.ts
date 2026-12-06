@@ -44,6 +44,8 @@ export interface Mods {
   lord: { imposto: number; dizimo: number; esmola: number };
   /** Se for guarda: chance de fingir que não viu e de aceitar suborno. */
   guard: { ignora: number; suborno: number };
+  /** Desconfiança de estrangeiros: humor perdido com o vilarejo todo de fora e quanto briga mais com eles. */
+  xeno: { humor: number; discussao: number };
 }
 
 /** O que cada vilarejo tem fora do estado: o mapa de perto e um espelho das árvores derrubadas. */
@@ -106,7 +108,7 @@ export function computeMods(traits: string[], data: GameData): Mods {
     pantryDays: data.config.economia.despensaDias, hoardItems: 0, durability: 1, impulses: [],
     moodBase: 0, moodTraits: [], crisisThreshold: 0, crisisWeight: {},
     noNeeds: [], quarrel: 1, careerResist: 1,
-    lord: { imposto: 0, dizimo: 0, esmola: 1 }, guard: { ignora: 0, suborno: 0 },
+    lord: { imposto: 0, dizimo: 0, esmola: 1 }, guard: { ignora: 0, suborno: 0 }, xeno: { humor: 0, discussao: 1 },
   };
   for (const tid of traits) {
     const t = data.traco.get(tid);
@@ -188,6 +190,10 @@ export function computeMods(traits: string[], data: GameData): Mods {
           m.lord.imposto += e.imposto;
           m.lord.dizimo += e.dizimo;
           m.lord.esmola *= e.esmola;
+          break;
+        case 'desconfiaEstrangeiros':
+          m.xeno.humor += e.humor;
+          m.xeno.discussao *= e.discussao;
           break;
         case 'guarda':
           m.guard.ignora = 1 - (1 - m.guard.ignora) * (1 - e.ignora);

@@ -308,7 +308,8 @@ export class VillageView {
     const cloth = this.data.profissao.get(c.profession)?.cor ?? '#888888';
     let l = this.looks.get(c.id);
     if (!l || l.cloth !== cloth) {
-      l = lookOf(c.id, c.sex, cloth);
+      const povo = this.data.povo.get(c.povo);
+      l = lookOf(c.id, c.sex, cloth, povo?.pele, povo?.cabelo);
       this.looks.set(c.id, l);
     }
     return l;

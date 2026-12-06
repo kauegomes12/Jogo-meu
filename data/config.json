@@ -191,7 +191,15 @@
     "humorMedioMin": 52,
     "diasComidaMin": 5,
     "chancePorDia": 0.35,
-    "maxPopulacao": 120
+    "maxPopulacao": 120,
+    "chanceOutroPovo": 0.15
+  },
+  "povos": {
+    "entendimento": {
+      "mesmaLingua": 1,
+      "mesmaFamilia": 0.6,
+      "estrangeira": 0.25
+    }
   },
   "dinheiro": {
     "salarioHora": 10,

@@ -40,7 +40,7 @@ export function personHeader(data: GameData, c: Civ, portrait: string): string {
   return `
     <div class="person-top"><img class="portrait" src="${portrait}" alt="" /><div>
     <h2>${esc(c.name)}</h2>
-    <div class="sub">${esc(data.profissao.get(c.profession)?.nome ?? '')}</div>
+    <div class="sub">${esc(data.profissao.get(c.profession)?.nome ?? '')} · <span title="${esc(data.povo.get(c.povo)?.descricao ?? '')}">${esc(data.povo.get(c.povo)?.adjetivo ?? c.povo)}</span></div>
     ${status}</div></div>
     <div class="row"><span>Ofício</span>
       <select id="prof-select" ${c.alive ? '' : 'disabled'} title="Mudar o ofício desta pessoa">${options}</select>
@@ -105,10 +105,10 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
   }
   const house = state.buildings.find((b) => b.id === c.home);
   const fam = state.families.find((f) => f.id === c.family);
-  const s0 = state.settlements[0]!;
+  const s0 = state.settlements.find((s) => s.id === c.settlement) ?? state.settlements[0]!;
   const famSize = fam ? Math.max(1, fam.members.filter((id) => state.civs.find((o) => o.id === id)?.alive).length) : 1;
   const wealth = fam && s0.medianWealth > 0 ? fam.money / famSize / s0.medianWealth : undefined;
-  const parts = moodParts(data, mods, c, house && (house.kind === 'casa' || house.kind === 'solar') ? (house.comfort ?? 0) : undefined, wealth)
+  const parts = moodParts(data, mods, c, house && (house.kind === 'casa' || house.kind === 'solar') ? (house.comfort ?? 0) : undefined, wealth, s0.folk)
     .filter((p) => Math.abs(p.value) >= 0.5)
     .sort((a, b) => a.value - b.value)
     .map((p) => `<div class="mp ${p.value < 0 ? 'neg' : 'pos'}"><span>${esc(p.label)}</span><b>${p.value > 0 ? '+' : ''}${Math.round(p.value)}</b></div>`)

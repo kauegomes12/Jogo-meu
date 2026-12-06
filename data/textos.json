@@ -211,6 +211,10 @@
       "texto": "{a} chegou ao vilarejo para morar aqui, como {profissao}.",
       "importancia": 3
     },
+    "forasteiro_estrangeiro": {
+      "texto": "{a}, gente do povo {povo}, chegou ao vilarejo para morar aqui, como {profissao}.",
+      "importancia": 3
+    },
     "inspirado": {
       "texto": "{a} está inspirado e trabalha como nunca.",
       "importancia": 2

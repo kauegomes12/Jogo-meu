@@ -8,6 +8,7 @@ import { emit, emitThrottled } from './events';
 import { remember } from './mood';
 import { isSleeping } from './needs';
 import { chance, nextInt } from './rng';
+import { understanding } from './names';
 import type { Civ, SimState } from './types';
 
 const TIE_MAX = 10;
@@ -71,6 +72,9 @@ export function updateSocial(state: SimState, ctx: Ctx): void {
     const free = near.filter((b) => !talked.has(b.id));
     if (free.length === 0) continue;
     const b = free[nextInt(state.rng, 0, free.length - 1)]!;
+    // Língua diferente: a conversa muitas vezes não engata.
+    const und = understanding(ctx.data, a.povo, b.povo);
+    if (und < 1 && !chance(state.rng, und)) continue;
     talked.add(a.id);
     talked.add(b.id);
     converse(state, ctx, a, b);
@@ -80,7 +84,11 @@ export function updateSocial(state: SimState, ctx: Ctx): void {
 function converse(state: SimState, ctx: Ctx, a: Civ, b: Civ): void {
   const soc = ctx.data.config.social;
   const tie = (tieOf(a, b.id) + tieOf(b, a.id)) / 2;
-  let p = soc.chanceDiscussao * modsOf(ctx, a).quarrel * modsOf(ctx, b).quarrel;
+  const ma = modsOf(ctx, a);
+  const mb = modsOf(ctx, b);
+  let p = soc.chanceDiscussao * ma.quarrel * mb.quarrel;
+  // Quem desconfia de estrangeiros briga mais com gente de outro povo.
+  if (a.povo !== b.povo) p *= ma.xeno.discussao * mb.xeno.discussao;
   if (tie <= soc.rivalidade) p *= 2.5;
   else if (tie >= soc.amizade) p *= 0.3;
   if (a.mood < 35 || b.mood < 35) p *= 1.5;

@@ -51,6 +51,8 @@
     "efeitos": [{"tipo": "pesoCrise", "crise": "ir_embora", "valor": 6}, {"tipo": "pesoCrise", "crise": "isolamento", "valor": 3}, {"tipo": "limiarCrise", "valor": 3}, {"tipo": "guarda", "ignora": 0.5}] },
   {"id": "melancolico", "nome": "Melancólico", "categoria": "defeito", "descricao": "Vive triste e se fecha em casa quando tudo pesa.",
     "efeitos": [{"tipo": "humorBase", "valor": -12}, {"tipo": "pesoCrise", "crise": "isolamento", "valor": 5}, {"tipo": "pesoCrise", "crise": "ir_embora", "valor": 2}] },
+  {"id": "desconfiado", "nome": "Desconfiado de estrangeiros", "categoria": "defeito", "descricao": "Não confia em gente de outro povo: com o vilarejo cheio de estrangeiros fica azedo, e com eles discute por qualquer coisa.",
+    "efeitos": [{"tipo": "desconfiaEstrangeiros", "humor": 18, "discussao": 3}] },
   {"id": "miope", "nome": "Míope", "categoria": "condicao", "peso": 3, "descricao": "Não enxerga direito. Sem óculos, rende bem menos.",
     "efeitos": [{"tipo": "requerItem", "item": "oculos", "multSem": 0.55}] },
   {"id": "fragil", "nome": "Frágil", "categoria": "condicao", "descricao": "Adoece fácil: fome e frio o machucam mais.", "incompativel": ["robusto"],
