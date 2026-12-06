@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { freeLots, startObra } from './build';
 import { RAW_DATA } from './data/bundle';
 import { loadGameData } from './data/load';
+import { mapOf } from './context';
 import { Chao, idx } from './local';
 import { consign, lordFamily, totalMoney } from './market';
 import { attach, createSimulation, hashState, runTicks, step, type Simulation } from './sim';
@@ -11,7 +12,7 @@ import type { Building } from './types';
 function supply(sim: Simulation): void {
   const { state, ctx } = sim;
   const s = state.settlements[0]!;
-  for (const [it, q] of Object.entries(ctx.data.config.construcao.materiais)) consign(state, ctx, s, lordFamily(ctx).id, it, q * 2);
+  for (const [it, q] of Object.entries(ctx.data.config.construcao.materiais)) consign(state, ctx, s, s.lord, it, q * 2);
   const masons = state.civs.filter((c) => c.alive && c.profession === 'pedreiro');
   for (const c of state.civs.filter((x) => x.alive && x.profession === 'agricultor').slice(0, Math.max(0, 3 - masons.length))) {
     c.profession = 'pedreiro';
@@ -33,13 +34,13 @@ const money = (sim: Simulation) => totalMoney(sim.state) + sim.state.moneyOut - 
 describe('obras: casas novas em lotes vazios', () => {
   it('o mapa reserva lotes livres, fora das construções e das lavouras', () => {
     const { ctx, state } = createSimulation('lotes');
-    expect(ctx.local.lots.length).toBe(ctx.data.mundo.local.lotes);
-    expect(freeLots(state, ctx).length).toBe(ctx.local.lots.length);
-    for (const lot of ctx.local.lots) {
+    expect(mapOf(ctx, state.settlements[0]!.id).lots.length).toBe(ctx.data.mundo.local.lotes);
+    expect(freeLots(state, ctx, state.settlements[0]!).length).toBe(mapOf(ctx, state.settlements[0]!.id).lots.length);
+    for (const lot of mapOf(ctx, state.settlements[0]!.id).lots) {
       for (let y = lot.y; y < lot.y + lot.h; y++) for (let x = lot.x; x < lot.x + lot.w; x++) {
-        const g = ctx.local.ground[idx(ctx.local, x, y)];
+        const g = mapOf(ctx, state.settlements[0]!.id).ground[idx(mapOf(ctx, state.settlements[0]!.id), x, y)];
         expect(g === Chao.Parede || g === Chao.Piso || g === Chao.Lavoura || g === Chao.Rua, `${x},${y}`).toBe(false);
-        expect(ctx.local.plans.some((p) => x >= p.x && y >= p.y && x < p.x + p.w && y < p.y + p.h)).toBe(false);
+        expect(mapOf(ctx, state.settlements[0]!.id).plans.some((p) => x >= p.x && y >= p.y && x < p.x + p.w && y < p.y + p.h)).toBe(false);
       }
     }
   });
@@ -49,33 +50,33 @@ describe('obras: casas novas em lotes vazios', () => {
     const { state, ctx } = sim;
     supply(sim);
     const m0 = money(sim);
-    const plans0 = ctx.local.plans.length;
-    const o = startObra(state, ctx, state.settlements[0]!, lordFamily(ctx), 'vender')!;
+    const plans0 = mapOf(ctx, state.settlements[0]!.id).plans.length;
+    const o = startObra(state, ctx, state.settlements[0]!, lordFamily(ctx, state.settlements[0]!), 'vender')!;
     expect(o).toBeDefined();
     expect(runUntil(sim, 'casa_pronta', 20)).toBe(true);
     expect(state.obras).toHaveLength(0);
     const house = state.buildings.find((b) => b.lot === o.lot)!;
     expect(house.kind).toBe('casa');
-    expect(house.owner).toBe(lordFamily(ctx).id);
+    expect(house.owner).toBe(lordFamily(ctx, state.settlements[0]!).id);
     expect(house.plan).toBe(plans0);
-    expect(ctx.local.plans[house.plan]).toBe(ctx.local.lots[o.lot]);
-    const p = ctx.local.plans[house.plan]!;
-    expect(ctx.local.ground[idx(ctx.local, p.x, p.y)]).toBe(Chao.Parede);
-    expect(ctx.local.ground[idx(ctx.local, p.door.x, p.door.y)]).toBe(Chao.Porta);
-    expect(ctx.local.cost[idx(ctx.local, p.x, p.y)]).toBe(0);
+    expect(mapOf(ctx, state.settlements[0]!.id).plans[house.plan]).toBe(mapOf(ctx, state.settlements[0]!.id).lots[o.lot]);
+    const p = mapOf(ctx, state.settlements[0]!.id).plans[house.plan]!;
+    expect(mapOf(ctx, state.settlements[0]!.id).ground[idx(mapOf(ctx, state.settlements[0]!.id), p.x, p.y)]).toBe(Chao.Parede);
+    expect(mapOf(ctx, state.settlements[0]!.id).ground[idx(mapOf(ctx, state.settlements[0]!.id), p.door.x, p.door.y)]).toBe(Chao.Porta);
+    expect(mapOf(ctx, state.settlements[0]!.id).cost[idx(mapOf(ctx, state.settlements[0]!.id), p.x, p.y)]).toBe(0);
     // Quem trabalhou recebeu: o dinheiro só trocou de bolso.
     expect(money(sim)).toBe(m0);
-    expect(freeLots(state, ctx)).not.toContain(o.lot);
+    expect(freeLots(state, ctx, state.settlements[0]!)).not.toContain(o.lot);
   });
 
   it('um estado com casas novas recarrega igual (mesmas plantas, mesmo futuro)', () => {
     const sim = createSimulation('recarrega');
     supply(sim);
-    startObra(sim.state, sim.ctx, sim.state.settlements[0]!, lordFamily(sim.ctx), 'vender');
+    startObra(sim.state, sim.ctx, sim.state.settlements[0]!, lordFamily(sim.ctx, sim.state.settlements[0]!), 'vender');
     expect(runUntil(sim, 'casa_pronta', 20)).toBe(true);
     const copy = attach(structuredClone(sim.state));
-    expect(copy.ctx.local.plans.length).toBe(sim.ctx.local.plans.length);
-    expect(Array.from(copy.ctx.local.ground)).toEqual(Array.from(sim.ctx.local.ground));
+    expect(mapOf(copy.ctx, copy.state.settlements[0]!.id).plans.length).toBe(mapOf(sim.ctx, sim.state.settlements[0]!.id).plans.length);
+    expect(Array.from(mapOf(copy.ctx, copy.state.settlements[0]!.id).ground)).toEqual(Array.from(mapOf(sim.ctx, sim.state.settlements[0]!.id).ground));
     for (let i = 0; i < 300; i++) {
       step(sim);
       step(copy);

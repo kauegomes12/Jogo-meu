@@ -14,8 +14,9 @@ export function familyById(ctx: Ctx, id: number): Family {
   return ctx.familyById.get(id)!;
 }
 
-export function lordFamily(ctx: Ctx): Family {
-  return ctx.familyById.get(ctx.lordId)!;
+/** Família do senhor de um vilarejo. */
+export function lordFamily(ctx: Ctx, s: Settlement): Family {
+  return ctx.familyById.get(s.lord)!;
 }
 
 /** Passa moedas de uma família a outra (até o que ela tem). Devolve quanto passou. */
@@ -62,8 +63,8 @@ export function consignAll(state: SimState, ctx: Ctx, s: Settlement, owner: numb
 }
 
 /** Ordem de venda: primeiro o que já é de quem compra, depois os produtores (o mais antigo antes), por último o senhor. */
-function saleOrder(ctx: Ctx, lots: Lot[], buyer: number): number[] {
-  const rank = (l: Lot) => (l.f === buyer ? 0 : l.f === ctx.lordId ? 2 : 1);
+function saleOrder(s: Settlement, lots: Lot[], buyer: number): number[] {
+  const rank = (l: Lot) => (l.f === buyer ? 0 : l.f === s.lord ? 2 : 1);
   return lots.map((_, i) => i).sort((a, b) => rank(lots[a]!) - rank(lots[b]!) || lots[a]!.t - lots[b]!.t || a - b);
 }
 
@@ -79,7 +80,7 @@ function cleanLots(s: Settlement, item: string): void {
 function paySale(ctx: Ctx, s: Settlement, buyer: Family, sellerId: number, cost: number): void {
   if (cost <= 0) return;
   const seller = familyById(ctx, sellerId);
-  const lord = lordFamily(ctx);
+  const lord = lordFamily(ctx, s);
   buyer.money -= cost;
   const tax = seller === lord ? 0 : Math.floor(cost * taxRate(ctx, s, 'feira'));
   const church = churchFamily(ctx, s);
@@ -100,7 +101,7 @@ export function buy(ctx: Ctx, s: Settlement, buyer: Family, item: string, want: 
   if (!lots || want <= 0) return 0;
   const price = priceOf(ctx, s, item);
   let got = 0;
-  for (const i of saleOrder(ctx, lots, buyer.id)) {
+  for (const i of saleOrder(s, lots, buyer.id)) {
     if (got >= want) break;
     const lot = lots[i]!;
     let n = Math.min(lot.q, want - got);
@@ -156,13 +157,13 @@ export function takeFree(s: Settlement, item: string, want: number, owner?: numb
  * Devolve quantas unidades saíram da feira.
  */
 export function lordGives(ctx: Ctx, s: Settlement, item: string, want: number): number {
-  const own = takeFree(s, item, want, ctx.lordId);
-  return own + (own < want ? buy(ctx, s, lordFamily(ctx), item, want - own) : 0);
+  const own = takeFree(s, item, want, s.lord);
+  return own + (own < want ? buy(ctx, s, lordFamily(ctx, s), item, want - own) : 0);
 }
 
 /** O senhor tem como dar isto de esmola (é dele, ou pode comprar)? */
 export function lordCanGive(ctx: Ctx, s: Settlement, item: string): boolean {
-  return canGet(ctx, s, lordFamily(ctx), item) > 0;
+  return canGet(ctx, s, lordFamily(ctx, s), item) > 0;
 }
 
 /** Quantidade à venda de um item que pertence a uma família. */
@@ -208,7 +209,7 @@ export function dailyFoodCost(ctx: Ctx, s: Settlement): number {
 export function lordBuysStale(state: SimState, ctx: Ctx, s: Settlement): void {
   const d = ctx.data.config.dinheiro;
   const tpd = ctx.data.config.tempo.ticksPorDia;
-  const lord = lordFamily(ctx);
+  const lord = lordFamily(ctx, s);
   const rich = lord.money > d.reservaSenhor;
   const age = (rich ? Math.max(1, d.diasEncalhe / 2) : d.diasEncalhe) * tpd;
   const disc = rich ? d.descontoSenhor / 2 : d.descontoSenhor;
@@ -239,11 +240,11 @@ export function lordBuysStale(state: SimState, ctx: Ctx, s: Settlement): void {
 }
 
 /** Passa para o senhor tudo o que uma família tinha à venda (família que acabou). */
-export function lotsToLord(ctx: Ctx, s: Settlement, owner: number): void {
-  for (const item of Object.keys(s.lots)) for (const l of s.lots[item]!) if (l.f === owner) l.f = ctx.lordId;
+export function lotsToLord(s: Settlement, owner: number): void {
+  for (const item of Object.keys(s.lots)) for (const l of s.lots[item]!) if (l.f === owner) l.f = s.lord;
 }
 
-/** Total de moedas no vilarejo (para o teste de conservação). */
+/** Total de moedas no mundo (para o teste de conservação). */
 export function totalMoney(state: SimState): number {
   return state.families.reduce((a, f) => a + f.money, 0);
 }

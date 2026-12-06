@@ -2,14 +2,14 @@
  * Famílias: quem mora junto divide um bolso e a despensa da casa.
  * Aluguel, compra de casa, despejo e herança (família que acaba deixa tudo para o senhor).
  */
-import { modsOf, type Ctx } from './context';
+import { getSettlement, modsOf, type Ctx } from './context';
 import { dailyConsumption } from './economy';
 import { emit } from './events';
 import { onCivGone, remember } from './mood';
 import { consignAll, lordFamily, lotsToLord, transfer } from './market';
 import { payLodging } from './build';
 import { addLedger, churchFamily, giveAlms, lordCiv, taxRate, updateChurch, updateLordPolicy } from './policy';
-import type { Civ, Family, SimState } from './types';
+import type { Civ, Family, Settlement, SimState } from './types';
 
 /** Como se fala de uma família no log: "o senhor" ou "a família Silva". */
 export function familyLabel(f: Family): string {
@@ -24,8 +24,8 @@ export function membersOf(ctx: Ctx, fam: Family): Civ[] {
   return fam.members.map((id) => ctx.civById.get(id)!).filter((c) => c && c.alive);
 }
 
-export function newFamily(state: SimState, ctx: Ctx | undefined, name: string, house: number, money: number): Family {
-  const f: Family = { id: state.nextId++, name, members: [], house, money, stock: {} };
+export function newFamily(state: SimState, ctx: Ctx | undefined, settlement: number, name: string, house: number, money: number): Family {
+  const f: Family = { id: state.nextId++, name, settlement, members: [], house, money, stock: {} };
   state.families.push(f);
   ctx?.familyById.set(f.id, f);
   return f;
@@ -47,10 +47,10 @@ export function foodScarce(s: { shortage: Record<string, number> }): boolean {
   return (s.shortage['cat:comida'] ?? 0) > 0.6;
 }
 
-/** Dono efetivo de algo: se a família dona acabou, é o senhor. */
-export function effectiveOwner(ctx: Ctx, id: number | undefined): Family {
+/** Dono efetivo de algo no vilarejo `s`: se a família dona acabou, é o senhor de lá. */
+export function effectiveOwner(ctx: Ctx, id: number | undefined, s: Settlement): Family {
   const f = id !== undefined ? ctx.familyById.get(id) : undefined;
-  return f && !f.gone ? f : lordFamily(ctx);
+  return f && !f.gone ? f : lordFamily(ctx, s);
 }
 
 /**
@@ -74,14 +74,13 @@ export function leaveFamily(state: SimState, ctx: Ctx, civ: Civ, kind: 'morte' |
 function endFamily(state: SimState, ctx: Ctx, fam: Family): void {
   if (fam.lord) return;
   fam.gone = true;
-  const lord = lordFamily(ctx);
+  const s = getSettlement(ctx, fam.settlement);
+  const lord = lordFamily(ctx, s);
   transfer(fam, lord, fam.money);
   delete fam.rent;
-  for (const s of state.settlements) {
-    lotsToLord(ctx, s, fam.id);
-    // O que estava em casa vai para a feira, como mercadoria do senhor.
-    consignAll(state, ctx, s, lord.id, fam.stock);
-  }
+  lotsToLord(s, fam.id);
+  // O que estava em casa vai para a feira, como mercadoria do senhor.
+  consignAll(state, ctx, s, lord.id, fam.stock);
   for (const b of state.buildings) if (b.owner === fam.id) b.owner = lord.id;
 }
 
@@ -94,12 +93,12 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
   for (const fam of state.families) {
     if (fam.gone || !fam.lodging) continue;
     const r = payLodging(state, ctx, fam);
-    if (r === 'expulso') evict(state, ctx, fam, effectiveOwner(ctx, ctx.buildingById.get(fam.house)?.owner));
+    if (r === 'expulso') evict(state, ctx, fam, effectiveOwner(ctx, ctx.buildingById.get(fam.house)?.owner, getSettlement(ctx, fam.settlement)));
   }
   for (const fam of state.families) {
     if (fam.gone || !fam.rent) continue;
     const house = ctx.buildingById.get(fam.house)!;
-    const owner = effectiveOwner(ctx, house.owner);
+    const owner = effectiveOwner(ctx, house.owner, getSettlement(ctx, house.settlement));
     if (fam.money >= d.precoCasa + d.aluguelDia * 10) {
       transfer(fam, owner, d.precoCasa);
       house.owner = fam.id;
@@ -121,22 +120,22 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
     updateChurch(state, ctx, s);
     updateLordPolicy(state, ctx, s);
     // Talha: o senhor recolhe uma parte do dinheiro parado (acima do que a família precisa para viver).
-    const lord = lordFamily(ctx);
+    const lord = lordFamily(ctx, s);
     const rate = taxRate(ctx, s, 'talha');
     let talha = 0;
     for (const fam of state.families) {
-      if (fam.gone || fam.lord) continue;
+      if (fam.gone || fam.lord || fam.settlement !== s.id) continue;
       const free = fam.money - d.isencaoTalhaPorPessoa * Math.max(1, membersOf(ctx, fam).length);
       if (free > 0) talha += transfer(fam, lord, Math.floor(free * rate));
     }
     addLedger(s, 'talha', talha);
     if (talha > 0) emit(state, 'talha', [], { valor: talha });
     // Esmola: parte do que passa da reserva do senhor volta às famílias mais pobres (quanto, depende dele).
-    const lc = lordCiv(ctx);
+    const lc = lordCiv(ctx, s);
     const share = Math.min(1, d.esmolaSenhor * (lc ? modsOf(ctx, lc).lord.esmola : 1));
     const budget = Math.floor((lord.money - d.reservaSenhor) * share);
     if (budget > 0) {
-      const [given, n] = giveAlms(state, ctx, lord, budget, d.isencaoTalhaPorPessoa / 2);
+      const [given, n] = giveAlms(state, ctx, s, lord, budget, d.isencaoTalhaPorPessoa / 2);
       addLedger(s, 'esmola', given);
       if (given > 0) emit(state, 'esmola_moedas', lc ? [lc.id] : [], { valor: given, qtd: n });
     }
@@ -146,14 +145,14 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
     if (church) {
       const b = Math.floor((church.money - ig.reserva) * ig.esmola);
       if (b > 0) {
-        const [given, n] = giveAlms(state, ctx, church, b, d.isencaoTalhaPorPessoa / 2);
+        const [given, n] = giveAlms(state, ctx, s, church, b, d.isencaoTalhaPorPessoa / 2);
         addLedger(s, 'esmola_igreja', given);
         const priest = membersOf(ctx, church).find((c) => ctx.data.profissao.get(c.profession)?.tags.includes('fe'));
         if (given > 0) emit(state, 'esmola_igreja', priest ? [priest.id] : [], { valor: given, qtd: n });
       }
     }
   }
-  for (const s of state.settlements) s.medianWealth = medianWealth(state, ctx);
+  for (const s of state.settlements) s.medianWealth = medianWealth(state, ctx, s);
 }
 
 /** Despejo: a família inteira vai embora do vilarejo. */
@@ -174,11 +173,11 @@ export function departCiv(state: SimState, ctx: Ctx, civ: Civ): void {
   onCivGone(state, ctx, civ, 'partida');
 }
 
-/** Moedas por pessoa da família do meio (sem o senhor). */
-export function medianWealth(state: SimState, ctx: Ctx): number {
+/** Moedas por pessoa da família do meio de um vilarejo (sem o senhor). */
+export function medianWealth(state: SimState, ctx: Ctx, s: Settlement): number {
   const vals: number[] = [];
   for (const f of state.families) {
-    if (f.gone || f.lord) continue;
+    if (f.gone || f.lord || f.settlement !== s.id) continue;
     const n = membersOf(ctx, f).length;
     if (n > 0) vals.push(f.money / n);
   }

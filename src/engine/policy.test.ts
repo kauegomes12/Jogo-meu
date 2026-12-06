@@ -8,7 +8,7 @@ describe('o senhor e os impostos', () => {
   it('a personalidade do senhor decide os impostos: ganancioso cobra mais, generoso cobra menos', () => {
     const { state, ctx } = createSimulation('senhorio');
     const s = state.settlements[0]!;
-    const lord = lordCiv(ctx)!;
+    const lord = lordCiv(ctx, state.settlements[0]!)!;
     const setTraits = (t: string[]) => {
       lord.traits = t;
       ctx.mods.set(lord.id, computeMods(t, ctx.data));
@@ -33,7 +33,7 @@ describe('o senhor e os impostos', () => {
     expect(sim.state.events.some((e) => e.type === 'imposto_jogador')).toBe(true);
     // Mesmo com o cofre vazio, a talha fica onde o jogador pôs.
     for (let d = 0; d < 12; d++) {
-      lordFamily(sim.ctx).money = 0;
+      lordFamily(sim.ctx, sim.state.settlements[0]!).money = 0;
       runTicks(sim, sim.ctx.data.config.tempo.ticksPorDia);
     }
     expect(s.policy.talha).toBe(0);

@@ -23,8 +23,8 @@ function taxLabel(ctx: Ctx, key: ImpostoId): string {
 }
 
 /** O senhor em pessoa (o membro vivo da família do senhor com ofício de nobre). */
-export function lordCiv(ctx: Ctx): Civ | undefined {
-  for (const id of lordFamily(ctx).members) {
+export function lordCiv(ctx: Ctx, s: Settlement): Civ | undefined {
+  for (const id of lordFamily(ctx, s).members) {
     const c = ctx.civById.get(id);
     if (c?.alive && ctx.data.profissao.get(c.profession)?.tags.includes('nobre')) return c;
   }
@@ -46,7 +46,7 @@ function preferredLevel(ctx: Ctx, key: ImpostoId, lord: Civ | undefined, money: 
 
 /** Os níveis com que o vilarejo começa (sem olhar o cofre). */
 export function initialPolicy(ctx: Ctx, s: Settlement): void {
-  const lord = lordCiv(ctx);
+  const lord = lordCiv(ctx, s);
   const reserve = ctx.data.config.dinheiro.reservaSenhor;
   for (const k of TAXES) s.policy[k] = preferredLevel(ctx, k, lord, reserve);
 }
@@ -55,8 +55,8 @@ export function initialPolicy(ctx: Ctx, s: Settlement): void {
 export function updateLordPolicy(state: SimState, ctx: Ctx, s: Settlement): void {
   const tpd = ctx.data.config.tempo.ticksPorDia;
   if (state.tick - s.policyChanged < ctx.data.politicas.senhor.diasEntreMudancas * tpd) return;
-  const lord = lordCiv(ctx);
-  const money = lordFamily(ctx).money;
+  const lord = lordCiv(ctx, s);
+  const money = lordFamily(ctx, s).money;
   for (const k of TAXES) {
     if (s.policyByPlayer[k]) continue;
     const want = preferredLevel(ctx, k, lord, money);
@@ -107,9 +107,9 @@ export function addLedger(s: Settlement, key: string, v: number): void {
 }
 
 /** Moedas para os mais pobres: quem tem menos (por pessoa) recebe primeiro, até um piso. Devolve [dado, famílias]. */
-export function giveAlms(state: SimState, ctx: Ctx, giver: Family, budget: number, perPersonFloor: number): [number, number] {
+export function giveAlms(state: SimState, ctx: Ctx, s: Settlement, giver: Family, budget: number, perPersonFloor: number): [number, number] {
   const poor = state.families
-    .filter((f) => !f.gone && !f.lord && f !== giver && f.members.length > 0)
+    .filter((f) => !f.gone && !f.lord && f !== giver && f.settlement === s.id && f.members.length > 0)
     .map((f) => ({ f, gap: Math.floor(perPersonFloor * f.members.length - f.money) }))
     .filter((x) => x.gap > 0)
     .sort((a, b) => b.gap - a.gap || a.f.id - b.f.id);

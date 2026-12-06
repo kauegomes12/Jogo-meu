@@ -8,13 +8,13 @@ import { initialPolicy, setPolicy, updateChurch } from './policy';
 import { updateGuards, updatePrisoners } from './law';
 import { updateObras } from './build';
 import { coldNow, dayOf, isNight, seasonOf } from './calendar';
-import { createContext, refusingTrait, type Ctx } from './context';
+import { createContext, mapOf, placeOf, refusingTrait, type Ctx } from './context';
 import { defaultGameData } from './data/bundle';
 import type { GameData } from './data/load';
 import { CAT_FOOD, CAT_FUEL, recomputeTargets } from './economy';
 import { emit } from './events';
 import { executeTask } from './exec';
-import { createInitialState } from './init';
+import { createEmptyState, foundVillage } from './init';
 import { afraidToGoOut, burnHouseFuel, rollImpulses, updateNeeds } from './needs';
 import { checkImmigration } from './population';
 import { familyOf, updateFamilies } from './family';
@@ -23,7 +23,7 @@ import { updateSocial } from './social';
 import { updateCommunity } from './community';
 import { foodValue, fuelValue, get } from './stock';
 import type { Civ, Command, SimState } from './types';
-import { generateLocalMap } from './local';
+import { generateLocalMap, localMapAt, type LocalMap } from './local';
 import { generateWorld } from './world';
 
 export interface Simulation {
@@ -33,9 +33,10 @@ export interface Simulation {
 
 export function createSimulation(seed: string, data: GameData = defaultGameData()): Simulation {
   const world = generateWorld(seed, data.mundo);
+  const state = createEmptyState(seed, data);
   const local = generateLocalMap(world, data, seed);
-  const state = createInitialState(seed, data, local);
-  const ctx = createContext(state, data, world, local);
+  const s0 = foundVillage(state, data, local, seed);
+  const ctx = createContext(state, data, world, new Map([[s0.id, local]]));
   for (const s of state.settlements) {
     initialPolicy(ctx, s);
     updateChurch(state, ctx, s);
@@ -47,7 +48,9 @@ export function createSimulation(seed: string, data: GameData = defaultGameData(
 /** Recria o contexto para um estado existente (ex.: snapshot carregado). */
 export function attach(state: SimState, data: GameData = defaultGameData()): Simulation {
   const world = generateWorld(state.seed, data.mundo);
-  return { state, ctx: createContext(state, data, world, generateLocalMap(world, data, state.seed)) };
+  const maps = new Map<number, LocalMap>();
+  for (const s of state.settlements) maps.set(s.id, localMapAt(world, data, s.mapKey, s));
+  return { state, ctx: createContext(state, data, world, maps) };
 }
 
 export function applyCommand(sim: Simulation, cmd: Command): void {
@@ -90,7 +93,7 @@ function shouldInterrupt(sim: Simulation, civ: Civ): boolean {
       !['aquecer', 'abastecer_casa', 'dormir', 'comer'].includes(t.action)) return true;
   if ((civ.needs.energia ?? 1) < 0.03 && t.action !== 'dormir') return true;
   const S = civ.needs.sede;
-  if (S !== undefined && S < crit('sede') && sim.ctx.local.wells.length > 0 &&
+  if (S !== undefined && S < crit('sede') && mapOf(sim.ctx, civ.settlement).wells.length > 0 &&
       !['beber_agua', 'comer', 'dormir'].includes(t.action)) return true;
   const B = civ.needs.bebida;
   if (B !== undefined && B < crit('bebida') && t.action !== 'beber' && t.action !== 'bebedeira') {
@@ -157,8 +160,9 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
   updateCommunity(state, ctx);
   updateSocial(state, ctx);
   // Árvores rebrotam (a lista está em ordem de rebrota).
-  while (state.felled.length > 0 && state.felled[0]!.until <= state.tick) {
-    ctx.felled.delete(state.felled.shift()!.i);
+  for (const s of state.settlements) {
+    const felled = placeOf(ctx, s.id).felled;
+    while (s.felled.length > 0 && s.felled[0]!.until <= state.tick) felled.delete(s.felled.shift()!.i);
   }
 
   for (const civ of state.civs) {

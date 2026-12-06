@@ -19,7 +19,7 @@ const conserved = (st: SimState) => totalMoney(st) + st.moneyOut - st.moneyIn;
 describe('famílias, dinheiro e feira', () => {
   it('cada pessoa tem família e casa; o senhor mora no solar e é dono da feira', () => {
     const { state, ctx } = createSimulation('familias');
-    const lord = lordFamily(ctx);
+    const lord = lordFamily(ctx, state.settlements[0]!);
     expect(state.buildings.find((b) => b.kind === 'solar')!.id).toBe(lord.house);
     expect(state.buildings.find((b) => b.kind === 'armazem')!.owner).toBe(lord.id);
     for (const c of state.civs) {
@@ -39,7 +39,7 @@ describe('famílias, dinheiro e feira', () => {
     const { state, ctx } = createSimulation('compra');
     const s = state.settlements[0]!;
     const [seller, buyer] = state.families.filter((f) => !f.lord && f.id !== s.church) as [Family, Family];
-    const lord = lordFamily(ctx);
+    const lord = lordFamily(ctx, state.settlements[0]!);
     consign(state, ctx, s, seller.id, 'movel', 3);
     const price = s.prices.movel!;
     const m0 = { s: seller.money, b: buyer.money, l: lord.money };
@@ -88,7 +88,7 @@ describe('famílias, dinheiro e feira', () => {
     const sim = createSimulation('despejo');
     const { state, ctx } = sim;
     const fam = state.families.find((f) => !f.lord && f.members.length >= 2)!;
-    const lord = lordFamily(ctx);
+    const lord = lordFamily(ctx, state.settlements[0]!);
     state.buildings.find((b) => b.id === fam.house)!.owner = lord.id;
     fam.rent = { landlord: lord.id, perDay: 50, unpaid: 0 };
     const tpd = ctx.data.config.tempo.ticksPorDia;

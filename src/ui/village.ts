@@ -189,7 +189,7 @@ export class VillageView {
     const lot = this.lotAt(state, x, y);
     if (lot) return lot.obra ? this.obraName(state, lot.obra) : 'Lote vazio · reservado para uma casa nova';
     const o = m.obj[i];
-    const felled = state.felled.some((f) => f.i === i);
+    const felled = (state.settlements[0]?.felled ?? []).some((f) => f.i === i);
     const obj = o === Obj.Arvore ? (felled ? ' · toco (vai rebrotar)' : ' · árvore') : o === Obj.Rocha ? ' · rocha' : o === Obj.Minerio ? ' · minério de ferro' : o === Obj.Arbusto ? ' · arbusto' : o === Obj.Poco ? ' · poço' : '';
     return `${GROUND_NAMES[m.ground[i]!] ?? ''}${obj}`;
   }
@@ -369,7 +369,7 @@ export class VillageView {
     // Árvores e pessoas, ordenadas pela linha do chão (quem está mais embaixo fica na frente).
     type D = { y: number; draw: () => void };
     const list: D[] = [];
-    const felled = new Set(state.felled.map((f) => f.i));
+    const felled = new Set((state.settlements[0]?.felled ?? []).map((f) => f.i));
     for (let ty = y0; ty < y1; ty++) {
       for (let tx = x0; tx < x1; tx++) {
         const i = ty * m.size + tx;

@@ -3,6 +3,7 @@
  * aplica comandos da UI no próximo tick e manda snapshots. O motor em si não sabe de nada disso.
  */
 import { economyReport } from '../engine/economy';
+import { mapOf } from '../engine/context';
 import { createSimulation, step, type Simulation } from '../engine/sim';
 import type { Command } from '../engine/types';
 import type { FromWorker, Speed, ToWorker } from './protocol';
@@ -66,7 +67,7 @@ function loop(): void {
   }
   if (n > 0) {
     // Casa nova pronta: manda o mapa de perto de novo, antes do snapshot que já tem a construção.
-    const local = sim.ctx.local;
+    const local = mapOf(sim.ctx, sim.state.settlements[0]!.id);
     if (local.plans.length !== plansSent) {
       plansSent = local.plans.length;
       const ground = local.ground.slice();
@@ -85,7 +86,8 @@ scope.onmessage = (e) => {
       lastEventSent = 0;
       speed = 0;
       pending = [];
-      const { world, local, data } = sim.ctx;
+      const { world, data } = sim.ctx;
+      const local = mapOf(sim.ctx, sim.state.settlements[0]!.id);
       plansSent = local.plans.length;
       const biome = world.biome.slice();
       const ore = world.ore.slice();

@@ -154,6 +154,8 @@ export interface Family {
   id: number;
   /** Sobrenome. */
   name: string;
+  /** Vilarejo onde a família mora. */
+  settlement: number;
   members: number[];
   house: number;
   money: number;
@@ -178,8 +180,15 @@ export interface Lot {
 export interface Settlement {
   id: number;
   name: string;
+  /** Posição no mapa do mundo (centro do mapa de perto). */
   x: number;
   y: number;
+  /** Chave do gerador do mapa de perto (com x e y, refaz o mesmo mapa ao carregar). */
+  mapKey: string;
+  /** Família do senhor da vila. */
+  lord: number;
+  /** Árvores derrubadas no mapa de perto: tile e tick em que rebrotam (ordem de derrubada). */
+  felled: { i: number; until: number }[];
   storehouse: number;
   /** Tudo o que está à venda na feira, somado por item (inclui o armazém do senhor). */
   stock: Stock;
@@ -262,7 +271,7 @@ export interface CommandRecord {
 }
 
 export interface SimState {
-  version: 7;
+  version: 8;
   seed: string;
   tick: number;
   rng: RngState;
@@ -279,8 +288,6 @@ export interface SimState {
   eventCount: number;
   eventsByType: Record<string, number>;
   produced: Record<string, number>;
-  /** Árvores derrubadas no mapa local: tile e tick em que rebrotam (ordem de derrubada). */
-  felled: { i: number; until: number }[];
   /** Obras em andamento (casas novas em lotes vazios). */
   obras: Obra[];
   commandLog: CommandRecord[];

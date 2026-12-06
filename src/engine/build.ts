@@ -4,7 +4,7 @@
  * entra no mapa e pode ser vendida ou alugada como qualquer outra.
  */
 import { storehouseOf } from './ai';
-import { spotOf, type Ctx } from './context';
+import { getSettlement, mapOf, spotOf, type Ctx } from './context';
 import { emit, emitThrottled } from './events';
 import { effectiveOwner, emptyHouses, familyLabel, membersOf } from './family';
 import { findSites } from './init';
@@ -26,13 +26,14 @@ export function houseCost(ctx: Ctx, s: Settlement): number {
   return Math.round(v);
 }
 
-/** Lotes sem casa nem obra, do mais perto do centro ao mais longe. */
-export function freeLots(state: SimState, ctx: Ctx): number[] {
+/** Lotes sem casa nem obra de um vilarejo, do mais perto do centro ao mais longe. */
+export function freeLots(state: SimState, ctx: Ctx, s: Settlement): number[] {
   const used = new Set<number>();
-  for (const b of state.buildings) if (b.lot !== undefined) used.add(b.lot);
-  for (const o of state.obras) used.add(o.lot);
+  for (const b of state.buildings) if (b.lot !== undefined && b.settlement === s.id) used.add(b.lot);
+  for (const o of state.obras) if (o.settlement === s.id) used.add(o.lot);
   const out: number[] = [];
-  for (let i = 0; i < ctx.local.lots.length; i++) if (!used.has(i)) out.push(i);
+  const n = mapOf(ctx, s.id).lots.length;
+  for (let i = 0; i < n; i++) if (!used.has(i)) out.push(i);
   return out;
 }
 
@@ -73,7 +74,7 @@ export function obraToWork(state: SimState, ctx: Ctx, s: Settlement, civ: Civ): 
   for (const o of state.obras) {
     if (o.settlement !== s.id || workRoom(ctx, o) < tph * 0.5) continue;
     if (hands(state, o.id) >= c.maxTrabalhadores) continue;
-    const owner = effectiveOwner(ctx, o.owner);
+    const owner = effectiveOwner(ctx, o.owner, s);
     if (owner.id !== civ.family && owner.money < ctx.data.config.dinheiro.salarioHora) continue;
     if (!best || o.done > best.done) best = o;
   }
@@ -81,7 +82,7 @@ export function obraToWork(state: SimState, ctx: Ctx, s: Settlement, civ: Civ): 
 }
 
 export function startObra(state: SimState, ctx: Ctx, s: Settlement, owner: Family, purpose: Obra['purpose']): Obra | undefined {
-  const lot = freeLots(state, ctx)[0];
+  const lot = freeLots(state, ctx, s)[0];
   if (lot === undefined) return undefined;
   const tpd = ctx.data.config.tempo.ticksPorDia;
   const o: Obra = {
@@ -110,7 +111,7 @@ export function workObra(state: SimState, ctx: Ctx, civ: Civ, obraId: number, ti
   const tph = ctx.data.config.tempo.ticksPorDia / 24;
   const mult = isBuilder(ctx, civ) ? 1 : c.multServente;
   let add = Math.min(room, ticks * mult);
-  const owner = effectiveOwner(ctx, o.owner);
+  const owner = effectiveOwner(ctx, o.owner, getSettlement(ctx, o.settlement));
   const fam = ctx.familyById.get(civ.family)!;
   if (owner !== fam) {
     const wage = Math.round((ctx.data.config.dinheiro.salarioHora * add) / tph);
@@ -127,9 +128,9 @@ export function workObra(state: SimState, ctx: Ctx, civ: Civ, obraId: number, ti
 
 /** A casa fica pronta: entra no mapa, quem estava em cima das paredes sai, e o dono decide o que fazer. */
 function finishObra(state: SimState, ctx: Ctx, o: Obra): void {
-  const s = state.settlements.find((x) => x.id === o.settlement)!;
-  const plan = buildLot(ctx.local, o.lot);
-  const owner = effectiveOwner(ctx, o.owner);
+  const s = getSettlement(ctx, o.settlement);
+  const plan = buildLot(mapOf(ctx, s.id), o.lot);
+  const owner = effectiveOwner(ctx, o.owner, s);
   const b: Building = {
     id: state.nextId++, kind: 'casa', settlement: s.id, plan, lot: o.lot, residents: [], fuel: 0, ash: 0, owner: owner.id, comfort: 0,
   };
@@ -148,11 +149,12 @@ function finishObra(state: SimState, ctx: Ctx, o: Obra): void {
 
 /** Depois de erguer paredes: tira quem ficou em cima delas, refaz caminhos que as atravessam e os locais de coleta. */
 function settleMap(state: SimState, ctx: Ctx, s: Settlement, lot: number): void {
-  const walls = lotWalls(ctx.local, lot);
-  const spot = ctx.local.lots[lot]!.spot;
+  const local = mapOf(ctx, s.id);
+  const walls = lotWalls(local, lot);
+  const spot = local.lots[lot]!.spot;
   for (const c of state.civs) {
-    if (!c.alive) continue;
-    if (walls.has(idx(ctx.local, Math.floor(c.x), Math.floor(c.y)))) {
+    if (!c.alive || c.settlement !== s.id) continue;
+    if (walls.has(idx(local, Math.floor(c.x), Math.floor(c.y)))) {
       c.x = spot.x + 0.5;
       c.y = spot.y + 0.5;
     }
@@ -160,7 +162,7 @@ function settleMap(state: SimState, ctx: Ctx, s: Settlement, lot: number): void 
       if (st.k === 'move' && st.path?.some((i) => walls.has(i))) delete st.path;
     }
   }
-  s.sites = findSites(ctx.data, ctx.local, spotOf(ctx, storehouseOf(ctx, s)));
+  s.sites = findSites(ctx.data, local, spotOf(ctx, storehouseOf(ctx, s)));
 }
 
 /** A família hospedada na taverna se muda para a casa nova. */
@@ -189,8 +191,8 @@ export function updateObras(state: SimState, ctx: Ctx): void {
   const tpd = cfg.tempo.ticksPorDia;
   if (state.tick % tpd !== Math.round((cfg.tempo.horaAcordar + 0.07) * tpd)) return;
   const c = cfg.construcao;
-  const lord = lordFamily(ctx);
   for (const s of state.settlements) {
+    const lord = lordFamily(ctx, s);
     // Material: o dono compra o que falta e pode pagar (famílias guardam o dinheiro de alguns dias de comida).
     for (const o of state.obras) {
       if (o.settlement !== s.id) continue;
@@ -211,7 +213,7 @@ export function updateObras(state: SimState, ctx: Ctx): void {
     const last = s.lastShortageEvent.casas;
     if (last === undefined || state.tick - last > tpd * 10) continue;
     const mine = state.obras.filter((o) => o.settlement === s.id);
-    if (mine.length >= c.maxObras || freeLots(state, ctx).length === 0) continue;
+    if (mine.length >= c.maxObras || freeLots(state, ctx, s).length === 0) continue;
     const coming = mine.filter((o) => o.purpose === 'vender').length;
     if (emptyHouses(state, s.id).length + coming >= c.casasVaziasMin) continue;
     const cost = houseCost(ctx, s);
@@ -221,7 +223,7 @@ export function updateObras(state: SimState, ctx: Ctx): void {
     }
     let rich: Family | undefined;
     for (const f of state.families) {
-      if (f.gone || f.lord || f.lodging || mine.some((o) => o.owner === f.id) || membersOf(ctx, f).length === 0) continue;
+      if (f.gone || f.lord || f.lodging || f.settlement !== s.id || mine.some((o) => o.owner === f.id) || membersOf(ctx, f).length === 0) continue;
       if (f.money < cost * c.folgaRico) continue;
       if (!rich || f.money > rich.money) rich = f;
     }
@@ -232,7 +234,7 @@ export function updateObras(state: SimState, ctx: Ctx): void {
 /** Família hospedada na taverna paga a hospedagem ao dono da taverna (sem pagar, vai embora). */
 export function payLodging(state: SimState, ctx: Ctx, fam: Family): 'ok' | 'atrasado' | 'expulso' {
   const lodging = fam.lodging!;
-  const host = effectiveOwner(ctx, ctx.buildingById.get(fam.house)?.owner);
+  const host = effectiveOwner(ctx, ctx.buildingById.get(fam.house)?.owner, getSettlement(ctx, fam.settlement));
   if (host === fam || transfer(fam, host, lodging.perDay) >= lodging.perDay) {
     lodging.unpaid = 0;
     return 'ok';

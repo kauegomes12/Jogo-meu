@@ -1,7 +1,7 @@
 /** Execução das tarefas: passos que consomem tempo (andar, trabalhar, dormir) e operações instantâneas. */
 import { craftTail, settlementOf } from './ai';
 import { isNight } from './calendar';
-import { modsOf, planOf, recipeTicks, type Ctx } from './context';
+import { mapOf, modsOf, placeOf, planOf, recipeTicks, type Ctx } from './context';
 import { idx, standTiles } from './local';
 import { findPath } from './path';
 import { dailyConsumption, hasNeed, possessionOf, seasonMult, workSpeed } from './economy';
@@ -95,7 +95,7 @@ function wokeUp(state: SimState, ctx: Ctx, civ: Civ): void {
  * no centro do tile final e `path` vazio. Devolve false se não há caminho.
  */
 function advance(ctx: Ctx, civ: Civ, st: Extract<Step, { k: 'move' }>): boolean {
-  const L = ctx.local;
+  const L = mapOf(ctx, civ.settlement);
   if (!st.path) {
     const start = idx(L, Math.floor(civ.x), Math.floor(civ.y));
     const target = idx(L, Math.floor(st.x), Math.floor(st.y));
@@ -242,14 +242,14 @@ export function choosePayer(state: SimState, ctx: Ctx, s: Settlement, civ: Civ, 
   for (const [inp, q] of Object.entries(r.entradas)) maxK = Math.min(maxK, Math.floor(get(s.stock, inp) / q));
   if (maxK <= 0) return undefined;
   const shop = shopOf(state, s, r);
-  const owner = shop ? effectiveOwner(ctx, shop.owner) : undefined;
+  const owner = shop ? effectiveOwner(ctx, shop.owner, s) : undefined;
   const cands: Family[] = [];
   const push = (f: Family) => {
     if (!f.gone && !cands.includes(f)) cands.push(f);
   };
   push(familyOf(ctx, civ));
   if (owner) push(owner);
-  push(lordFamily(ctx));
+  push(lordFamily(ctx, s));
   for (const f of cands) {
     const wage = (f.id === civ.family ? 0 : wageOf(ctx, r)) + (owner && f !== owner ? shopFeeOf(ctx, r) : 0);
     for (let k = maxK; k >= 1; k--) {
@@ -318,7 +318,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       const payer = payerId !== undefined ? familyById(ctx, payerId) : undefined;
       const shop = payer && Object.keys(r.entradas).length > 0 ? shopOf(state, s, r) : undefined;
       if (payer && shop) {
-        const owner = effectiveOwner(ctx, shop.owner);
+        const owner = effectiveOwner(ctx, shop.owner, s);
         if (owner !== payer) transfer(payer, owner, shopFeeOf(ctx, r));
       }
       if (payer && payerId !== civ.family) {
@@ -329,9 +329,10 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
         }
       }
       // Lenhador derruba a árvore no fim da viagem; ela rebrota depois de alguns dias.
-      if (op.site !== undefined && (r.saidas.tora ?? 0) > 0 && !ctx.felled.has(op.site)) {
-        ctx.felled.add(op.site);
-        state.felled.push({ i: op.site, until: state.tick + Math.round(data.mundo.local.diasRebrotaArvore * data.config.tempo.ticksPorDia) });
+      const felled = placeOf(ctx, s.id).felled;
+      if (op.site !== undefined && (r.saidas.tora ?? 0) > 0 && !felled.has(op.site)) {
+        felled.add(op.site);
+        s.felled.push({ i: op.site, until: state.tick + Math.round(data.mundo.local.diasRebrotaArvore * data.config.tempo.ticksPorDia) });
       }
       if (r.profissao === civ.passion) remember(state, ctx, civ, 'trabalho_paixao');
       const prof = data.profissao.get(r.profissao);
@@ -358,7 +359,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       }
       dropCarried(state, ctx, civ, s);
       if (buyAndEat(ctx, civ, s, fam) > 0) remember(state, ctx, civ, 'refeicao_boa');
-      else if ((civ.needs.fome ?? 1) < 0.2 && fam !== lordFamily(ctx) && buyAndEat(ctx, civ, s, fam, 0.5, false, true) > 0) {
+      else if ((civ.needs.fome ?? 1) < 0.2 && fam !== lordFamily(ctx, s) && buyAndEat(ctx, civ, s, fam, 0.5, false, true) > 0) {
         // Sem dinheiro e com muita fome: o senhor dá de esmola, da mercadoria dele.
         remember(state, ctx, civ, 'pediu_esmola');
         emitThrottled(state, civ, 'esmola', data.config.tempo.ticksPorDia * 3, [civ.id], { item: lastEaten });
@@ -459,7 +460,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       }
       if (got <= 0 && coldAhead(state.tick, data.config) > 0) {
         // Sem dinheiro e com frio chegando: o senhor dá lenha de esmola (a dele, ou compra para dar).
-        const n = fam === lordFamily(ctx) ? 0 : lordGives(ctx, s, 'tora', Math.ceil(data.config.clima.combustivelCasaPorDia * 3));
+        const n = fam === lordFamily(ctx, s) ? 0 : lordGives(ctx, s, 'tora', Math.ceil(data.config.clima.combustivelCasaPorDia * 3));
         got += n * (data.item.get('tora')?.combustivel ?? 1);
         if (n > 0) {
           remember(state, ctx, civ, 'pediu_esmola');
@@ -635,7 +636,7 @@ function runOp(state: SimState, ctx: Ctx, civ: Civ, op: Op): boolean {
       const tavern = civ.task?.target !== undefined ? ctx.buildingById.get(civ.task.target) : undefined;
       // Quem está apertado senta e conversa, mas não gasta.
       const spare = fam.money - dailyFoodCost(ctx, s) * fam.members.length * 3;
-      if (tavern && spare > d.taxaTaverna) transfer(fam, effectiveOwner(ctx, tavern.owner), d.taxaTaverna);
+      if (tavern && spare > d.taxaTaverna) transfer(fam, effectiveOwner(ctx, tavern.owner, s), d.taxaTaverna);
       if ((s.shortage.cerveja ?? 0) < 0.5 && spare > priceOf(ctx, s, 'cerveja') * 2 && buy(ctx, s, fam, 'cerveja', 1) > 0) {
         const n = data.necessidade.get('bebida');
         if (n && hasNeed(ctx, civ, 'bebida')) civ.needs.bebida = Math.min(1, (civ.needs.bebida ?? 0) + (n.restauraPorUnidade ?? 0.5));

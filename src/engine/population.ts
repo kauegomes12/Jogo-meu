@@ -1,5 +1,5 @@
 /** Gente que chega: forasteiros vêm morar num vilarejo que vai bem (humor alto, comida sobrando) se há casa vazia. */
-import { computeMods, type Ctx } from './context';
+import { computeMods, mapOf, type Ctx } from './context';
 import { dailyConsumption } from './economy';
 import { emit } from './events';
 import { createCiv, rollPerson } from './init';
@@ -33,11 +33,12 @@ function arrive(state: SimState, ctx: Ctx, s: Settlement, home: Building, money:
   const person = rollPerson(state.rng, data, new Set(state.civs.map((c) => c.name)));
   const profession = neededProfession(state, ctx, s, person.traits);
   state.moneyIn += money;
-  const fam = newFamily(state, ctx, person.name.slice(person.first.length + 1), home.id, money);
-  const civ = createCiv(state, data, state.rng, { ...person, profession }, home.id, fam.id);
+  const fam = newFamily(state, ctx, s.id, person.name.slice(person.first.length + 1), home.id, money);
+  const civ = createCiv(state, data, state.rng, { ...person, profession }, s.id, home.id, fam.id);
   fam.members.push(civ.id);
-  civ.x = ctx.local.exit.x + 0.5;
-  civ.y = ctx.local.exit.y + 0.5;
+  const exit = mapOf(ctx, s.id).exit;
+  civ.x = exit.x + 0.5;
+  civ.y = exit.y + 0.5;
   state.civs.push(civ);
   home.residents.push(civ.id);
   ctx.civById.set(civ.id, civ);
@@ -72,7 +73,7 @@ export function checkImmigration(state: SimState, ctx: Ctx): void {
       }
       const tavern = buildingOfKind(state, s.id, 'taverna');
       const busy = state.obras.filter((o) => o.settlement === s.id).length >= cc.maxObras;
-      if (!tavern || busy || freeLots(state, ctx).length === 0 || state.families.some((f) => !f.gone && f.lodging)) continue;
+      if (!tavern || busy || freeLots(state, ctx, s).length === 0 || state.families.some((f) => !f.gone && f.lodging && f.settlement === s.id)) continue;
       if (!chance(state.rng, cc.chanceForasteiroRico)) continue;
       const money = nextInt(state.rng, cc.dinheiroForasteiroRico[0], cc.dinheiroForasteiroRico[1]);
       const { fam, civ } = arrive(state, ctx, s, tavern, money);
@@ -88,7 +89,7 @@ export function checkImmigration(state: SimState, ctx: Ctx): void {
     const money = nextInt(state.rng, d.dinheiroForasteiro[0], d.dinheiroForasteiro[1]);
     const { fam, civ } = arrive(state, ctx, s, house, money);
     const profession = civ.profession;
-    const owner = effectiveOwner(ctx, house.owner);
+    const owner = effectiveOwner(ctx, house.owner, s);
     if (money >= d.precoCasa + d.aluguelDia * 10) {
       transfer(fam, owner, d.precoCasa);
       house.owner = fam.id;

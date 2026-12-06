@@ -37,7 +37,7 @@ export function wantedGuards(state: SimState, ctx: Ctx, s: Settlement, hiring = 
   const pop = state.civs.filter((c) => c.alive && c.settlement === s.id).length;
   if (pop < lei.populacaoMinima || !guardProfession(ctx) || !jailOf(state, s)) return 0;
   let n = Math.floor(pop / lei.habitantesPorGuarda);
-  const money = lordFamily(ctx).money;
+  const money = lordFamily(ctx, s).money;
   const days = hiring ? lei.diasReservaSalario : lei.diasReservaSalario / 3;
   while (n > 0 && money < n * lei.salarioGuarda * days) n--;
   return n;
@@ -62,8 +62,8 @@ export function updateGuards(state: SimState, ctx: Ctx): void {
   const lei = cfg.lei;
   const gp = guardProfession(ctx);
   if (!gp) return;
-  const lord = lordFamily(ctx);
   for (const s of state.settlements) {
+    const lord = lordFamily(ctx, s);
     const civs = state.civs.filter((c) => c.alive && c.settlement === s.id);
     const guards = civs.filter((c) => isGuard(ctx, c));
     const want = wantedGuards(state, ctx, s);
@@ -154,7 +154,7 @@ export function tryCatch(state: SimState, ctx: Ctx, thief: Civ, loot: Loot): boo
   // Devolve o que roubou (à casa roubada, ou à feira, como mercadoria do senhor).
   const back = take(tf.stock, loot.item, loot.q);
   if (loot.victim && !loot.victim.gone) add(loot.victim.stock, loot.item, back);
-  else consign(state, ctx, s, lordFamily(ctx).id, loot.item, back);
+  else consign(state, ctx, s, s.lord, loot.item, back);
   thief.crimes = (thief.crimes ?? 0) + 1;
   remember(state, ctx, thief, 'pego_roubando');
   if (thief.crimes >= lei.vezesExpulsao) {

@@ -59,16 +59,25 @@ function allocate(weights: Record<string, number>, n: number): string[] {
   return out;
 }
 
-export function createInitialState(seed: string, data: GameData, local: LocalMap): SimState {
-  const rng = createRng('sim:' + seed);
+/** Estado vazio do mundo (sem vilarejos). */
+export function createEmptyState(seed: string, data: GameData): SimState {
+  return {
+    version: 8, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng: createRng('sim:' + seed), nextId: 1,
+    settlements: [], buildings: [], civs: [], families: [], moneyIn: 0, moneyOut: 0, events: [],
+    eventCount: 0, eventsByType: {}, produced: {}, obras: [], commandLog: [],
+  };
+}
+
+/**
+ * Funda um vilarejo no mapa de perto `local` (gerado com a chave `mapKey`): construções, senhor,
+ * famílias, ofícios e o estoque inicial da feira. Devolve o vilarejo novo.
+ */
+export function foundVillage(state: SimState, data: GameData, local: LocalMap, mapKey: string): Settlement {
+  const rng = state.rng;
   const cfg = data.config;
   const d = cfg.dinheiro;
-  const state: SimState = {
-    version: 7, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng, nextId: 1,
-    settlements: [], buildings: [], civs: [], families: [], moneyIn: 0, moneyOut: 0, events: [],
-    eventCount: 0, eventsByType: {}, produced: {}, felled: [], obras: [], commandLog: [],
-  };
   const newId = () => state.nextId++;
+  const first = state.buildings.length;
   const sId = newId();
 
   // Uma construção no estado para cada planta da vila (mesma ordem).
@@ -84,15 +93,19 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
     }
     state.buildings.push(b);
   });
-  const store = state.buildings.find((b) => b.kind === 'armazem')!;
-  const solar = state.buildings.find((b) => b.kind === 'solar')!;
-  const housesList = state.buildings.filter((b) => b.kind === 'casa');
+  const mine = state.buildings.slice(first);
+  const store = mine.find((b) => b.kind === 'armazem')!;
+  const solar = mine.find((b) => b.kind === 'solar')!;
+  const housesList = mine.filter((b) => b.kind === 'casa');
 
   const settlement: Settlement = {
     id: sId,
     name: pick(rng, data.nomes.vilarejos),
     x: local.worldX,
     y: local.worldY,
+    mapKey,
+    lord: 0,
+    felled: [],
     storehouse: store.id,
     stock: {},
     premium: {},
@@ -116,12 +129,13 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
 
   // O senhor da vila e a sua família (por enquanto, só ele) moram no solar.
   const lordProf = data.profissoes.find((p) => p.tags.includes('nobre'));
-  const usedNames = new Set<string>();
-  const lordFam = newFamily(state, undefined, `de ${settlement.name}`, solar.id, d.dinheiroSenhor);
+  const usedNames = new Set<string>(state.civs.map((c) => c.name));
+  const lordFam = newFamily(state, undefined, sId, `de ${settlement.name}`, solar.id, d.dinheiroSenhor);
   lordFam.lord = true;
+  settlement.lord = lordFam.id;
   solar.owner = lordFam.id;
   store.owner = lordFam.id;
-  for (const b of state.buildings) if (b.kind === 'cadeia') b.owner = lordFam.id;
+  for (const b of mine) if (b.kind === 'cadeia') b.owner = lordFam.id;
 
   // Pessoas: traços primeiro, depois ofícios que cada uma aceita.
   const n = cfg.populacao.inicial;
@@ -142,7 +156,7 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
     let surname = pick(rng, data.nomes.sobrenomes);
     for (let t = 0; t < 20 && surnames.has(surname); t++) surname = pick(rng, data.nomes.sobrenomes);
     surnames.add(surname);
-    const fam = newFamily(state, undefined, surname, house.id, nextInt(rng, d.dinheiroFamilia[0], d.dinheiroFamilia[1]) + d.dinheiroPorPessoa * size);
+    const fam = newFamily(state, undefined, sId, surname, house.id, nextInt(rng, d.dinheiroFamilia[0], d.dinheiroFamilia[1]) + d.dinheiroPorPessoa * size);
     house.owner = fam.id;
     for (let k = 0; k < size; k++) {
       const pi = order[i + k]!;
@@ -163,7 +177,7 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
   if (lordProf) {
     const lp = rollPerson(rng, data, usedNames);
     lp.name = `${lp.first} ${lordFam.name}`;
-    const lord = createCiv(state, data, rng, { ...lp, profession: lordProf.id }, solar.id, lordFam.id);
+    const lord = createCiv(state, data, rng, { ...lp, profession: lordProf.id }, sId, solar.id, lordFam.id);
     lordFam.members.push(lord.id);
     place(lord, solar);
   }
@@ -173,21 +187,23 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
     if (pi < 0) pi = 0;
     const profession = pool.splice(pi, 1)[0] ?? data.profissoes[0]!.id;
     const fam = state.families.find((f) => f.id === famOf[i])!;
-    const civ = createCiv(state, data, rng, { ...p, profession }, fam.house, fam.id);
+    const civ = createCiv(state, data, rng, { ...p, profession }, sId, fam.house, fam.id);
     fam.members.push(civ.id);
     place(civ, state.buildings.find((b) => b.id === fam.house)!);
   }
 
   // Donos: cada oficina é de uma família do ofício (o mestre); a taverna, de um cervejeiro.
-  const famOfProfession = (prof: string) => state.civs.find((c) => c.profession === prof && !famIsLord(state, c.family))?.family;
-  for (const b of state.buildings) {
+  const famOfProfession = (prof: string) =>
+    state.civs.find((c) => c.settlement === sId && c.profession === prof && !famIsLord(state, c.family))?.family;
+  const families = state.families.filter((f) => f.settlement === sId);
+  for (const b of mine) {
     if (b.kind === 'oficina' && b.profession) {
       b.owner = famOfProfession(b.profession) ?? lordFam.id;
       const master = state.families.find((f) => f.id === b.owner)!;
       if (!master.lord) master.money += d.dinheiroMestre;
     } else if (b.kind === 'taverna') {
       const brewer = data.receitas.find((r) => r.saidas.cerveja)?.profissao;
-      b.owner = (brewer ? famOfProfession(brewer) : undefined) ?? pick(rng, state.families.filter((f) => !f.lord)).id;
+      b.owner = (brewer ? famOfProfession(brewer) : undefined) ?? pick(rng, families.filter((f) => !f.lord)).id;
     }
   }
 
@@ -196,7 +212,7 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
   const foodItem = data.itens.filter((it) => it.categoria === 'comida' && (stock[it.id] ?? 0) > 0)
     .sort((a, b) => (stock[b.id] ?? 0) - (stock[a.id] ?? 0))[0];
   const fome = data.necessidade.get('fome');
-  for (const fam of state.families) {
+  for (const fam of families) {
     let nut = 0;
     for (const id of fam.members) {
       const m = computeMods(state.civs.find((c) => c.id === id)!.traits, data);
@@ -218,7 +234,7 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
     settlement.lots[k] = [{ f: lordFam.id, q: stock[k]!, t: state.tick }];
     settlement.stock[k] = stock[k]!;
   }
-  return state;
+  return settlement;
 }
 
 function famIsLord(state: SimState, id: number): boolean {
@@ -262,7 +278,7 @@ export function rollPerson(rng: RngState, data: GameData, usedNames: Set<string>
 /** Monta um civil (paixão, perícias, necessidades, posses). Não o coloca em casa nem no estado. */
 export function createCiv(
   state: SimState, data: GameData, rng: RngState,
-  p: { traits: string[]; sex: 'm' | 'f'; name: string; profession: string }, home: number, family: number,
+  p: { traits: string[]; sex: 'm' | 'f'; name: string; profession: string }, settlement: number, home: number, family: number,
 ): Civ {
   const cfg = data.config;
   const profession = p.profession;
@@ -297,7 +313,7 @@ export function createCiv(
     possessions.push({ item: tool, dur: (data.item.get(tool)!.durabilidade ?? 1) * (0.3 + 0.7 * nextFloat(rng)) });
   }
   return {
-    id: state.nextId++, name: p.name, sex: p.sex, settlement: state.settlements[0]!.id, home, alive: true,
+    id: state.nextId++, name: p.name, sex: p.sex, settlement, home, alive: true,
     x: 0, y: 0, profession, passion, traits: p.traits, skills, needs, health: 1,
     family, carried: {}, possessions, task: null, lastEvent: {}, flags: {},
     mood: cfg.humor.base + mods.moodBase, memories: [], ties: [],

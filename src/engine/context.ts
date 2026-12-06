@@ -5,7 +5,7 @@
 import type { Acao, ReceitaDef } from './data/schema';
 import type { GameData } from './data/load';
 import { buildLot, restSpot, type BuildingPlan, type LocalMap, type Point } from './local';
-import type { Building, Civ, Family, SimState } from './types';
+import type { Building, Civ, Family, Settlement, SimState } from './types';
 import type { World } from './world';
 
 /** Modificadores agregados dos traços de um civil. */
@@ -46,17 +46,22 @@ export interface Mods {
   guard: { ignora: number; suborno: number };
 }
 
+/** O que cada vilarejo tem fora do estado: o mapa de perto e um espelho das árvores derrubadas. */
+export interface Place {
+  local: LocalMap;
+  /** Tiles com árvore derrubada (espelho de settlement.felled, para consulta rápida). */
+  felled: Set<number>;
+}
+
 export interface Ctx {
   data: GameData;
   world: World;
-  local: LocalMap;
-  /** Tiles com árvore derrubada (espelho de state.felled, para consulta rápida). */
-  felled: Set<number>;
+  /** Mapa de perto e caches de cada vilarejo, por id. */
+  places: Map<number, Place>;
+  settlementById: Map<number, Settlement>;
   civById: Map<number, Civ>;
   buildingById: Map<number, Building>;
   familyById: Map<number, Family>;
-  /** Família do senhor da vila. */
-  lordId: number;
   mods: Map<number, Mods>;
   /** Preço base de cada item (horas de trabalho das receitas + insumos), em moedas. */
   basePrice: Map<string, number>;
@@ -194,16 +199,19 @@ export function computeMods(traits: string[], data: GameData): Mods {
   return m;
 }
 
-export function createContext(state: SimState, data: GameData, world: World, local: LocalMap): Ctx {
+export function createContext(state: SimState, data: GameData, world: World, maps: Map<number, LocalMap>): Ctx {
   const ctx: Ctx = {
-    data, world, local, felled: new Set(state.felled.map((f) => f.i)),
-    civById: new Map(), buildingById: new Map(), familyById: new Map(), lordId: 0, mods: new Map(),
+    data, world, places: new Map(), settlementById: new Map(),
+    civById: new Map(), buildingById: new Map(), familyById: new Map(), mods: new Map(),
     basePrice: computeBasePrices(data),
   };
-  for (const f of state.families) {
-    ctx.familyById.set(f.id, f);
-    if (f.lord) ctx.lordId = f.id;
+  for (const s of state.settlements) {
+    const local = maps.get(s.id);
+    if (!local) throw new Error(`Falta o mapa de perto do vilarejo ${s.id}`);
+    ctx.settlementById.set(s.id, s);
+    ctx.places.set(s.id, { local, felled: new Set(s.felled.map((f) => f.i)) });
   }
+  for (const f of state.families) ctx.familyById.set(f.id, f);
   for (const c of state.civs) {
     ctx.civById.set(c.id, c);
     ctx.mods.set(c.id, computeMods(c.traits, data));
@@ -212,11 +220,25 @@ export function createContext(state: SimState, data: GameData, world: World, loc
   // Casas erguidas em lotes durante o jogo: refaz as paredes no mapa, na mesma ordem (o índice da planta bate).
   const built = state.buildings.filter((b) => b.lot !== undefined).sort((a, b) => a.plan - b.plan);
   for (const b of built) {
+    const local = mapOf(ctx, b.settlement);
     if (local.plans.length > b.plan) continue;
     const plan = buildLot(local, b.lot!);
     if (plan !== b.plan) throw new Error(`Planta da casa ${b.id} não bate com o lote ${b.lot}`);
   }
   return ctx;
+}
+
+export function placeOf(ctx: Ctx, settlement: number): Place {
+  return ctx.places.get(settlement)!;
+}
+
+/** Mapa de perto de um vilarejo. */
+export function mapOf(ctx: Ctx, settlement: number): LocalMap {
+  return ctx.places.get(settlement)!.local;
+}
+
+export function getSettlement(ctx: Ctx, id: number): Settlement {
+  return ctx.settlementById.get(id)!;
 }
 
 export function modsOf(ctx: Ctx, civ: Civ): Mods {
@@ -242,7 +264,7 @@ export function refusingTrait(ctx: Ctx, civ: Civ, profession: string): string | 
 }
 
 export function planOf(ctx: Ctx, b: Building): BuildingPlan {
-  return ctx.local.plans[b.plan]!;
+  return mapOf(ctx, b.settlement).plans[b.plan]!;
 }
 
 /** Ponto de uso de uma construção (balcão do armazém, estação de trabalho). */

@@ -5,7 +5,7 @@
  */
 import { coldAhead, coldNow, hourOf, isNight, nextWakeTick } from './calendar';
 import { buildingOfKind, itemOfCategory, massWindow, seatIn } from './community';
-import { bedOf, isHome, modsOf, planOf, recipeTicks, spotOf, weightOf, type Ctx } from './context';
+import { bedOf, isHome, mapOf, modsOf, placeOf, planOf, recipeTicks, spotOf, weightOf, type Ctx } from './context';
 import { familyOf, foodScarce, membersOf, pantryTarget } from './family';
 import { canBuyFood, canGet, dailyFoodCost, foodByValue, lordCanGive, ownedBy, priceOf } from './market';
 import type { Acao, ReceitaDef, TipoCrise } from './data/schema';
@@ -53,10 +53,10 @@ export function workPlan(state: SimState, ctx: Ctx, civ: Civ, s: Settlement, r: 
   const steps: Step[] = [];
   if (prof.local) {
     const all = s.sites[prof.local] ?? [];
-    const sites = prof.local === 'floresta' ? all.filter((i) => !ctx.felled.has(i)) : all;
+    const sites = prof.local === 'floresta' ? all.filter((i) => !placeOf(ctx, s.id).felled.has(i)) : all;
     if (sites.length === 0) return null;
     const idx = sites[Math.floor(nextFloat(state.rng) * Math.min(12, sites.length))]!;
-    const L = ctx.local.size;
+    const L = mapOf(ctx, civ.settlement).size;
     steps.push({ k: 'move', x: (idx % L) + 0.5, y: Math.floor(idx / L) + 0.5, adj: true });
     for (let i = 0; i < lotes; i++) {
       const op: Op = i === lotes - 1 ? { t: 'produce', recipe: r.id, site: idx } : { t: 'produce', recipe: r.id };
@@ -115,7 +115,7 @@ const CRISIS_BLOCKED: ReadonlySet<Acao> = new Set<Acao>([
 
 /** Um canto afastado (longe da casa e das ruas) para se isolar. */
 function lonelySpot(state: SimState, ctx: Ctx, civ: Civ): Point {
-  const L = ctx.local;
+  const L = mapOf(ctx, civ.settlement);
   const door = planOf(ctx, ctx.buildingById.get(civ.home)!).door;
   for (let tries = 0; tries < 30; tries++) {
     const x = door.x + nextInt(state.rng, -22, 22);
@@ -183,7 +183,7 @@ function crisisTask(state: SimState, ctx: Ctx, civ: Civ, tipo: TipoCrise): Task 
       return task('comilanca', 'crise', [atStore(), { k: 'op', op: { t: 'binge' } }]);
     case 'ir_embora':
       emit(state, 'crise_ir_embora', [civ.id], { motivo });
-      return task('ir_embora', 'crise', [go(ctx.local.exit), { k: 'op', op: { t: 'leave' } }]);
+      return task('ir_embora', 'crise', [go(mapOf(ctx, civ.settlement).exit), { k: 'op', op: { t: 'leave' } }]);
   }
 }
 
@@ -247,10 +247,10 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
 
   // --- Sede: beber no poço mais perto (antes de dormir também) ---
   const S = civ.needs.sede;
-  if (S !== undefined && ctx.local.wells.length > 0 && (S < 0.5 || (night && S < 0.75))) {
-    let well = ctx.local.wells[0]!;
+  if (S !== undefined && mapOf(ctx, civ.settlement).wells.length > 0 && (S < 0.5 || (night && S < 0.75))) {
+    let well = mapOf(ctx, civ.settlement).wells[0]!;
     let wd = Infinity;
-    for (const w of ctx.local.wells) {
+    for (const w of mapOf(ctx, civ.settlement).wells) {
       const d = (w.x - civ.x) * (w.x - civ.x) + (w.y - civ.y) * (w.y - civ.y);
       if (d < wd) {
         wd = d;
@@ -439,7 +439,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     if (obra) {
       const reason = builder ? 'obra' : 'servente';
       add('construir', builder ? 0.6 : 0.4, reason, true, () => {
-        const lot = ctx.local.lots[obra.lot]!;
+        const lot = mapOf(ctx, obra.settlement).lots[obra.lot]!;
         const tph = cfg.tempo.ticksPorDia / 24;
         const n = Math.max(1, Math.round(tph));
         const steps: Step[] = [go(lot.door)];
@@ -569,7 +569,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   add('ocioso', 0.12, 'nada', true, () => {
     // Passeia perto da porta de casa.
     const door = planOf(ctx, home).door;
-    const L = ctx.local;
+    const L = mapOf(ctx, civ.settlement);
     let dest = bedOf(ctx, civ);
     for (let tries = 0; tries < 6; tries++) {
       const x = door.x + nextInt(state.rng, -5, 5);
