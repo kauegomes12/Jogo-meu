@@ -44,7 +44,7 @@ export function isRival(ctx: Ctx, civ: Civ, other: number): boolean {
 
 /** Quem pode conversar agora: vivo, acordado, parado (esperando, trabalhando, sentado). */
 function available(civ: Civ): boolean {
-  if (!civ.alive || isSleeping(civ)) return false;
+  if (!civ.alive || civ.away !== undefined || isSleeping(civ)) return false;
   const k = civ.task?.steps[civ.task.i]?.k;
   return k !== 'move';
 }

@@ -45,7 +45,7 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - [ ] **5. Mundo vivo de povos e reinos.** Sem número fixo de vilarejos: eles nascem e morrem conforme espaço, sociedade, cultura, necessidade, língua e afinidade entre povos. Cada vilarejo tem seu senhor, e o senhor responde a um reino.
   - [x] **5a. Povos e reinos.** Três povos fictícios com língua, aparência e cultura próprias (os valenses mantêm os nomes portugueses); cada povo funda a capital no melhor lugar livre e, se a terra der, mais um vilarejo perto (3 a 6 vilarejos, conforme o terreno). Um reino por capital: o senhor da capital é o rei; leis do reino (tributo, teto dos impostos, justiça) valem em todos os seus vilarejos e mudam na hora se o vilarejo passa a outro reino; tributo a cada estação. Mapa do mundo com território dos reinos; tocar num vilarejo entra nele; aba Reino.
   - [x] **5b. Vilarejos nascem e morrem.** Vilarejo cheio, sem casa para quem chega, funda uma aldeia por perto na primavera, com famílias sem casa própria e forasteiros do mesmo povo ou de língua parecida; a aldeia entra num reino afim ou funda um reino novo. Aldeia pequena só tem os ofícios do essencial e o senhor compra fora o resto. Quem sai (despejo, crise, fome) muda para um vilarejo afim com casa vazia; vilarejo que se esvazia vira ruína (a coroa passa adiante, ou o reino acaba). O território cresce com a gente e engole vilarejos pequenos cercados por um vizinho muito maior.
-  - [ ] **5c. Estradas e carroceiros.** Comércio entre vilarejos com dinheiro (a aldeia compra do vizinho o que não produz); o tributo e as mercadorias viajam de carroça; feira grande com mercadores de fora.
+  - [x] **5c. Estradas e carroceiros.** Comércio entre vilarejos com dinheiro (a aldeia compra do vizinho o que não produz); o tributo e as mercadorias viajam de carroça; feira grande com mercadores de fora.
   - [ ] **5d. Bandidos e milícia.** Bandidos surgem de expulsos e famintos e atacam estradas e aldeias; milícia de civis, feridos.
 - [ ] **6. Laços e famílias.** Opinião e memória, amizade, rivalidade, traição em cascata, casamentos, nascimentos, envelhecimento. Replay exportável.
 - [ ] **7. Crescimento.** Aldeia → vila → cidade por limites em dados (usa a construção da 4c e a fundação da 5b): **cidades emergem**. Fica menor: vilarejos novos já nascem na 5b.
@@ -171,6 +171,43 @@ A tensão básica é **escassez sazonal × cadeias frágeis × pessoas imperfeit
 - **Balanceamento (seeds 1 a 4, dois anos, mundo inteiro):** nascem 1 a 4 aldeias por mundo (todas vivas no fim), de 1 a 2 reinos novos e 0 ou 1 ruína; 18 a 92 mudanças entre vilarejos. Morrem 26 a 65 pessoas por mundo em dois anos (5 a 11% de quem viveu); sem a 5b, no mesmo período, eram 85 a 110 (17 a 21%), com um vilarejo pequeno morto de fome em cada seed. Com um vilarejo só, o resultado ficou igual ao de antes. **A acompanhar:** os vilarejos extras do começo (60 a 80 moradores) ainda podem desabar no segundo ano (seed 2), por colheita fraca; a 5a só tinha sido medida por um ano e não viu isso.
 - **Testes** (`settle.test.ts`): ofício por população, migração de família e de pessoa sozinha (moedas conservadas), saída sem destino, abandono com cofre ao rei, passagem da coroa e fim do reino, fundação (lugar, reino, moedas, determinismo e salvar/carregar com o mapa da aldeia), pressão na primavera, domínio e compra fora.
 - **Ficou de fora:** a mercadoria e o tributo viajam de carroça (5c); aldeias crescerem até vila e cidade (7); fundar perto de uma ruína reaproveitando as casas; bandidos de expulsos e famintos (5d).
+
+## Decisões tomadas na Fatia 5c (estradas e carroceiros)
+
+- **Caminhos** (`road.ts`). O caminho entre dois vilarejos é um A* no mapa do mundo com custo por bioma (planície e campo 2, areia 3, floresta 4, colina 5; rio, lago e montanha não se atravessam). Ele é derivado do terreno e fica guardado no contexto, não no estado. O estado só guarda quantas viagens cada caminho já teve. Sem caminho por terra (ilha), vai de barco em linha reta, mais caro. Um dia de viagem vale 200 de custo. Depois de **6 viagens** a trilha vira **estrada**, e a viagem por ela leva 60% do tempo.
+- **Carroceiro.** A carroça leva um morador parado: o que ganha menos no ofício e não é guarda, nem o senhor, nem quem tem ofício fixo, nem quem está preso, doente ou em crise. O senhor paga 40 moedas por dia de ida e volta, na partida (conta "fretes"). Na estrada, o carroceiro fica fora do vilarejo: não come, não age e não aparece no mapa de perto. Também não conta para conversas, guarda, troca de ofício, brigas nem curas. Se o vilarejo dele virar ruína enquanto viaja, ele muda (ou vai embora) ao voltar.
+- **Compra de carroça** (substitui a compra na hora da 5b). Uma carroça de compra por vilarejo, de cada vez. O senhor separa 30% do cofre acima de meia reserva, e a carroça leva esse dinheiro. A lista de compras é feita assim:
+  - com a comida acabando (menos de 5 dias na feira), comida antes de tudo;
+  - depois, até 6 itens que faltam e ninguém faz no vilarejo, desde que sirvam para alguém de lá (matéria-prima e insumo só se algum ofício do vilarejo usa).
+
+  A carroça vai à vila mais perto que tem sobra do primeiro da lista. Lá compra dos donos, como qualquer comprador, até 80 unidades, e volta. A carga vai à feira em nome do senhor, e o troco volta ao cofre. **Corrigido no caminho:** a "comida de emergência" da 5b nunca funcionava, porque a falta de comida é medida por categoria e não por item. A aldeia com fome mandava a carroça buscar areia e minério para ofícios que ela nem tem.
+- **Tributo de carroça.** A cada estação, o tributo vai ao rei numa carroça e só entra no cofre do rei quando chega. Sem carroceiro livre, ou com a capital em ruína, vai na hora, por um mensageiro.
+- **Feira grande** (`fair.ts`). No 5º dia de cada estação, mercadores de fora passam pelos vilarejos com 40 moradores ou mais:
+  - **compram** o que passa de 1,5 vez a meta da feira, o mais valioso primeiro, até 600 moedas, com 20% de desconto. Não compram matéria-prima, comida, lenha nem remédio. Pagam cada dono, com a taxa da feira e o dízimo.
+  - **vendem ao senhor**, ao preço do dia, ferramentas, roupas, óculos e móveis com falta de 50% ou mais: até 4 de cada, com 15% do cofre dele acima de meia reserva.
+
+  As moedas entram (`moneyIn`) e saem (`moneyOut`) pela fronteira, como com os forasteiros.
+- **Fuga da fome.** Só muda de vilarejo, por fome, a família que não acha comida na feira ou não pode pagar, como dizia a regra da 5b. Antes, bastava a falta de comida passar de 60%, e a aldeia que esperava a carroça se esvaziava.
+- **Guarda.** O senhor não contrata como guarda o último de um ofício, a mesma regra da troca de ofício: a cadeia de produção não se perde.
+- **Tela.** No mapa do mundo, as trilhas aparecem tracejadas, as estradas largas e claras, e as rotas de barco pontilhadas. As carroças andam pelo caminho: marrom a de compra, dourada a de tributo. Na aba **Senhor** ficam as carroças na estrada, os caminhos (trilha ou estrada, quantas viagens) e as contas de fretes e mercadores. A ficha da pessoa diz "Na estrada" e quando ela volta.
+- **Balanceamento (seeds 1 a 4, dois anos, mundo inteiro):**
+  - de 16 a 31 viagens de compra e de 2 a 23 tributos de carroça por mundo, e de 0 a 3 estradas;
+  - nascem 3 aldeias por mundo, e 2 das 12 viram ruína;
+  - morrem de 37 a 75 pessoas por mundo; na 5b eram de 26 a 65, o que está dentro da variação entre execuções, porque o mundo é caótico;
+  - com um vilarejo só, o resultado ficou igual ao de antes.
+
+  **A acompanhar:**
+  - um vilarejo original pequeno (seed 4, Moinhos Velhos, cerca de 77 moradores) passa o ano com um moleiro só: o trigo sobra, a farinha falta e ele morre de fome no inverno. Isso já acontecia na 5b; é uma questão de troca de ofício, não da carroça;
+  - comida de fora quase nunca há, porque os vilarejos só vendem a comida que passa da própria meta.
+- **Testes:**
+  - `trade.test.ts`: o caminho segue o terreno e é determinístico; a viagem de compra completa, com as moedas conservadas; a comida vem antes de tudo, e areia sem vidreiro não se compra; o carroceiro fica parado na estrada; a estrada encurta a viagem;
+  - `realm.test.ts`: o tributo vai de carroça;
+  - `fair.test.ts`: o dia da feira grande; a compra e a venda com as moedas conservadas; a feira não vem a vilarejo pequeno.
+- **Ficou de fora:**
+  - bandidos nas estradas (5d);
+  - vender o excedente a outro vilarejo por iniciativa de quem produz: hoje só o comprador viaja;
+  - várias carroças por vilarejo;
+  - mercadores que viajam de verdade pelo mapa.
 
 ## Decisões adiadas de propósito
 

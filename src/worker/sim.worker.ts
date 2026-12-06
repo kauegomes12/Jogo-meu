@@ -5,9 +5,10 @@
 import { economyReport } from '../engine/economy';
 import { livingSettlements, mapOf } from '../engine/context';
 import { influenceRadius, realmOf, territoryGrid } from '../engine/realm';
+import { isRoad, routeBetween } from '../engine/road';
 import { createSimulation, step, type Simulation } from '../engine/sim';
 import type { Command, SimEvent } from '../engine/types';
-import type { FromWorker, Speed, ToWorker } from './protocol';
+import type { FromWorker, RoadLine, Speed, ToWorker } from './protocol';
 
 interface WorkerScope {
   postMessage(msg: FromWorker, transfer?: Transferable[]): void;
@@ -45,6 +46,33 @@ function sendTerritory(): void {
   territoryKey = currentTerritoryKey();
   const territory = territoryGrid(sim.state, sim.ctx.world, sim.ctx.data);
   scope.postMessage({ type: 'territory', territory }, [territory.buffer]);
+}
+
+/** Os caminhos a desenhar: os já percorridos e os das carroças na estrada agora. */
+let roadsKey = '';
+function roadPairs(): { a: number; b: number; road: boolean }[] {
+  const { state, ctx } = sim!;
+  const out = state.roads.map((r) => ({ a: r.a, b: r.b, road: isRoad(ctx, r) }));
+  for (const c of state.carts) {
+    const a = Math.min(c.home, c.dest);
+    const b = Math.max(c.home, c.dest);
+    if (!out.some((r) => r.a === a && r.b === b)) out.push({ a, b, road: false });
+  }
+  return out;
+}
+
+function sendRoads(force = false): void {
+  if (!sim) return;
+  const pairs = roadPairs();
+  const key = pairs.map((r) => `${r.a}-${r.b}${r.road ? '*' : ''}`).join(',');
+  if (!force && key === roadsKey) return;
+  roadsKey = key;
+  const { ctx } = sim;
+  const roads: RoadLine[] = pairs.map((p) => {
+    const route = routeBetween(ctx, ctx.settlementById.get(p.a)!, ctx.settlementById.get(p.b)!);
+    return { ...p, path: route.path, boat: route.boat };
+  });
+  scope.postMessage({ type: 'roads', roads });
 }
 
 /** O vilarejo visto virou ruína: o jogador passa à capital do reino (ou ao primeiro vilarejo vivo). */
@@ -133,6 +161,7 @@ function loop(): void {
   if (n > 0) {
     leaveRuin();
     if (currentTerritoryKey() !== territoryKey) sendTerritory();
+    sendRoads();
     // Casa nova pronta: manda o mapa de perto de novo, antes do snapshot que já tem a construção.
     if (mapOf(sim.ctx, viewed).plans.length !== plansSent) sendLocal(false);
     sendSnapshot();
@@ -159,6 +188,7 @@ scope.onmessage = (e) => {
         type: 'world', seed: msg.seed, width: world.width, height: world.height, biome, ore, territory, villageSpan,
       }, [biome.buffer, ore.buffer, territory.buffer]);
       sendLocal(true);
+      sendRoads(true);
       sendSnapshot();
       last = performance.now();
       timer ??= setInterval(loop, LOOP_MS);

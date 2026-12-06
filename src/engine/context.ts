@@ -67,6 +67,8 @@ export interface Ctx {
   mods: Map<number, Mods>;
   /** Preço base de cada item (horas de trabalho das receitas + insumos), em moedas. */
   basePrice: Map<string, number>;
+  /** Caminhos no mundo entre pares de vilarejos (calculados na primeira viagem; derivados do terreno). */
+  routes: Map<string, { path: number[]; cost: number }>;
 }
 
 /** Casa de morar (casa comum ou o solar do senhor). */
@@ -209,7 +211,7 @@ export function createContext(state: SimState, data: GameData, world: World, map
   const ctx: Ctx = {
     data, world, places: new Map(), settlementById: new Map(),
     civById: new Map(), buildingById: new Map(), familyById: new Map(), mods: new Map(),
-    basePrice: computeBasePrices(data),
+    basePrice: computeBasePrices(data), routes: new Map(),
   };
   for (const s of state.settlements) {
     const local = maps.get(s.id);

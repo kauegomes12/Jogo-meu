@@ -8,6 +8,7 @@ import { lordFamily, totalMoney } from './market';
 import { initialPolicy, lordCiv, setPolicy, updateLordPolicy } from './policy';
 import { kingFamily, lawValue, moveToRealm, realmOf, setLaw, territoryGrid, updateRealms } from './realm';
 import { applyCommand, attach, createSimulation, hashState, runTicks } from './sim';
+import { updateCarts } from './trade';
 import type { SimState } from './types';
 import { generateWorld } from './world';
 
@@ -78,11 +79,22 @@ describe('mundo de povos e reinos', () => {
     updateRealms(state, ctx);
     const due = Math.floor(400 * lawValue(ctx, state, vassal, 'tributo'));
     expect(due).toBeGreaterThan(0);
-    expect(king.money - king0).toBe(due);
     expect(vassal.ledger.tributo).toBe(due);
+    expect(state.events.some((e) => e.type === 'tributo' && e.s === vassal.id)).toBe(true);
+    // As moedas vão de carroça: na estrada ainda contam, e chegam ao rei no fim da ida.
+    const cart = state.carts.find((c) => c.kind === 'tributo' && c.home === vassal.id)!;
+    expect(cart.money).toBe(due);
+    expect(totalMoney(state)).toBe(money0);
+    expect(king.money).toBe(king0);
+    state.tick = cart.arrive;
+    updateCarts(state, ctx);
+    expect(king.money - king0).toBe(due);
     expect(r.ledger.tributo).toBe(due);
     expect(totalMoney(state)).toBe(money0);
-    expect(state.events.some((e) => e.type === 'tributo' && e.s === vassal.id)).toBe(true);
+    state.tick = cart.arrive;
+    updateCarts(state, ctx);
+    expect(state.carts).not.toContain(cart);
+    expect(ctx.civById.get(cart.civ)!.away).toBeUndefined();
     // Na estação seguinte, sem imposto novo, não há tributo novo.
     state.tick = tributeTick(2);
     updateRealms(state, ctx);

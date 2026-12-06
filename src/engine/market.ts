@@ -79,9 +79,14 @@ function cleanLots(s: Settlement, item: string): void {
 /** Paga uma venda: o dono recebe, menos a taxa do senhor e o dízimo da igreja. */
 function paySale(ctx: Ctx, s: Settlement, buyer: Family, sellerId: number, cost: number): void {
   if (cost <= 0) return;
+  buyer.money -= cost;
+  credit(ctx, s, sellerId, cost);
+}
+
+/** O dono recebe uma venda (as moedas já saíram de quem comprou): menos a taxa do senhor e o dízimo. */
+function credit(ctx: Ctx, s: Settlement, sellerId: number, cost: number): void {
   const seller = familyById(ctx, sellerId);
   const lord = lordFamily(ctx, s);
-  buyer.money -= cost;
   const tax = seller === lord ? 0 : Math.floor(cost * taxRate(ctx, s, 'feira'));
   const church = churchFamily(ctx, s);
   const tithe = seller === lord || !church || church === seller ? 0 : Math.floor(cost * taxRate(ctx, s, 'dizimo'));
@@ -239,6 +244,36 @@ export function lordBuysStale(state: SimState, ctx: Ctx, s: Settlement): void {
   if (qty > 0) emit(state, 'encalhe', [], { qtd: qty, valor: paid }, s.id);
 }
 
+/**
+ * Mercadores de fora compram até `want` unidades, do lote mais antigo ao mais novo, a `price` cada.
+ * As moedas são novas no mundo (entram pela fronteira, `moneyIn`); cada dono recebe a sua parte,
+ * com a taxa da feira e o dízimo. Devolve [unidades, moedas].
+ */
+export function sellToOutsiders(state: SimState, ctx: Ctx, s: Settlement, item: string, want: number, price: number): [number, number] {
+  const lots = s.lots[item];
+  if (!lots || want <= 0 || price <= 0) return [0, 0];
+  const order = lots.map((_, i) => i).sort((a, b) => lots[a]!.t - lots[b]!.t || a - b);
+  let got = 0;
+  let paid = 0;
+  for (const i of order) {
+    if (got >= want) break;
+    const lot = lots[i]!;
+    const n = Math.min(lot.q, want - got);
+    const cost = Math.round(price * n);
+    if (n <= 0 || cost <= 0) continue;
+    state.moneyIn += cost;
+    credit(ctx, s, lot.f, cost);
+    lot.q -= n;
+    got += n;
+    paid += cost;
+  }
+  if (got > 0) {
+    add(s.stock, item, -got);
+    cleanLots(s, item);
+  }
+  return [got, paid];
+}
+
 /** Passa para o senhor tudo o que uma família tinha à venda (família que acabou). */
 export function lotsToLord(s: Settlement, owner: number): void {
   for (const item of Object.keys(s.lots)) for (const l of s.lots[item]!) if (l.f === owner) l.f = s.lord;
@@ -246,5 +281,5 @@ export function lotsToLord(s: Settlement, owner: number): void {
 
 /** Total de moedas no mundo (para o teste de conservação). */
 export function totalMoney(state: SimState): number {
-  return state.families.reduce((a, f) => a + f.money, 0);
+  return state.families.reduce((a, f) => a + f.money, 0) + state.carts.reduce((a, c) => a + c.money, 0);
 }

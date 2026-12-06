@@ -10,7 +10,7 @@ const DIRS: readonly [number, number, boolean][] = [
 ];
 
 /** Fila de prioridade mínima (heap binário) com desempate pela ordem de entrada. */
-class Heap {
+export class Heap {
   private items: number[] = [];
   private keys: number[] = [];
   private order: number[] = [];

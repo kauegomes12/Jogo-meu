@@ -6,7 +6,7 @@ import { pixelRatio } from './screen';
 import type { Settlement, SimState } from '../engine/types';
 import { population, realmColor, viewedId } from './viewed';
 import { BIOME_NAMES, type BiomeId } from '../engine/world';
-import type { WorldMsg } from '../worker/protocol';
+import type { RoadLine, WorldMsg } from '../worker/protocol';
 
 const BIOME_COLORS: Record<number, [number, number, number]> = {
   0: [52, 98, 150],
@@ -32,6 +32,7 @@ export class WorldView {
   private world: WorldMsg | undefined;
   private borders: HTMLCanvasElement | undefined;
   private bordersKey = '';
+  private roads: RoadLine[] = [];
   cam: Camera = { x: 256, y: 256, zoom: 2 };
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -43,6 +44,75 @@ export class WorldView {
     if (!this.world) return;
     this.world.territory = t;
     this.borders = undefined;
+  }
+
+  /** Caminhos entre vilarejos (vêm do worker quando mudam). */
+  setRoads(roads: RoadLine[]): void {
+    this.roads = roads;
+  }
+
+  /** Ponto do caminho a uma fração `f` (0 = vilarejo de menor id, 1 = o de maior). */
+  private pointOn(r: RoadLine, f: number): { x: number; y: number } {
+    const W = this.world?.width ?? 1;
+    const n = r.path.length - 1;
+    const at = Math.max(0, Math.min(n, f * n));
+    const i = Math.floor(at);
+    const j = Math.min(n, i + 1);
+    const t = at - i;
+    const p = r.path[i]!;
+    const q = r.path[j]!;
+    return { x: ((p % W) * (1 - t) + (q % W) * t) + 0.5, y: (((p / W) | 0) * (1 - t) + ((q / W) | 0) * t) + 0.5 };
+  }
+
+  /** Trilhas (finas, tracejadas), estradas (largas) e rotas de barco (pontilhadas, azuis). */
+  private drawRoads(g: CanvasRenderingContext2D, z: number, dpr: number): void {
+    const W = this.world?.width ?? 1;
+    const px = (n: number) => (n * dpr) / z;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const r of this.roads) {
+      if (r.path.length < 2) continue;
+      g.beginPath();
+      r.path.forEach((p, k) => (k === 0 ? g.moveTo((p % W) + 0.5, ((p / W) | 0) + 0.5) : g.lineTo((p % W) + 0.5, ((p / W) | 0) + 0.5)));
+      if (r.boat) {
+        g.setLineDash([px(2), px(5)]);
+        g.lineWidth = px(1.5);
+        g.strokeStyle = '#bfe3ffcc';
+      } else if (r.road) {
+        g.setLineDash([]);
+        g.lineWidth = px(4.5);
+        g.strokeStyle = '#3a2a18cc';
+        g.stroke();
+        g.lineWidth = px(2.5);
+        g.strokeStyle = '#e2c48a';
+      } else {
+        g.setLineDash([px(4), px(3)]);
+        g.lineWidth = px(1.5);
+        g.strokeStyle = '#5a3c1ee6';
+      }
+      g.stroke();
+    }
+    g.setLineDash([]);
+  }
+
+  /** Carroças na estrada: quadradinho marrom (compra) ou dourado (tributo), sobre o caminho. */
+  private drawCarts(g: CanvasRenderingContext2D, state: SimState, ox: number, oy: number, z: number, dpr: number): void {
+    for (const c of state.carts) {
+      const a = Math.min(c.home, c.dest);
+      const r = this.roads.find((x) => x.a === a && x.b === Math.max(c.home, c.dest));
+      if (!r) continue;
+      const f = Math.min(1, Math.max(0, (state.tick - c.start) / Math.max(1, c.arrive - c.start)));
+      // Fração a partir de casa: na ida vai de 0 a 1; na volta, de 1 a 0.
+      const fromHome = c.leg === 'ida' ? f : 1 - f;
+      const p = this.pointOn(r, c.home === a ? fromHome : 1 - fromHome);
+      const sx = ox + p.x * z;
+      const sy = oy + p.y * z;
+      const m = 3 * dpr;
+      g.fillStyle = '#000c';
+      g.fillRect(sx - m - dpr, sy - m - dpr, 2 * m + 2 * dpr, 2 * m + 2 * dpr);
+      g.fillStyle = c.kind === 'tributo' ? '#ffd257' : '#a8743a';
+      g.fillRect(sx - m, sy - m, 2 * m, 2 * m);
+    }
   }
 
   setWorld(w: WorldMsg): void {
@@ -207,6 +277,7 @@ export class WorldView {
 
     const layer = this.territoryLayer(state);
     if (layer) g.drawImage(layer, 0, 0);
+    this.drawRoads(g, z, dpr);
 
     // Área do vilarejo visto (o mapa de perto).
     const span = this.world?.villageSpan ?? 0;
@@ -219,6 +290,7 @@ export class WorldView {
 
     // Vilarejos: marca na cor do reino (coroa na capital), nome e moradores.
     g.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawCarts(g, state, ox, oy, z, dpr);
     const fs = Math.round(12 * dpr);
     g.textAlign = 'center';
     const order = [...state.settlements.filter((s) => s.ruin !== undefined), ...state.settlements.filter((s) => s.ruin === undefined)];

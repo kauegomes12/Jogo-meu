@@ -16,7 +16,8 @@ import { emit } from './events';
 import { executeTask } from './exec';
 import { createEmptyState, foundVillage, planWorld } from './init';
 import { foundRealm, setLaw, updateRealms } from './realm';
-import { updateTrade } from './trade';
+import { updateCarts, updateTrade } from './trade';
+import { updateFair } from './fair';
 import { updateSettlements } from './settle';
 import { afraidToGoOut, burnHouseFuel, rollImpulses, updateNeeds } from './needs';
 import { checkImmigration } from './population';
@@ -185,7 +186,9 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
   updatePrisoners(state, ctx);
   updateObras(state, ctx);
   updateRealms(state, ctx);
+  updateCarts(state, ctx);
   updateTrade(state, ctx);
+  updateFair(state, ctx);
   updateSettlements(state, ctx);
   // Ao fim da tarde o senhor compra o encalhe da feira.
   if (state.tick % tpd === Math.round(cfg.tempo.horaDormir * tpd) - 30) for (const s of livingSettlements(state)) lordBuysStale(state, ctx, s);
@@ -199,7 +202,8 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
   }
 
   for (const civ of state.civs) {
-    if (!civ.alive) continue;
+    // Na estrada: come e dorme por conta do frete, e não age no vilarejo até voltar.
+    if (!civ.alive || civ.away !== undefined) continue;
     updateNeeds(state, ctx, civ);
     if (!civ.alive) continue;
     rollImpulses(state, ctx, civ);

@@ -415,11 +415,52 @@ export const ConfigSchema = z.object({
   comercio: z.object({
     faltaMinima: z.number().min(0).max(1),
     diasComidaEmergencia: z.number().nonnegative(),
-    maxItensPorDia: z.number().int().positive(),
-    /** Quanto do dinheiro do cofre acima da reserva o senhor gasta por dia em compras fora. */
+    /** Itens diferentes que uma carroça vai buscar numa viagem. */
+    maxItensPorViagem: z.number().int().positive(),
+    /** Quanto do dinheiro do cofre acima da reserva o senhor manda numa viagem de compras. */
     parteDoCofre: z.number().min(0).max(1),
+    /** Unidades que cabem numa carroça. */
+    capacidade: z.number().int().positive(),
+    /** Viagens de compra ao mesmo tempo, por vilarejo. */
+    carrocasPorVilarejo: z.number().int().nonnegative(),
+    /** Moedas por dia de viagem pagas pelo senhor ao carroceiro. */
+    salarioDia: z.number().int().nonnegative(),
+    /** Custo de atravessar um tile de cada bioma (0 = intransponível). */
+    custoTerreno: z.object({
+      agua: z.number().nonnegative(), areia: z.number().nonnegative(), planicie: z.number().nonnegative(),
+      campo: z.number().nonnegative(), floresta: z.number().nonnegative(), colina: z.number().nonnegative(),
+      montanha: z.number().nonnegative(),
+    }),
+    /** Custo de terreno que uma carroça vence num dia. */
+    custoPorDia: z.number().positive(),
+    /** Sem caminho por terra (ilha): custo por tile em linha reta (de barco). */
+    custoSemCaminho: z.number().positive(),
+    /** Viagens (ida e volta) até a trilha virar estrada, e quanto a estrada encurta a viagem. */
+    viagensEstrada: z.number().int().positive(),
+    fatorEstrada: z.number().positive().max(1),
     /** Quanto da sobra do vizinho (acima da meta dele) dá para comprar. */
     parteDaSobra: z.number().min(0).max(1),
+  }),
+  feiraGrande: z.object({
+    /** Dia da estação (1 = primeiro) em que os mercadores de fora passam. */
+    diaDaEstacao: z.number().int().positive(),
+    /** Moradores que o vilarejo precisa ter para os mercadores virem. */
+    populacaoMinima: z.number().int().nonnegative(),
+    /** Moedas que os mercadores gastam comprando o que sobra (por vilarejo). */
+    orcamento: z.number().int().nonnegative(),
+    /** Só compram o que passa desta vez a meta da feira. */
+    sobraMinima: z.number().positive(),
+    /** Pagam o preço da feira com este desconto. */
+    desconto: z.number().min(0).max(1),
+    /** Categorias que não compram (a comida e a lenha ficam no vilarejo). */
+    naoCompram: z.array(z.string()),
+    /** Categorias que vendem ao senhor, quando faltam, e quanto de cada item. */
+    vendem: z.array(z.string()),
+    maxPorItem: z.number().int().nonnegative(),
+    /** Parte do cofre do senhor (acima de meia reserva) que ele gasta com os mercadores. */
+    parteDoCofre: z.number().min(0).max(1),
+    /** Falta mínima para venderem um item. */
+    faltaMinima: z.number().min(0).max(1),
   }),
   oficio: z.object({
     diasMinimos: z.number().nonnegative(),

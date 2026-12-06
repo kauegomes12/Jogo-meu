@@ -122,6 +122,8 @@ export interface Civ {
   jail?: { until: number; building: number };
   /** Quantas vezes foi pego roubando pela guarda. */
   crimes?: number;
+  /** Na estrada, conduzindo esta carroça (fora do vilarejo: não age nem precisa de nada até voltar). */
+  away?: number;
 }
 
 export interface Tie {
@@ -266,6 +268,36 @@ export interface Obra {
   started: number;
 }
 
+/**
+ * Carroça na estrada: um carroceiro do vilarejo `home` vai até `dest` e volta. Na compra, leva o
+ * dinheiro do senhor e volta com a mercadoria; no tributo, leva as moedas ao rei.
+ */
+export interface Cart {
+  id: number;
+  kind: 'compra' | 'tributo';
+  home: number;
+  dest: number;
+  /** O carroceiro. */
+  civ: number;
+  leg: 'ida' | 'volta';
+  /** Começo e fim (ticks) do trecho atual. */
+  start: number;
+  arrive: number;
+  /** Moedas a bordo (do senhor, ou o tributo). */
+  money: number;
+  /** Mercadoria a bordo. */
+  cargo: Stock;
+  /** O que a compra vai buscar. */
+  want: string[];
+}
+
+/** Caminho entre dois vilarejos (a < b): viagens feitas; com bastante uso vira estrada. */
+export interface Road {
+  a: number;
+  b: number;
+  trips: number;
+}
+
 /** Um reino: o rei (o senhor da capital), as leis que valem em todos os seus vilarejos e as contas. */
 export interface Realm {
   id: number;
@@ -319,7 +351,7 @@ export interface CommandRecord {
 }
 
 export interface SimState {
-  version: 9;
+  version: 10;
   seed: string;
   tick: number;
   rng: RngState;
@@ -339,5 +371,9 @@ export interface SimState {
   produced: Record<string, number>;
   /** Obras em andamento (casas novas em lotes vazios). */
   obras: Obra[];
+  /** Carroças na estrada. */
+  carts: Cart[];
+  /** Caminhos entre vilarejos já percorridos (trilhas e estradas). */
+  roads: Road[];
   commandLog: CommandRecord[];
 }

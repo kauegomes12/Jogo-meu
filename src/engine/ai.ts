@@ -85,7 +85,7 @@ export function craftTail(state: SimState, ctx: Ctx, civ: Civ, s: Settlement, r:
 function findStarving(state: SimState, ctx: Ctx, civ: Civ, s: Settlement): Civ | undefined {
   const limiar = ctx.data.config.social.limiarFomeDoacao;
   for (const o of state.civs) {
-    if (!o.alive || o.family === civ.family || o.settlement !== civ.settlement) continue;
+    if (!o.alive || o.away !== undefined || o.family === civ.family || o.settlement !== civ.settlement) continue;
     if ((o.needs.fome ?? 1) >= limiar) continue;
     const of = familyOf(ctx, o);
     if (foodValue(of.stock, ctx.data) < 0.5 && !canBuyFood(ctx, s, of)) return o;
@@ -159,7 +159,7 @@ function crisisTask(state: SimState, ctx: Ctx, civ: Civ, tipo: TipoCrise): Task 
       let target: Civ | undefined;
       let bd = 30 * 30;
       for (const o of state.civs) {
-        if (!o.alive || o.id === civ.id || o.settlement !== civ.settlement) continue;
+        if (!o.alive || o.away !== undefined || o.id === civ.id || o.settlement !== civ.settlement) continue;
         const k = o.task?.steps[o.task.i]?.k;
         if (k === 'move') continue;
         // Um rival por perto é o alvo preferido.
@@ -266,7 +266,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
 
   // --- Doença: repouso e remédio ---
   if (sickDef && needsTreatment(ctx, civ)) {
-    const healers = state.civs.some((o) => o.alive && o.id !== civ.id && o.settlement === s.id &&
+    const healers = state.civs.some((o) => o.alive && o.away === undefined && o.id !== civ.id && o.settlement === s.id &&
       data.profissao.get(o.profession)?.tags.includes('cura'));
     if (get(fam.stock, 'remedio') > 0) {
       add('tratar', 1, 'tomar_remedio', false, () => task('tratar', 'tomar_remedio', [{ k: 'op', op: { t: 'medicate' } }]));
@@ -285,7 +285,7 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
     const hasMed = get(fam.stock, 'remedio') > 0;
     if (hasMed || canBuy('remedio') || lordCanGive(ctx, s, 'remedio')) {
       const patient = state.civs.find((o) =>
-        o.alive && o.id !== civ.id && o.settlement === s.id && needsTreatment(ctx, o) && isAtHome(ctx, o) &&
+        o.alive && o.away === undefined && o.id !== civ.id && o.settlement === s.id && needsTreatment(ctx, o) && isAtHome(ctx, o) &&
         !state.civs.some((h) => h.id !== civ.id && h.task?.action === 'tratar' && h.task.target === o.id));
       if (patient) {
         add('tratar', 0.85, 'curandeiro', true, () =>

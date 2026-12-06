@@ -43,6 +43,18 @@ export function formatEvent(data: GameData, ev: SimEvent, name: NameLookup): str
         const p = String(ev.data.povo ?? '');
         return data.povo.get(p)?.adjetivo ?? p;
       }
+      case 'itens':
+      case 'comprou':
+      case 'vendeu': {
+        // "machado:12,roupa" -> "12 machado, roupa"
+        const v = String(ev.data[key] ?? '');
+        if (v === 'nada') return 'nada';
+        return v.split(',').filter(Boolean).map((part) => {
+          const [id, q] = part.split(':');
+          const nome = (data.item.get(id!)?.nome ?? id!).toLowerCase();
+          return q ? `${q} ${nome}` : nome;
+        }).join(', ');
+      }
       case 'motivo': {
         const m = String(ev.data.motivo ?? '');
         return data.textos.motivos[m] ?? m;

@@ -328,7 +328,7 @@
       "importancia": 3
     },
     "compra_fora": {
-      "texto": "{a} mandou buscar {qtd} {item} em {vila} por {valor} moedas: aqui ninguém faz ou está faltando.",
+      "texto": "Em {vila}, o carroceiro {a} comprou {itens} por {valor} moedas do senhor.",
       "importancia": 1
     },
     "lei_muda": {
@@ -346,6 +346,26 @@
     "tributo_atrasado": {
       "texto": "{a} devia {devido} moedas de tributo ao rei {b}, mas o cofre de {vila} só tinha {valor}.",
       "importancia": 2
+    },
+    "feira_grande": {
+      "texto": "Mercadores de fora passaram pela feira: compraram {comprou} por {valorCompra} moedas e venderam ao senhor {vendeu} por {valorVenda} moedas.",
+      "importancia": 2
+    },
+    "carroca_parte": {
+      "texto": "{a} partiu de carroça para {vila}, a mando do senhor, para buscar {itens} (ida e volta: uns {dias} dias).",
+      "importancia": 2
+    },
+    "carroca_volta": {
+      "texto": "{a} voltou de {vila} com a carroça: {itens}.",
+      "importancia": 2
+    },
+    "tributo_chega": {
+      "texto": "{a} chegou a {vila} com {valor} moedas de tributo de {de} para o rei {b}.",
+      "importancia": 1
+    },
+    "estrada_nova": {
+      "texto": "De tanto ir e vir, a trilha entre {vila} e {outra} virou estrada: a viagem agora é mais curta.",
+      "importancia": 3
     },
     "migrou": {
       "texto": "{a} deixou {de} e foi morar em {vila} ({motivo}).",

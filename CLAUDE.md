@@ -85,7 +85,8 @@ src/engine/    motor puro: rng, noise, world (terreno do mundo), site (local do 
                population (forasteiros), social (conversas, laços), community (taverna, capela, móveis),
                family (famílias, aluguel, despejo, talha, esmola), market (feira, preços, compra e venda),
                career (troca de ofício pelo ganho), policy (senhor, impostos, dízimo),
-               trade (compras fora, na vila vizinha), settle (migração, abandono e ruína, fundação de aldeias),
+               trade (carroças: compra na vila vizinha e tributo ao rei), road (caminhos no mundo, trilha que vira estrada),
+               fair (feira grande com mercadores de fora), settle (migração, abandono e ruína, fundação de aldeias),
                law (guarda, cadeia, expulsão), build (lotes e obras de casas), ai (utilidade), exec (tarefas), economy (metas e receitas),
                data/ (schemas)
 src/text/      formatação de textos do log (pura; usada pela UI e pelas ferramentas)

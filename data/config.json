@@ -82,10 +82,30 @@
   },
   "comercio": {
     "faltaMinima": 0.4,
-    "diasComidaEmergencia": 2,
-    "maxItensPorDia": 4,
-    "parteDoCofre": 0.15,
+    "diasComidaEmergencia": 5,
+    "maxItensPorViagem": 6,
+    "capacidade": 80,
+    "carrocasPorVilarejo": 1,
+    "salarioDia": 40,
+    "custoTerreno": { "agua": 0, "areia": 3, "planicie": 2, "campo": 2, "floresta": 4, "colina": 5, "montanha": 0 },
+    "custoPorDia": 200,
+    "custoSemCaminho": 6,
+    "viagensEstrada": 6,
+    "fatorEstrada": 0.6,
+    "parteDoCofre": 0.3,
     "parteDaSobra": 0.5
+  },
+  "feiraGrande": {
+    "diaDaEstacao": 5,
+    "populacaoMinima": 40,
+    "orcamento": 600,
+    "sobraMinima": 1.5,
+    "desconto": 0.2,
+    "naoCompram": ["bruto", "comida", "combustivel", "remedio"],
+    "vendem": ["ferramenta", "vestuario", "acessorio", "mobilia"],
+    "maxPorItem": 4,
+    "parteDoCofre": 0.15,
+    "faltaMinima": 0.5
   },
   "oficio": {
     "diasMinimos": 10,

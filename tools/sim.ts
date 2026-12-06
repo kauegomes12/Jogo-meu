@@ -73,7 +73,7 @@ function summarize(sim: Simulation): string {
   const { state } = sim;
   const lines: string[] = [];
   const alive = state.civs.filter((c) => c.alive).length;
-  const total = state.families.reduce((a, f) => a + f.money, 0);
+  const total = state.families.reduce((a, f) => a + f.money, 0) + state.carts.reduce((a, c) => a + c.money, 0);
   lines.push(`Mundo — ${formatTime(data, state.tick)}: ${livingSettlements(state).length} vilarejos (${state.settlements.length - livingSettlements(state).length} ruínas), ${livingRealms(state).length} reinos, vivos ${alive}/${state.civs.length}, dinheiro ${total} (entrou ${state.moneyIn}, saiu ${state.moneyOut})`);
   for (const r of livingRealms(state)) {
     const laws = LAWS.map((k) => `${data.politicas.reino.leis[k].nome.toLowerCase()} ${data.politicas.reino.leis[k].nomesNiveis[r.laws[k]]}`).join(', ');
@@ -82,6 +82,8 @@ function summarize(sim: Simulation): string {
   }
   const ev = (t: string) => state.eventsByType[t] ?? 0;
   lines.push(`Lei (todos): roubos ${ev('roubo') + ev('furto_armazem') + ev('crise_furto')} presos ${ev('preso')} subornos ${ev('suborno')} expulsos ${ev('expulso')}  trocas de ofício ${ev('troca_oficio')}  obras ${ev('obra_encomendada')} faltam_casas ${ev('faltam_casas')}`);
+  const roads = state.roads.filter((r) => r.trips >= data.config.comercio.viagensEstrada).length;
+  lines.push(`Comércio: viagens de compra ${ev('carroca_parte')} compras fora ${ev('compra_fora')} tributos por carroça ${ev('tributo_chega')}  caminhos ${state.roads.length} estradas ${roads}  feiras grandes ${ev('feira_grande')}  na estrada agora ${state.carts.length}`);
   for (const s of state.settlements) lines.push('', ...villageLines(sim, s));
   const byType = Object.entries(state.eventsByType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' ');
   lines.push('', `Eventos: ${byType}`);

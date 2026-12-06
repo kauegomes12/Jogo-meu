@@ -164,7 +164,8 @@ export class VillageView {
     let best: number | undefined;
     let bestD = radius;
     for (const c of state.civs) {
-      if (!c.alive) continue;
+      // Quem está na estrada (carroceiro) não está no vilarejo.
+      if (!c.alive || c.away !== undefined) continue;
       const q = this.civPosition(c);
       // O boneco fica um pouco acima do ponto onde a pessoa está.
       const d = Math.hypot(q.x - p.x, q.y - 0.35 - p.y);
@@ -385,7 +386,8 @@ export class VillageView {
     const labels: { x: number; y: number; text: string; sel: boolean }[] = [];
     let selBox: { x: number; y: number } | undefined;
     for (const c of state.civs) {
-      if (!c.alive) continue;
+      // Quem está na estrada (carroceiro) não está no vilarejo.
+      if (!c.alive || c.away !== undefined) continue;
       const p = this.civPosition(c);
       if (p.x < x0 - 1 || p.x > x1 + 1 || p.y < y0 - 1 || p.y > y1 + 1) continue;
       const step = c.task?.steps[c.task.i];

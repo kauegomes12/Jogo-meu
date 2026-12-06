@@ -67,4 +67,22 @@ export interface TerritoryMsg {
   territory: Int32Array;
 }
 
-export type FromWorker = WorldMsg | LocalMsg | SnapshotMsg | TerritoryMsg;
+/** Um caminho entre dois vilarejos, para desenhar no mapa do mundo. */
+export interface RoadLine {
+  a: number;
+  b: number;
+  /** Tiles do mundo, do vilarejo de menor id ao de maior. */
+  path: number[];
+  /** Já virou estrada (bastante viagens)? */
+  road: boolean;
+  /** Sem caminho por terra (de barco). */
+  boat: boolean;
+}
+
+/** Caminhos novos (uma viagem por um caminho novo, uma trilha que virou estrada). */
+export interface RoadsMsg {
+  type: 'roads';
+  roads: RoadLine[];
+}
+
+export type FromWorker = WorldMsg | LocalMsg | SnapshotMsg | TerritoryMsg | RoadsMsg;

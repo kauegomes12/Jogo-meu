@@ -127,9 +127,9 @@ export function planWorld(world: World, data: GameData, seed: string): PlannedVi
 /** Estado vazio do mundo (sem vilarejos). */
 export function createEmptyState(seed: string, data: GameData): SimState {
   return {
-    version: 9, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng: createRng('sim:' + seed), nextId: 1,
+    version: 10, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng: createRng('sim:' + seed), nextId: 1,
     settlements: [], realms: [], buildings: [], civs: [], families: [], moneyIn: 0, moneyOut: 0, events: [],
-    eventCount: 0, eventsByType: {}, produced: {}, obras: [], commandLog: [],
+    eventCount: 0, eventsByType: {}, produced: {}, obras: [], carts: [], roads: [], commandLog: [],
   };
 }
 

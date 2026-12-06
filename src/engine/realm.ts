@@ -8,7 +8,8 @@ import { getSettlement, livingSettlements, modsOf, populationOf, type Ctx } from
 import type { GameData } from './data/load';
 import type { LeiId } from './data/schema';
 import { emit } from './events';
-import { lordFamily, transfer } from './market';
+import { sendTribute } from './trade';
+import { lordFamily } from './market';
 import { addLedger, lordCiv } from './policy';
 import type { Civ, Family, Realm, Settlement, SimState } from './types';
 import type { World } from './world';
@@ -117,9 +118,8 @@ export function updateRealms(state: SimState, ctx: Ctx): void {
     s.taxMark = taxes;
     const r = realmOf(state, s);
     if (r.capital === s.id || due <= 0) continue;
-    const paid = transfer(lordFamily(ctx, s), kingFamily(ctx, r), due);
+    const paid = sendTribute(state, ctx, s, due);
     addLedger(s, 'tributo', paid);
-    r.ledger.tributo = (r.ledger.tributo ?? 0) + paid;
     const lord = lordCiv(ctx, s);
     const king = kingOf(ctx, r);
     emit(state, paid >= due ? 'tributo' : 'tributo_atrasado', [lord?.id, king?.id].filter((x): x is number => x !== undefined), {

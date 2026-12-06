@@ -128,7 +128,7 @@ export function updateCareers(state: SimState, ctx: Ctx): void {
     for (const civ of civs) {
       if (wanted.length === 0) break;
       // Quem ama o próprio ofício não o larga por dinheiro.
-      if (isFixedProfession(ctx, civ.profession) || civ.crisis || civ.profession === civ.passion) continue;
+      if (isFixedProfession(ctx, civ.profession) || civ.crisis || civ.away !== undefined || civ.profession === civ.passion) continue;
       if (civ.careerSince !== undefined && state.tick - civ.careerSince < o.diasMinimos * tpd) continue;
       // Parado só pela estação (o agricultor no inverno): a terra volta a dar trabalho, não se larga o ofício.
       if (offSeason(state, ctx, civ.profession)) continue;

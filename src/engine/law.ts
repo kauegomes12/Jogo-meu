@@ -72,8 +72,12 @@ export function updateGuards(state: SimState, ctx: Ctx): void {
     if (guards.length < want) {
       // Quem ganha menos do que o salário de guarda, e não está preso, em crise nem tem ficha suja.
       let best: { civ: Civ; now: number } | undefined;
+      const count = new Map<string, number>();
+      for (const c of civs) count.set(c.profession, (count.get(c.profession) ?? 0) + 1);
       for (const c of civs) {
-        if (isFixedProfession(ctx, c.profession) || c.jail || c.crisis || (c.crimes ?? 0) > 0) continue;
+        // O último do ofício fica (como na troca de ofício: a cadeia não se perde).
+        if ((count.get(c.profession) ?? 0) <= 1) continue;
+        if (isFixedProfession(ctx, c.profession) || c.jail || c.crisis || c.away !== undefined || (c.crimes ?? 0) > 0) continue;
         if (c.profession === c.passion || refusingTrait(ctx, c, gp) || familyOf(ctx, c).lord) continue;
         const now = s.earnings[c.profession] ?? 0;
         if (now >= lei.salarioGuarda) continue;

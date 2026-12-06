@@ -57,6 +57,10 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     worldView.setTerritory(msg.territory);
     return;
   }
+  if (msg.type === 'roads') {
+    worldView.setRoads(msg.roads);
+    return;
+  }
   if (msg.type === 'local') {
     if (msg.fresh) {
       // Outro vilarejo: mapa novo, ninguém selecionado, diário só dele, câmera na feira.

@@ -14,7 +14,7 @@ import { seasonOf } from './calendar';
 import { countFolk, departCiv, emptyHouses, endFamily, familyOf, foodScarce, membersOf, newFamily, takeHouse } from './family';
 import { foundVillage } from './init';
 import { localMapAt, mapQuality, type LocalMap } from './local';
-import { consignAll, lordFamily, totalMoney, transfer } from './market';
+import { canBuyFood, consignAll, lordFamily, totalMoney, transfer } from './market';
 import { remember } from './mood';
 import { understanding } from './names';
 import { neededProfession } from './population';
@@ -196,7 +196,7 @@ function founders(state: SimState, ctx: Ctx, origin: Settlement, room: number): 
   const pool = state.families.filter((f) => {
     if (f.gone || f.lord || f.settlement !== origin.id || f.id === origin.church) return false;
     const m = membersOf(ctx, f);
-    if (m.length === 0 || m.some((c) => c.jail || understanding(ctx.data, c.povo, origin.povo) < F.afinidadeMinima)) return false;
+    if (m.length === 0 || m.some((c) => c.jail || c.away !== undefined || understanding(ctx.data, c.povo, origin.povo) < F.afinidadeMinima)) return false;
     if (state.buildings.some((b) => b.owner === f.id)) return false;
     return f.rent !== undefined || f.lodging !== undefined || f.money / m.length < origin.medianWealth / 2;
   });
@@ -274,11 +274,12 @@ export function updateSettlements(state: SimState, ctx: Ctx): void {
     const people = state.civs.filter((c) => c.alive && c.settlement === s.id && c.family !== s.lord).length;
     if (people < F.minimoMoradores) abandonSettlement(state, ctx, s);
   }
-  // Fome: famílias sem comida em casa, com a feira vazia, saem para um vilarejo afim (antes de morrer).
+  // Fome: famílias sem comida em casa, que não acham (ou não podem pagar) comida na feira, saem para
+  // um vilarejo afim (antes de morrer).
   for (const s of livingSettlements(state)) {
     if (!foodScarce(s)) continue;
     const starving = state.families.filter((f) => !f.gone && !f.lord && f.settlement === s.id && foodValue(f.stock, ctx.data) <= 0 &&
-      membersOf(ctx, f).some((c) => (c.needs.fome ?? 1) < 0.3));
+      membersOf(ctx, f).some((c) => (c.needs.fome ?? 1) < 0.3) && !canBuyFood(ctx, s, f));
     for (const f of starving.slice(0, F.fugaFomePorDia)) migrateFamily(state, ctx, f, 'fome');
   }
   if (seasonOf(state.tick, cfg) !== F.estacao) return;

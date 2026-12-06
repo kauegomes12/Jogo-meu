@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { livingSettlements, populationOf, professionOpen } from './context';
 import { defaultGameData } from './data/bundle';
 import { departCiv, emptyHouses, familyOf, membersOf } from './family';
-import { consign, lordFamily, totalMoney } from './market';
+import { lordFamily, totalMoney } from './market';
 import { influenceRadius, kingFamily, realmOf, updateDomination } from './realm';
 import { abandonSettlement, foundHamlet, migrateCiv, migrateFamily, updateSettlements } from './settle';
 import { attach, createSimulation, hashState, runTicks, type Simulation } from './sim';
-import { updateTrade } from './trade';
 import type { Family, Settlement, SimState } from './types';
 
 const data = defaultGameData();
@@ -199,24 +198,4 @@ describe('vilarejos que nascem e morrem', () => {
     expect(state.events.some((e) => e.type === 'vilarejo_dominado' && e.s === v.id)).toBe(true);
   });
 
-  it('a aldeia sem ferreiro compra fora: paga o dono na vila vizinha e põe à venda na sua feira', () => {
-    const { state, ctx } = createSimulation('compra');
-    const s = state.settlements[0]!;
-    for (const c of state.civs) if (c.settlement === s.id && c.profession === 'ferreiro') c.profession = 'agricultor';
-    s.shortage.machado = 1;
-    s.stock.machado = 0;
-    s.lots.machado = [];
-    for (const o of state.settlements) {
-      if (o === s) continue;
-      consign(state, ctx, o, lordFamily(ctx, o).id, 'machado', 30);
-      o.targets.machado = 0;
-    }
-    lordFamily(ctx, s).money += 5000;
-    const money0 = conserved(state);
-    state.tick = at(1, T.horaAcordar + 0.1);
-    updateTrade(state, ctx);
-    expect(s.stock.machado ?? 0).toBeGreaterThan(0);
-    expect(state.events.some((e) => e.type === 'compra_fora' && e.s === s.id)).toBe(true);
-    expect(conserved(state)).toBe(money0);
-  });
 });

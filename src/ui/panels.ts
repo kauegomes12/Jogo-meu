@@ -92,6 +92,14 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
     flags.push(`<div class="flag sick">Doente: ${esc(d?.nome ?? c.disease.id)} ${c.disease.treated ? '(tratada, melhorando)' : '(sem tratamento)'}</div>`);
   }
   if (c.inspiredUntil !== undefined) flags.push('<div class="flag good">Inspirado: trabalha bem mais rápido</div>');
+  const cart = c.away !== undefined ? state.carts.find((k) => k.id === c.away) : undefined;
+  if (cart) {
+    const other = state.settlements.find((s) => s.id === cart.dest)?.name ?? '?';
+    const days = Math.max(0, (cart.arrive - state.tick) / data.config.tempo.ticksPorDia).toFixed(1);
+    const what = cart.kind === 'tributo' ? `levando o tributo ao rei em ${esc(other)}` : `de carroça, comprando em ${esc(other)}`;
+    const when = cart.leg === 'ida' ? `chega lá em ${days} dias` : `volta para casa em ${days} dias`;
+    flags.push(`<div class="flag">Na estrada: ${what} — ${when}</div>`);
+  }
   if (c.jail) {
     const days = Math.max(0, (c.jail.until - state.tick) / data.config.tempo.ticksPorDia);
     flags.push(`<div class="flag bad">Preso na cadeia: sai em ${days.toFixed(1)} dias</div>`);
@@ -296,6 +304,19 @@ export function lordPanel(data: GameData, state: SimState, s: Settlement, lotCou
   const newH = state.buildings.filter((b) => b.lot !== undefined).length;
   const usedLots = new Set([...state.buildings.filter((b) => b.lot !== undefined).map((b) => b.lot), ...state.obras.map((o) => o.lot)]);
   const lodgers = state.families.filter((f) => !f.gone && f.lodging);
+  const nameOf = (id: number) => esc(state.settlements.find((x) => x.id === id)?.name ?? '?');
+  const tpd = data.config.tempo.ticksPorDia;
+  const carts = state.carts.filter((k) => k.home === s.id).map((k) => {
+    const who = state.civs.find((c) => c.id === k.civ);
+    const days = Math.max(0, (k.arrive - state.tick) / tpd).toFixed(1);
+    const what = k.kind === 'tributo' ? `tributo (${k.money} moedas) para ${nameOf(k.dest)}` : `compra em ${nameOf(k.dest)}`;
+    const when = k.leg === 'ida' ? `chega lá em ${days} dias` : `volta em ${days} dias`;
+    return `<div>${what} <span class="sub">— ${who ? civLink(who) : 'carroceiro'}, ${when}</span></div>`;
+  }).join('');
+  const ways = state.roads.filter((r) => r.a === s.id || r.b === s.id).map((r) => {
+    const road = r.trips >= data.config.comercio.viagensEstrada;
+    return `<div>${nameOf(r.a === s.id ? r.b : r.a)} <span class="sub">— ${road ? 'estrada' : 'trilha'}, ${r.trips} ${r.trips === 1 ? 'viagem' : 'viagens'}</span></div>`;
+  }).join('');
   return `
     <h3>Quem governa</h3>
     <div>${lord ? civLink(lord) : '<span class="empty">ninguém</span>'} · cofre <b>${lordFam?.money ?? 0}</b> moedas <span class="sub">(guarda ${data.config.dinheiro.reservaSenhor} de reserva)</span></div>
@@ -313,8 +334,15 @@ export function lordPanel(data: GameData, state: SimState, s: Settlement, lotCou
     <div class="row"><span>Salários da guarda</span><b>${spent('guarda')}</b></div>
     <div class="row"><span>Esmola do senhor</span><b>${spent('esmola')}</b></div>
     <div class="row"><span>Compras fora (o que ninguém faz aqui)</span><b>${spent('compras')}</b></div>
+    <div class="row"><span>Fretes (salário dos carroceiros)</span><b>${spent('fretes')}</b></div>
+    <div class="row"><span>Compras dos mercadores da feira grande</span><b>${spent('mercadores')}</b></div>
     <div class="row"><span>Esmola da igreja</span><b>${spent('esmola_igreja')}</b></div>
     <div class="row"><span>Igreja (família do sacerdote)</span><b>${church ? `${esc(church.name)} · ${church.money}` : '—'}</b></div>
+    <h3>Carroças na estrada</h3>
+    ${carts || '<div class="empty">nenhuma — o senhor manda a carroça quando falta algo que ninguém faz aqui, e o tributo vai ao rei de carroça</div>'}
+    <h3>Caminhos</h3>
+    ${ways || '<div class="empty">nenhum caminho percorrido ainda</div>'}
+    <p class="sub">Com ${data.config.comercio.viagensEstrada} viagens, a trilha vira estrada e a viagem fica mais rápida.</p>
     <h3>Guarda (${guards.length})</h3>
     ${guardList || '<div class="empty">nenhum guarda — o senhor contrata quando o vilarejo cresce e o cofre aguenta</div>'}
     <h3>Cadeia (${prisoners.length})</h3>
