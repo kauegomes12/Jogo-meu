@@ -8,6 +8,9 @@ import { defaultGameData } from './data/bundle';
 import { totalMoney } from './market';
 import { createSimulation, runTicks } from './sim';
 
+/** Um vilarejo só: os testes de mecânica não precisam do mundo inteiro (e ficam rápidos). */
+const ONE = { oneVillage: true };
+
 const data = defaultGameData();
 const ONE_YEAR = 4 * data.config.tempo.diasPorEstacao * data.config.tempo.ticksPorDia;
 /** Eventos que contam uma história (não inclui ruído nem eventos do jogador). */
@@ -21,7 +24,7 @@ describe('vilarejo vivo (um ano sem intervenção)', () => {
   const seeds = ['1', '2', '3', '4', '5'];
   for (const seed of seeds) {
     it(`seed ${seed}: histórias de pelo menos 4 tipos e o vilarejo sobrevive`, () => {
-      const sim = createSimulation(seed, data);
+      const sim = createSimulation(seed, data, ONE);
       const money0 = totalMoney(sim.state);
       runTicks(sim, ONE_YEAR);
       // As moedas só entram com forasteiros e só saem com quem vai embora.

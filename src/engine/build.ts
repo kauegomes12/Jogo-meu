@@ -94,7 +94,7 @@ export function startObra(state: SimState, ctx: Ctx, s: Settlement, owner: Famil
   emit(state, 'obra_encomendada', who ? [who.id] : [], {
     dono: familyLabel(owner), valor: houseCost(ctx, s),
     motivo: purpose === 'morar' ? 'obra_morar' : owner.lord ? 'obra_senhor' : 'obra_alugar',
-  });
+  }, s.id);
   return o;
 }
 
@@ -141,9 +141,9 @@ function finishObra(state: SimState, ctx: Ctx, o: Obra): void {
   const days = Math.max(1, Math.round((state.tick - o.started) / ctx.data.config.tempo.ticksPorDia));
   if (o.purpose === 'morar' && owner.lodging) {
     moveIn(state, ctx, owner, b);
-    emit(state, 'casa_pronta', owner.members.slice(0, 1), { dono: familyLabel(owner), dias: days, motivo: 'obra_morar' });
+    emit(state, 'casa_pronta', owner.members.slice(0, 1), { dono: familyLabel(owner), dias: days, motivo: 'obra_morar' }, s.id);
   } else {
-    emit(state, 'casa_pronta', owner.members.slice(0, 1), { dono: familyLabel(owner), dias: days, motivo: owner.lord ? 'obra_senhor' : 'obra_alugar' });
+    emit(state, 'casa_pronta', owner.members.slice(0, 1), { dono: familyLabel(owner), dias: days, motivo: owner.lord ? 'obra_senhor' : 'obra_alugar' }, s.id);
   }
 }
 

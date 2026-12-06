@@ -4,8 +4,12 @@ import { loadGameData } from './data/load';
 import { hasNeed } from './economy';
 import { onCivGone } from './mood';
 import { createSimulation, runTicks } from './sim';
+
 import { tieOf, updateSocial } from './social';
 import type { Civ } from './types';
+
+/** Um vilarejo só: os testes de mecânica não precisam do mundo inteiro (e ficam rápidos). */
+const ONE = { oneVillage: true };
 
 /** Deixa a pessoa parada num ponto, esperando (disponível para conversar). */
 function park(c: Civ, x: number, y: number): void {
@@ -19,7 +23,7 @@ describe('convívio, taverna, capela e conforto', () => {
     const cfg = structuredClone(defaultGameData().config);
     cfg.social.chanceConversa = 1;
     cfg.social.chanceDiscussao = 0;
-    const sim = createSimulation('amigos', loadGameData({ ...RAW_DATA, config: cfg }));
+    const sim = createSimulation('amigos', loadGameData({ ...RAW_DATA, config: cfg }), ONE);
     const [a, b] = sim.state.civs.filter((c) => c.traits.every((t) => t !== 'briguento' && t !== 'sociavel'));
     for (const c of sim.state.civs) park(c, 2 + (c.id % 50) * 6, 2 + Math.floor(c.id / 50) * 6);
     park(a!, 100.5, 100.5);
@@ -35,7 +39,7 @@ describe('convívio, taverna, capela e conforto', () => {
   });
 
   it('a morte de um amigo deixa luto, e o laço some', () => {
-    const sim = createSimulation('luto');
+    const sim = createSimulation('luto', undefined, ONE);
     const [a, b] = sim.state.civs;
     a!.ties.push({ id: b!.id, v: 5 });
     b!.alive = false;
@@ -45,7 +49,7 @@ describe('convívio, taverna, capela e conforto', () => {
   });
 
   it('cético não tem necessidade de fé', () => {
-    const sim = createSimulation('cetico');
+    const sim = createSimulation('cetico', undefined, ONE);
     const c = sim.state.civs.find((x) => x.traits.includes('cetico'));
     expect(c).toBeDefined();
     expect(c!.needs.fe).toBeUndefined();
@@ -53,7 +57,7 @@ describe('convívio, taverna, capela e conforto', () => {
   });
 
   it('em dois dias há missa com fiéis, noite na taverna e móveis levados para casa', () => {
-    const sim = createSimulation('vida');
+    const sim = createSimulation('vida', undefined, ONE);
     const comfort = () => sim.state.buildings.reduce((a, b) => a + (b.comfort ?? 0), 0);
     const before = comfort();
     runTicks(sim, sim.ctx.data.config.tempo.ticksPorDia * 2);

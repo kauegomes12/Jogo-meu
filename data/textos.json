@@ -74,6 +74,7 @@
     "cofre_vazio": "o cofre está baixo",
     "cofre_cheio": "o cofre está cheio",
     "gosto_senhor": "é o seu jeito de governar",
+    "lei_reino": "a lei do reino não deixa cobrar mais",
     "cofre_sem_salario": "o cofre não paga mais guardas",
     "sem_salario": "o senhor não pagou o salário",
     "obra": "há obra para tocar",
@@ -321,6 +322,26 @@
     },
     "imposto_jogador": {
       "texto": "Por sua ordem, {imposto} agora está no nível {nivel}.",
+      "importancia": 3
+    },
+    "lei_muda": {
+      "texto": "O rei {a} mudou {lei} do {reino} para {nivel}.",
+      "importancia": 3
+    },
+    "lei_jogador": {
+      "texto": "Por sua ordem, {lei} do {reino} agora é {nivel}.",
+      "importancia": 3
+    },
+    "tributo": {
+      "texto": "{a} mandou {valor} moedas de tributo ao rei {b} ({vila}).",
+      "importancia": 1
+    },
+    "tributo_atrasado": {
+      "texto": "{a} devia {devido} moedas de tributo ao rei {b}, mas o cofre de {vila} só tinha {valor}.",
+      "importancia": 2
+    },
+    "vilarejo_muda_reino": {
+      "texto": "{vila} deixou o {antigo} e agora responde ao {reino}: valem as leis do reino novo.",
       "importancia": 3
     },
     "esmola_igreja": {

@@ -1,39 +1,49 @@
 {
-  "niveis": [
-    "baixo",
-    "normal",
-    "alto"
-  ],
+  "niveis": ["baixo", "normal", "alto"],
   "impostos": {
     "feira": {
       "nome": "Taxa da feira",
       "artigo": "a",
       "descricao": "Parte de cada venda na feira que fica com o senhor.",
-      "niveis": [
-        0.02,
-        0.05,
-        0.1
-      ]
+      "niveis": [0.02, 0.05, 0.1]
     },
     "talha": {
       "nome": "Talha",
       "artigo": "a",
       "descricao": "Parte do dinheiro parado das famílias (acima do que precisam para viver), recolhida todo dia pelo senhor.",
-      "niveis": [
-        0.01,
-        0.02,
-        0.04
-      ]
+      "niveis": [0.01, 0.02, 0.04]
     },
     "dizimo": {
       "nome": "Dízimo",
       "artigo": "o",
       "descricao": "Parte de cada venda na feira que vai para a igreja; o sacerdote dá esmola com o que sobra.",
-      "niveis": [
-        0,
-        0.03,
-        0.06
-      ]
+      "niveis": [0, 0.03, 0.06]
+    }
+  },
+  "reino": {
+    "diasEntreMudancas": 10,
+    "leis": {
+      "tributo": {
+        "nome": "Tributo",
+        "artigo": "o",
+        "descricao": "Parte dos impostos de cada vilarejo (taxa da feira e talha) que o senhor manda ao rei a cada estação.",
+        "niveis": [0.1, 0.2, 0.35],
+        "nomesNiveis": ["baixo", "normal", "alto"]
+      },
+      "teto": {
+        "nome": "Teto dos impostos",
+        "artigo": "o",
+        "descricao": "O nível mais alto de taxa da feira e de talha que os senhores do reino podem cobrar (livre: cada senhor decide).",
+        "niveis": [0, 1, 2],
+        "nomesNiveis": ["baixo", "normal", "livre"]
+      },
+      "justica": {
+        "nome": "Justiça",
+        "artigo": "a",
+        "descricao": "Quantas vezes alguém pode ser pego roubando antes de ser expulso do vilarejo.",
+        "niveis": [4, 3, 2],
+        "nomesNiveis": ["branda", "normal", "dura"]
+      }
     }
   },
   "senhor": {

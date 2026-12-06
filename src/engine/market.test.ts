@@ -3,7 +3,11 @@ import { familyOf } from './family';
 import { buy, consign, lordBuysStale, lordFamily, totalMoney } from './market';
 import { taxRate } from './policy';
 import { createSimulation, runTicks } from './sim';
+
 import type { Family, Settlement, SimState } from './types';
+
+/** Um vilarejo só: os testes de mecânica não precisam do mundo inteiro (e ficam rápidos). */
+const ONE = { oneVillage: true };
 
 function lotsMatchStock(s: Settlement): boolean {
   const keys = new Set([...Object.keys(s.stock), ...Object.keys(s.lots)]);
@@ -18,7 +22,7 @@ const conserved = (st: SimState) => totalMoney(st) + st.moneyOut - st.moneyIn;
 
 describe('famílias, dinheiro e feira', () => {
   it('cada pessoa tem família e casa; o senhor mora no solar e é dono da feira', () => {
-    const { state, ctx } = createSimulation('familias');
+    const { state, ctx } = createSimulation('familias', undefined, ONE);
     const lord = lordFamily(ctx, state.settlements[0]!);
     expect(state.buildings.find((b) => b.kind === 'solar')!.id).toBe(lord.house);
     expect(state.buildings.find((b) => b.kind === 'armazem')!.owner).toBe(lord.id);
@@ -36,7 +40,7 @@ describe('famílias, dinheiro e feira', () => {
   });
 
   it('quem compra paga ao dono; o senhor fica com a taxa', () => {
-    const { state, ctx } = createSimulation('compra');
+    const { state, ctx } = createSimulation('compra', undefined, ONE);
     const s = state.settlements[0]!;
     const [seller, buyer] = state.families.filter((f) => !f.lord && f.id !== s.church) as [Family, Family];
     const lord = lordFamily(ctx, state.settlements[0]!);
@@ -61,7 +65,7 @@ describe('famílias, dinheiro e feira', () => {
   });
 
   it('o senhor compra o encalhe com desconto', () => {
-    const { state, ctx } = createSimulation('encalhe');
+    const { state, ctx } = createSimulation('encalhe', undefined, ONE);
     const s = state.settlements[0]!;
     const seller = state.families.find((f) => !f.lord)!;
     consign(state, ctx, s, seller.id, 'tabua', 5);
@@ -74,7 +78,7 @@ describe('famílias, dinheiro e feira', () => {
   });
 
   it('as moedas não se criam nem somem em três dias de vida', () => {
-    const sim = createSimulation('moedas');
+    const sim = createSimulation('moedas', undefined, ONE);
     const before = conserved(sim.state);
     runTicks(sim, sim.ctx.data.config.tempo.ticksPorDia * 3);
     expect(conserved(sim.state)).toBe(before);
@@ -85,7 +89,7 @@ describe('famílias, dinheiro e feira', () => {
   });
 
   it('inquilino que não paga o aluguel é despejado', () => {
-    const sim = createSimulation('despejo');
+    const sim = createSimulation('despejo', undefined, ONE);
     const { state, ctx } = sim;
     const fam = state.families.find((f) => !f.lord && f.members.length >= 2)!;
     const lord = lordFamily(ctx, state.settlements[0]!);

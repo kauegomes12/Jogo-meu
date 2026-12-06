@@ -14,7 +14,8 @@ import type { GameData } from './data/load';
 import { CAT_FOOD, CAT_FUEL, recomputeTargets } from './economy';
 import { emit } from './events';
 import { executeTask } from './exec';
-import { createEmptyState, foundVillage } from './init';
+import { createEmptyState, foundVillage, planWorld } from './init';
+import { foundRealm, setLaw, updateRealms } from './realm';
 import { afraidToGoOut, burnHouseFuel, rollImpulses, updateNeeds } from './needs';
 import { checkImmigration } from './population';
 import { familyOf, updateFamilies } from './family';
@@ -22,7 +23,7 @@ import { canBuyFood, canGet, lordBuysStale } from './market';
 import { updateSocial } from './social';
 import { updateCommunity } from './community';
 import { foodValue, fuelValue, get } from './stock';
-import type { Civ, Command, SimState } from './types';
+import type { Civ, Command, Realm, SimState } from './types';
 import { generateLocalMap, localMapAt, type LocalMap } from './local';
 import { generateWorld } from './world';
 
@@ -31,14 +32,34 @@ export interface Simulation {
   ctx: Ctx;
 }
 
-export function createSimulation(seed: string, data: GameData = defaultGameData()): Simulation {
+export interface SimOptions {
+  /** Só a capital do primeiro povo (mundo de um vilarejo só; usado em testes). */
+  oneVillage?: boolean;
+}
+
+export function createSimulation(seed: string, data: GameData = defaultGameData(), opts: SimOptions = {}): Simulation {
   const world = generateWorld(seed, data.mundo);
   const state = createEmptyState(seed, data);
-  const local = generateLocalMap(world, data, seed);
-  const s0 = foundVillage(state, data, local, seed, data.povos[0]!.id);
-  const ctx = createContext(state, data, world, new Map([[s0.id, local]]));
+  const plan = opts.oneVillage
+    ? [{ map: generateLocalMap(world, data, seed), key: seed, povo: data.povos[0]!.id, pop: data.config.populacao.inicial, capital: true }]
+    : planWorld(world, data, seed);
+  const maps = new Map<number, LocalMap>();
+  const placed = plan.map((p) => {
+    const s = foundVillage(state, data, p.map, p.key, p.povo, p.pop);
+    maps.set(s.id, p.map);
+    return s;
+  });
+  const ctx = createContext(state, data, world, maps);
+  // Cada povo começa com um reino: a capital e os vilarejos que fundou por perto.
+  const realms = new Map<string, Realm>();
+  plan.forEach((p, i) => {
+    if (p.capital) realms.set(p.povo, foundRealm(state, ctx, placed[i]!, `Reino de ${placed[i]!.name}`));
+  });
+  plan.forEach((p, i) => {
+    if (!p.capital) placed[i]!.realm = realms.get(p.povo)!.id;
+  });
   for (const s of state.settlements) {
-    initialPolicy(ctx, s);
+    initialPolicy(state, ctx, s);
     updateChurch(state, ctx, s);
     recomputeTargets(state, ctx, s);
   }
@@ -49,7 +70,7 @@ export function createSimulation(seed: string, data: GameData = defaultGameData(
 export function attach(state: SimState, data: GameData = defaultGameData()): Simulation {
   const world = generateWorld(state.seed, data.mundo);
   const maps = new Map<number, LocalMap>();
-  for (const s of state.settlements) maps.set(s.id, localMapAt(world, data, s.mapKey, s));
+  for (const s of state.settlements) maps.set(s.id, localMapAt(world, data, s.mapKey, s, s.planPop));
   return { state, ctx: createContext(state, data, world, maps) };
 }
 
@@ -72,6 +93,11 @@ export function applyCommand(sim: Simulation, cmd: Command): void {
     case 'setPolicy': {
       const s = state.settlements.find((x) => x.id === cmd.settlement);
       if (s) setPolicy(state, ctx, s, cmd.key, cmd.level);
+      return;
+    }
+    case 'setLaw': {
+      const r = state.realms.find((x) => x.id === cmd.realm);
+      if (r) setLaw(state, ctx, r, cmd.key, cmd.level);
       return;
     }
   }
@@ -124,7 +150,7 @@ function checkShortages(sim: Simulation): void {
       const last = s.lastShortageEvent[key];
       if (last !== undefined && state.tick - last < gap) return;
       s.lastShortageEvent[key] = state.tick;
-      emit(state, type, [], { item });
+      emit(state, type, [], { item }, s.id);
     };
     if (foodValue(s.stock, ctx.data) <= 0 && (s.targets[CAT_FOOD] ?? 0) > 0) announce(CAT_FOOD, 'falta_critica', 'comida');
     if (fuelValue(s.stock, ctx.data) <= 0 && coldNow(state.tick, ctx.data.config) > 0) announce(CAT_FUEL, 'falta_critica', 'lenha');
@@ -156,6 +182,7 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
   updateGuards(state, ctx);
   updatePrisoners(state, ctx);
   updateObras(state, ctx);
+  updateRealms(state, ctx);
   // Ao fim da tarde o senhor compra o encalhe da feira.
   if (state.tick % tpd === Math.round(cfg.tempo.horaDormir * tpd) - 30) for (const s of state.settlements) lordBuysStale(state, ctx, s);
   checkImmigration(state, ctx);

@@ -17,7 +17,7 @@ describe('mapa local do vilarejo', () => {
   for (const seed of ['1', '2', '3', '42']) {
     it(`seed ${seed}: todas as construções cabem e se alcançam a partir do armazém`, () => {
       const m = generateLocalMap(generateWorld(seed, data.mundo), data, seed);
-      expect(m.plans).toHaveLength(villageRequests(data).length);
+      expect(m.plans).toHaveLength(villageRequests(data, data.config.populacao.inicial).length);
       const store = m.plans.find((p) => p.kind === 'armazem')!;
       const dist = distanceField(m, store.spot);
       for (const p of m.plans) {
@@ -60,7 +60,7 @@ describe('mapa local do vilarejo', () => {
   it('a vila tem lugar para todo tipo de coleta', async () => {
     const { createSimulation } = await import('./sim');
     for (const seed of ['1', '2', '5']) {
-      const sim = createSimulation(seed, data);
+      const sim = createSimulation(seed, data, { oneVillage: true });
       for (const l of LOCAIS) expect(sim.state.settlements[0]!.sites[l]!.length, `${seed} ${l}`).toBeGreaterThan(0);
     }
   });

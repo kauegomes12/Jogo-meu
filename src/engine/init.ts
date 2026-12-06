@@ -1,9 +1,11 @@
 /** Estado inicial: escolhe o local do vilarejo, monta as construções e gera os civis. */
 import { computeMods } from './context';
 import type { GameData } from './data/load';
-import { LOCAIS, type TracoDef } from './data/schema';
+import { LOCAIS, type LinguaDef, type TracoDef } from './data/schema';
 import { createRng, chance, nextFloat, nextInt, pick, pickWeighted, shuffle, type RngState } from './rng';
-import { distanceField, matchesLocalTile, restSpot, standTiles, type LocalMap, type Point } from './local';
+import { distanceField, generateLocalMap, localMapAt, mapQuality, matchesLocalTile, restSpot, standTiles, type LocalMap, type Point } from './local';
+import { rankVillageSites } from './site';
+import type { World } from './world';
 import { countFolk, newFamily } from './family';
 import { firstName, languageOf, placeName, surname as surnameIn } from './names';
 import type { Building, Civ, Settlement, SimState, Stock } from './types';
@@ -61,11 +63,72 @@ function allocate(weights: Record<string, number>, n: number): string[] {
   return out;
 }
 
+/** Um vilarejo planejado na fundação do mundo: mapa de perto, povo, moradores e se é capital. */
+export interface PlannedVillage {
+  map: LocalMap;
+  key: string;
+  povo: string;
+  pop: number;
+  capital: boolean;
+}
+
+/**
+ * Como o mundo começa: cada povo funda a capital no melhor lugar livre, longe dos outros povos;
+ * depois, se a terra der, mais vilarejos perto da capital. Quantos vilarejos há depende do terreno.
+ * O primeiro vilarejo é sempre o do primeiro povo, no lugar de sempre (mesma chave do mapa = seed).
+ */
+export function planWorld(world: World, data: GameData, seed: string): PlannedVillage[] {
+  const cfg = data.mundo.reinos;
+  const rng = createRng('reinos:' + seed);
+  const ranked = rankVillageSites(world, data, 60);
+  const top = ranked[0]?.score ?? 0;
+  const cands = ranked.filter((c) => c.score >= top - cfg.margemNota);
+  const out: PlannedVillage[] = [];
+  const far = (x: number, y: number, d: number, pred: (p: PlannedVillage) => boolean = () => true) =>
+    out.every((p) => !pred(p) || (p.map.worldX - x) ** 2 + (p.map.worldY - y) ** 2 >= d * d);
+  const tryAt = (site: { x: number; y: number }, povo: string, pop: number, capital: boolean): boolean => {
+    if (!far(site.x, site.y, cfg.distanciaMinima)) return false;
+    const key = `${seed}#${out.length}`;
+    const map = localMapAt(world, data, key, site, pop);
+    if (!mapQuality(map, data).ok) return false;
+    out.push({ map, key, povo, pop, capital });
+    return true;
+  };
+  const capitals = new Map<string, PlannedVillage>();
+  data.povos.forEach((p, i) => {
+    if (i === 0) {
+      const map = generateLocalMap(world, data, seed);
+      out.push({ map, key: seed, povo: p.id, pop: data.config.populacao.inicial, capital: true });
+      capitals.set(p.id, out[0]!);
+      return;
+    }
+    for (const c of cands) {
+      if (!far(c.x, c.y, cfg.distanciaPovos, (o) => o.povo !== p.id)) continue;
+      if (tryAt(c, p.id, data.config.populacao.inicial, true)) {
+        capitals.set(p.id, out[out.length - 1]!);
+        break;
+      }
+    }
+  });
+  for (let k = 0; k < cfg.vilasExtras; k++) {
+    for (const p of data.povos) {
+      const cap = capitals.get(p.id);
+      if (!cap) continue;
+      for (const c of cands) {
+        if ((c.x - cap.map.worldX) ** 2 + (c.y - cap.map.worldY) ** 2 > cfg.raioReino ** 2) continue;
+        if (!far(c.x, c.y, cfg.distanciaPovos, (o) => o.povo !== p.id)) continue;
+        if (tryAt(c, p.id, nextInt(rng, cfg.populacaoVila[0], cfg.populacaoVila[1]), false)) break;
+      }
+    }
+  }
+  return out;
+}
+
 /** Estado vazio do mundo (sem vilarejos). */
 export function createEmptyState(seed: string, data: GameData): SimState {
   return {
     version: 8, seed, tick: Math.round(data.config.tempo.horaAcordar * data.config.tempo.ticksPorDia), rng: createRng('sim:' + seed), nextId: 1,
-    settlements: [], buildings: [], civs: [], families: [], moneyIn: 0, moneyOut: 0, events: [],
+    settlements: [], realms: [], buildings: [], civs: [], families: [], moneyIn: 0, moneyOut: 0, events: [],
     eventCount: 0, eventsByType: {}, produced: {}, obras: [], commandLog: [],
   };
 }
@@ -74,7 +137,16 @@ export function createEmptyState(seed: string, data: GameData): SimState {
  * Funda um vilarejo no mapa de perto `local` (gerado com a chave `mapKey`): construções, senhor,
  * famílias, ofícios e o estoque inicial da feira. Devolve o vilarejo novo.
  */
-export function foundVillage(state: SimState, data: GameData, local: LocalMap, mapKey: string, povo: string): Settlement {
+/** Nome de lugar na língua do povo, sem repetir o de outro vilarejo do mundo. */
+function uniquePlaceName(state: SimState, rng: RngState, lang: LinguaDef): string {
+  const used = new Set(state.settlements.map((s) => s.name));
+  let name = placeName(rng, lang);
+  for (let i = 0; i < 30 && used.has(name); i++) name = placeName(rng, lang);
+  for (let n = 2; used.has(name); n++) name = `${name.replace(/ \d+$/, '')} ${n}`;
+  return name;
+}
+
+export function foundVillage(state: SimState, data: GameData, local: LocalMap, mapKey: string, povo: string, pop: number): Settlement {
   const rng = state.rng;
   const lang = languageOf(data, povo);
   const cfg = data.config;
@@ -103,13 +175,16 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
 
   const settlement: Settlement = {
     id: sId,
-    name: placeName(rng, lang),
+    name: uniquePlaceName(state, rng, lang),
     x: local.worldX,
     y: local.worldY,
     povo,
     folk: {},
     mapKey,
     lord: 0,
+    realm: 0,
+    planPop: pop,
+    taxMark: 0,
     felled: [],
     storehouse: store.id,
     stock: {},
@@ -143,8 +218,14 @@ export function foundVillage(state: SimState, data: GameData, local: LocalMap, m
   for (const b of mine) if (b.kind === 'cadeia') b.owner = lordFam.id;
 
   // Pessoas: traços primeiro, depois ofícios que cada uma aceita.
-  const n = cfg.populacao.inicial;
-  const pool = shuffle(rng, allocate(cfg.populacao.profissoesIniciais, n));
+  // Ofícios: os da tabela, menos os de coleta sem lugar para coletar neste mapa.
+  const n = pop;
+  const weights: Record<string, number> = {};
+  for (const [prof, w] of Object.entries(cfg.populacao.profissoesIniciais)) {
+    const local = data.profissao.get(prof)?.local;
+    if (!local || (settlement.sites[local]?.length ?? 0) > 0) weights[prof] = w;
+  }
+  const pool = shuffle(rng, allocate(weights, n));
   const people: Person[] = [];
   for (let i = 0; i < n; i++) people.push(rollPerson(rng, data, usedNames, povo));
 

@@ -7,6 +7,9 @@ import { firstName, foreignShare, languageOf, placeName, surname, understanding 
 import { createRng } from './rng';
 import { createSimulation, runTicks } from './sim';
 
+/** Um vilarejo só: os testes de mecânica não precisam do mundo inteiro (e ficam rápidos). */
+const ONE = { oneVillage: true };
+
 describe('povos e línguas', () => {
   const data = defaultGameData();
 
@@ -38,7 +41,7 @@ describe('povos e línguas', () => {
   });
 
   it('quem desconfia de estrangeiros perde humor com o vilarejo cheio de gente de fora', () => {
-    const sim = createSimulation('desconfia');
+    const sim = createSimulation('desconfia', undefined, ONE);
     const c = sim.state.civs.find((x) => x.alive && !x.traits.includes('desconfiado'))!;
     const plain = computeMods(c.traits, data);
     const xeno = computeMods([...c.traits, 'desconfiado'], data);
@@ -53,7 +56,7 @@ describe('povos e línguas', () => {
   it('chegam forasteiros de outros povos, com nome na própria língua', () => {
     const cfg = structuredClone(RAW_DATA.config) as { imigracao: Record<string, number> };
     Object.assign(cfg.imigracao, { chancePorDia: 1, humorMedioMin: 0, diasComidaMin: 0, chanceOutroPovo: 1 });
-    const sim = createSimulation('mistura', loadGameData({ ...RAW_DATA, config: cfg }));
+    const sim = createSimulation('mistura', loadGameData({ ...RAW_DATA, config: cfg }), ONE);
     const s = sim.state.settlements[0]!;
     runTicks(sim, sim.ctx.data.config.tempo.ticksPorDia * 3);
     const strangers = sim.state.civs.filter((c) => c.povo !== s.povo);

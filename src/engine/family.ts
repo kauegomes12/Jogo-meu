@@ -129,7 +129,7 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
       if (free > 0) talha += transfer(fam, lord, Math.floor(free * rate));
     }
     addLedger(s, 'talha', talha);
-    if (talha > 0) emit(state, 'talha', [], { valor: talha });
+    if (talha > 0) emit(state, 'talha', [], { valor: talha }, s.id);
     // Esmola: parte do que passa da reserva do senhor volta às famílias mais pobres (quanto, depende dele).
     const lc = lordCiv(ctx, s);
     const share = Math.min(1, d.esmolaSenhor * (lc ? modsOf(ctx, lc).lord.esmola : 1));
@@ -137,7 +137,7 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
     if (budget > 0) {
       const [given, n] = giveAlms(state, ctx, s, lord, budget, d.isencaoTalhaPorPessoa / 2);
       addLedger(s, 'esmola', given);
-      if (given > 0) emit(state, 'esmola_moedas', lc ? [lc.id] : [], { valor: given, qtd: n });
+      if (given > 0) emit(state, 'esmola_moedas', lc ? [lc.id] : [], { valor: given, qtd: n }, s.id);
     }
     // A igreja também dá esmola com o dízimo que sobra.
     const church = churchFamily(ctx, s);
@@ -148,7 +148,7 @@ export function updateFamilies(state: SimState, ctx: Ctx): void {
         const [given, n] = giveAlms(state, ctx, s, church, b, d.isencaoTalhaPorPessoa / 2);
         addLedger(s, 'esmola_igreja', given);
         const priest = membersOf(ctx, church).find((c) => ctx.data.profissao.get(c.profession)?.tags.includes('fe'));
-        if (given > 0) emit(state, 'esmola_igreja', priest ? [priest.id] : [], { valor: given, qtd: n });
+        if (given > 0) emit(state, 'esmola_igreja', priest ? [priest.id] : [], { valor: given, qtd: n }, s.id);
       }
     }
   }

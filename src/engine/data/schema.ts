@@ -67,6 +67,23 @@ export const MundoSchema = z.object({
     /** Quantos dos melhores lugares do mundo a fundação experimenta no mapa de perto. */
     candidatos: z.number().int().positive(),
   }),
+  /** Como o mundo começa: cada povo funda a sua capital e, se a terra der, mais vilarejos por perto. */
+  reinos: z.object({
+    /** Lugares com nota até tanto abaixo do melhor do mundo servem para um vilarejo. */
+    margemNota: z.number().nonnegative(),
+    /** Distância mínima entre dois vilarejos, em tiles do mundo (os mapas de perto não se sobrepõem). */
+    distanciaMinima: z.number().positive(),
+    /** Distância mínima entre vilarejos de povos diferentes na fundação do mundo. */
+    distanciaPovos: z.number().positive(),
+    /** Vilarejos extras de um povo ficam até esta distância da capital. */
+    raioReino: z.number().positive(),
+    /** Quantos vilarejos além da capital cada povo pode fundar no começo. */
+    vilasExtras: z.number().int().nonnegative(),
+    /** Moradores de um vilarejo que não é capital (mínimo, máximo). */
+    populacaoVila: z.tuple([z.number().int().positive(), z.number().int().positive()]),
+    /** Raio do território de cada vilarejo, em tiles do mundo. */
+    raioTerritorio: z.number().positive(),
+  }),
   /** Mapa de perto do vilarejo (1 tile ≈ 2 m). */
   local: z.object({
     tamanho: z.number().int().min(48).max(512),
@@ -265,9 +282,24 @@ const ImpostoSchema = z.object({
 });
 
 /** Os impostos que o código sabe cobrar; os dados dão nome, texto e alíquotas. */
+const LeiSchema = z.object({
+  nome: z.string(),
+  artigo: z.enum(['a', 'o']),
+  descricao: z.string(),
+  /** Valor da lei em cada nível (fração do tributo, nível máximo de imposto, vezes até a expulsão). */
+  niveis: z.array(z.number().nonnegative()).length(3),
+  /** Como se chama cada nível desta lei (ex.: branda, normal, dura). */
+  nomesNiveis: z.array(z.string()).length(3),
+});
+
 export const PoliticasSchema = z.object({
   niveis: z.array(z.string()).length(3),
   impostos: z.object({ feira: ImpostoSchema, talha: ImpostoSchema, dizimo: ImpostoSchema }),
+  /** Leis do reino: valem em todos os vilarejos dele; o rei escolhe pela personalidade. */
+  reino: z.object({
+    diasEntreMudancas: z.number().nonnegative(),
+    leis: z.object({ tributo: LeiSchema, teto: LeiSchema, justica: LeiSchema }),
+  }),
   senhor: z.object({
     /** O senhor só mexe num imposto de novo depois de tantos dias. */
     diasEntreMudancas: z.number().nonnegative(),
@@ -285,6 +317,7 @@ export const PoliticasSchema = z.object({
 });
 export type Politicas = z.infer<typeof PoliticasSchema>;
 export type ImpostoId = keyof Politicas['impostos'];
+export type LeiId = keyof Politicas['reino']['leis'];
 
 // ---------- Configuração de simulação e balanceamento ----------
 
@@ -338,8 +371,6 @@ export const ConfigSchema = z.object({
     subornoMin: z.number().int().nonnegative(),
     subornoMax: z.number().int().nonnegative(),
     diasPrisao: z.number().positive(),
-    /** Na enésima vez em que é pego, o ladrão é expulso do vilarejo. */
-    vezesExpulsao: z.number().int().positive(),
     /** Horas (fração do dia) em que os presos recebem comida e água. */
     horasRefeicaoPresos: z.array(z.number().min(0).max(1)),
   }),

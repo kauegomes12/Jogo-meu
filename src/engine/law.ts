@@ -11,6 +11,7 @@ import { departCiv, familyOf } from './family';
 import { consign, foodByValue, lordFamily, lordGives, transfer } from './market';
 import { remember } from './mood';
 import { addLedger } from './policy';
+import { lawValue } from './realm';
 import { chance } from './rng';
 import { add, take } from './stock';
 import type { Building, Civ, Family, Settlement, SimState } from './types';
@@ -157,7 +158,7 @@ export function tryCatch(state: SimState, ctx: Ctx, thief: Civ, loot: Loot): boo
   else consign(state, ctx, s, s.lord, loot.item, back);
   thief.crimes = (thief.crimes ?? 0) + 1;
   remember(state, ctx, thief, 'pego_roubando');
-  if (thief.crimes >= lei.vezesExpulsao) {
+  if (thief.crimes >= lawValue(ctx, state, s, 'justica')) {
     emit(state, 'expulso', [thief.id, guard.id], { vezes: thief.crimes });
     departCiv(state, ctx, thief);
     return true;

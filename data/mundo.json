@@ -21,6 +21,18 @@
     "sitiosPorLocal": 40,
     "candidatos": 8
   },
+  "reinos": {
+    "margemNota": 4,
+    "distanciaMinima": 90,
+    "distanciaPovos": 170,
+    "raioReino": 150,
+    "vilasExtras": 1,
+    "populacaoVila": [
+      45,
+      70
+    ],
+    "raioTerritorio": 48
+  },
   "local": {
     "tamanho": 128,
     "escala": 0.6,

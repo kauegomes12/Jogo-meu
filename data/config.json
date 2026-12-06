@@ -73,7 +73,6 @@
     "subornoMin": 30,
     "subornoMax": 120,
     "diasPrisao": 3,
-    "vezesExpulsao": 3,
     "horasRefeicaoPresos": [
       0.3,
       0.55,

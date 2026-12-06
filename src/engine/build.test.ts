@@ -6,7 +6,11 @@ import { mapOf } from './context';
 import { Chao, idx } from './local';
 import { consign, lordFamily, totalMoney } from './market';
 import { attach, createSimulation, hashState, runTicks, step, type Simulation } from './sim';
+
 import type { Building } from './types';
+
+/** Um vilarejo só: os testes de mecânica não precisam do mundo inteiro (e ficam rápidos). */
+const ONE = { oneVillage: true };
 
 /** Põe material de sobra na feira (do senhor) e garante pedreiros. */
 function supply(sim: Simulation): void {
@@ -33,7 +37,7 @@ const money = (sim: Simulation) => totalMoney(sim.state) + sim.state.moneyOut - 
 
 describe('obras: casas novas em lotes vazios', () => {
   it('o mapa reserva lotes livres, fora das construções e das lavouras', () => {
-    const { ctx, state } = createSimulation('lotes');
+    const { ctx, state } = createSimulation('lotes', undefined, ONE);
     expect(mapOf(ctx, state.settlements[0]!.id).lots.length).toBe(ctx.data.mundo.local.lotes);
     expect(freeLots(state, ctx, state.settlements[0]!).length).toBe(mapOf(ctx, state.settlements[0]!.id).lots.length);
     for (const lot of mapOf(ctx, state.settlements[0]!.id).lots) {
@@ -46,7 +50,7 @@ describe('obras: casas novas em lotes vazios', () => {
   });
 
   it('o senhor encomenda, os pedreiros erguem, e a casa entra no mapa sem criar moedas', () => {
-    const sim = createSimulation('obra');
+    const sim = createSimulation('obra', undefined, ONE);
     const { state, ctx } = sim;
     supply(sim);
     const m0 = money(sim);
@@ -70,7 +74,7 @@ describe('obras: casas novas em lotes vazios', () => {
   });
 
   it('um estado com casas novas recarrega igual (mesmas plantas, mesmo futuro)', () => {
-    const sim = createSimulation('recarrega');
+    const sim = createSimulation('recarrega', undefined, ONE);
     supply(sim);
     startObra(sim.state, sim.ctx, sim.state.settlements[0]!, lordFamily(sim.ctx, sim.state.settlements[0]!), 'vender');
     expect(runUntil(sim, 'casa_pronta', 20)).toBe(true);
@@ -93,7 +97,7 @@ describe('obras: casas novas em lotes vazios', () => {
     cfg.imigracao.humorMedioMin = 0;
     cfg.imigracao.diasComidaMin = 0;
     cfg.construcao.chanceForasteiroRico = 1;
-    const sim = createSimulation('hospede', loadGameData({ ...RAW_DATA, config: cfg }));
+    const sim = createSimulation('hospede', loadGameData({ ...RAW_DATA, config: cfg }), ONE);
     const { state, ctx } = sim;
     // Nenhuma casa vazia: quem chegar precisa construir.
     const empty = state.buildings.filter((b) => b.kind === 'casa' && b.residents.length === 0);

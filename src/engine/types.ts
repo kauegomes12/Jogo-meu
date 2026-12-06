@@ -193,6 +193,12 @@ export interface Settlement {
   mapKey: string;
   /** Família do senhor da vila. */
   lord: number;
+  /** Reino a que o vilarejo (e o seu senhor) responde. */
+  realm: number;
+  /** Moradores para que o mapa de perto foi planejado na fundação (refaz o mesmo mapa ao carregar). */
+  planPop: number;
+  /** Impostos (feira + talha) já contados para o último tributo ao rei. */
+  taxMark: number;
   /** Árvores derrubadas no mapa de perto: tile e tick em que rebrotam (ordem de derrubada). */
   felled: { i: number; until: number }[];
   storehouse: number;
@@ -252,6 +258,28 @@ export interface Obra {
   started: number;
 }
 
+/** Um reino: o rei (o senhor da capital), as leis que valem em todos os seus vilarejos e as contas. */
+export interface Realm {
+  id: number;
+  name: string;
+  povo: string;
+  /** Vilarejo da capital (o senhor de lá é o rei). */
+  capital: number;
+  /** Nível de cada lei (0, 1, 2). */
+  laws: Laws;
+  /** Leis que o jogador fixou (o rei não mexe nelas). */
+  lawsByPlayer: Record<string, boolean>;
+  lawsChanged: number;
+  /** Moedas recebidas de tributo, somadas desde a fundação. */
+  ledger: Record<string, number>;
+}
+
+export interface Laws {
+  tributo: number;
+  teto: number;
+  justica: number;
+}
+
 export interface Policy {
   feira: number;
   talha: number;
@@ -264,12 +292,16 @@ export interface SimEvent {
   type: string;
   actors: number[];
   data: Record<string, string | number>;
+  /** Vilarejo onde aconteceu (quando não dá para saber pelos atores). */
+  s?: number;
 }
 
 export type Command =
   | { type: 'setProfession'; civ: number; profession: string }
   /** O jogador fixa um imposto num nível (ou devolve a decisão ao senhor com `level` null). */
-  | { type: 'setPolicy'; settlement: number; key: 'feira' | 'talha' | 'dizimo'; level: number | null };
+  | { type: 'setPolicy'; settlement: number; key: 'feira' | 'talha' | 'dizimo'; level: number | null }
+  /** O jogador fixa uma lei do reino (ou devolve a decisão ao rei com `level` null). */
+  | { type: 'setLaw'; realm: number; key: 'tributo' | 'teto' | 'justica'; level: number | null };
 
 export interface CommandRecord {
   tick: number;
@@ -283,6 +315,7 @@ export interface SimState {
   rng: RngState;
   nextId: number;
   settlements: Settlement[];
+  realms: Realm[];
   buildings: Building[];
   civs: Civ[];
   families: Family[];

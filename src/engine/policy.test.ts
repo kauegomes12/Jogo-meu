@@ -4,15 +4,18 @@ import { buy, consign, lordFamily, totalMoney } from './market';
 import { churchFamily, initialPolicy, lordCiv, taxRate } from './policy';
 import { applyCommand, createSimulation, runTicks } from './sim';
 
+/** Um vilarejo só: os testes de mecânica não precisam do mundo inteiro (e ficam rápidos). */
+const ONE = { oneVillage: true };
+
 describe('o senhor e os impostos', () => {
   it('a personalidade do senhor decide os impostos: ganancioso cobra mais, generoso cobra menos', () => {
-    const { state, ctx } = createSimulation('senhorio');
+    const { state, ctx } = createSimulation('senhorio', undefined, ONE);
     const s = state.settlements[0]!;
     const lord = lordCiv(ctx, state.settlements[0]!)!;
     const setTraits = (t: string[]) => {
       lord.traits = t;
       ctx.mods.set(lord.id, computeMods(t, ctx.data));
-      initialPolicy(ctx, s);
+      initialPolicy(state, ctx, s);
     };
     setTraits(['ganancioso']);
     expect(s.policy.feira).toBe(2);
@@ -26,7 +29,7 @@ describe('o senhor e os impostos', () => {
   });
 
   it('o jogador fixa um imposto e o senhor não mexe mais nele', () => {
-    const sim = createSimulation('ordem');
+    const sim = createSimulation('ordem', undefined, ONE);
     const s = sim.state.settlements[0]!;
     applyCommand(sim, { type: 'setPolicy', settlement: s.id, key: 'talha', level: 0 });
     expect(s.policy.talha).toBe(0);
@@ -43,7 +46,7 @@ describe('o senhor e os impostos', () => {
   });
 
   it('o dízimo de cada venda vai para a família do sacerdote, sem criar moedas', () => {
-    const { state, ctx } = createSimulation('dizimo');
+    const { state, ctx } = createSimulation('dizimo', undefined, ONE);
     const s = state.settlements[0]!;
     const church = churchFamily(ctx, s)!;
     expect(church).toBeDefined();

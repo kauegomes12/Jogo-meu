@@ -77,7 +77,7 @@ export function checkImmigration(state: SimState, ctx: Ctx): void {
       const last = s.lastShortageEvent.casas;
       if (last === undefined || state.tick - last >= tpd * 5) {
         s.lastShortageEvent.casas = state.tick;
-        emit(state, 'faltam_casas', []);
+        emit(state, 'faltam_casas', [], {}, s.id);
       }
       const tavern = buildingOfKind(state, s.id, 'taverna');
       const busy = state.obras.filter((o) => o.settlement === s.id).length >= cc.maxObras;

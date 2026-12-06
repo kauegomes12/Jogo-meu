@@ -76,8 +76,8 @@ const SIZES: Record<PlanKind, [number, number]> = { armazem: [8, 6], oficina: [6
 export const idx = (m: LocalMap, x: number, y: number) => y * m.size + x;
 export const inMap = (m: LocalMap, x: number, y: number) => x >= 0 && y >= 0 && x < m.size && y < m.size;
 
-/** Lista de construções que a vila inicial precisa (depende só dos dados). */
-export function villageRequests(data: GameData): PlanRequest[] {
+/** Lista de construções que uma vila nova de `pop` moradores precisa (depende só dos dados). */
+export function villageRequests(data: GameData, pop: number): PlanRequest[] {
   // O ofício da fé (sacerdote) trabalha na capela, não numa oficina.
   const priest = data.profissoes.find((p) => p.tags.includes('fe'));
   const out: PlanRequest[] = [{ kind: 'armazem' }, { kind: 'taverna' }, priest ? { kind: 'capela', profession: priest.id } : { kind: 'capela' }];
@@ -85,7 +85,7 @@ export function villageRequests(data: GameData): PlanRequest[] {
   out.push({ kind: 'solar' }, { kind: 'cadeia' });
   for (const p of data.profissoes) if (!p.local && p !== priest && !p.tags.includes('cargo')) out.push({ kind: 'oficina', profession: p.id });
   const [minH, maxH] = data.config.populacao.moradoresPorCasa;
-  const houses = Math.ceil(data.config.populacao.inicial / ((minH + maxH) / 2)) + data.mundo.local.casasSobrando;
+  const houses = Math.ceil(pop / ((minH + maxH) / 2)) + data.mundo.local.casasSobrando;
   for (let i = 0; i < houses; i++) out.push({ kind: 'casa' });
   return out;
 }
@@ -94,30 +94,35 @@ export function villageRequests(data: GameData): PlanRequest[] {
  * Mapa de perto do vilarejo. Quem funda uma vila escolhe terra que dê comida: dos melhores lugares
  * do mapa do mundo, fica o primeiro cujo mapa de perto comporta as lavouras e o pasto.
  */
-export function generateLocalMap(world: World, data: GameData, key: string): LocalMap {
-  const cfg = data.mundo.local;
-  const plots = cfg.canteiros * 24;
+export function generateLocalMap(world: World, data: GameData, key: string, pop = data.config.populacao.inicial): LocalMap {
   let best: { map: LocalMap; q: number } | undefined;
   for (const site of rankVillageSites(world, data, data.mundo.vilarejo.candidatos)) {
-    const map = localMapAt(world, data, key, site);
-    let fields = 0;
-    let pasture = 0;
-    for (let i = 0; i < map.ground.length; i++) {
-      if (map.ground[i] === Chao.Lavoura) fields++;
-      else if (map.ground[i] === Chao.Grama && map.obj[i] === Obj.Nada) pasture++;
-    }
-    if (fields >= plots * 0.75 && pasture >= cfg.pastoMinimo) return map;
-    const q = fields + Math.min(pasture, cfg.pastoMinimo);
-    if (!best || q > best.q) best = { map, q };
+    const map = localMapAt(world, data, key, site, pop);
+    const q = mapQuality(map, data);
+    if (q.ok) return map;
+    if (!best || q.q > best.q) best = { map, q: q.q };
   }
   return best!.map;
+}
+
+/** O mapa de perto comporta as lavouras e o pasto de que a vila precisa? (e uma nota para comparar) */
+export function mapQuality(map: LocalMap, data: GameData): { ok: boolean; q: number } {
+  const cfg = data.mundo.local;
+  const plots = cfg.canteiros * 24;
+  let fields = 0;
+  let pasture = 0;
+  for (let i = 0; i < map.ground.length; i++) {
+    if (map.ground[i] === Chao.Lavoura) fields++;
+    else if (map.ground[i] === Chao.Grama && map.obj[i] === Obj.Nada) pasture++;
+  }
+  return { ok: fields >= plots * 0.75 && pasture >= cfg.pastoMinimo, q: fields + Math.min(pasture, cfg.pastoMinimo) };
 }
 
 /**
  * Mapa de perto num ponto do mundo. `key` muda o sorteio (vilarejos diferentes, mapas diferentes);
  * a mesma chave no mesmo ponto refaz o mesmo mapa (é assim que um estado carregado recupera os mapas).
  */
-export function localMapAt(world: World, data: GameData, key: string, site: { x: number; y: number }): LocalMap {
+export function localMapAt(world: World, data: GameData, key: string, site: { x: number; y: number }, pop: number): LocalMap {
   const seed = key;
   const cfg = data.mundo.local;
   const L = cfg.tamanho;
@@ -167,7 +172,7 @@ export function localMapAt(world: World, data: GameData, key: string, site: { x:
     size: L, ground, obj, cost: new Uint8Array(L * L), plans: [], lots: [], wells: [], exit: { x: L >> 1, y: L >> 1 },
     center: { x: L >> 1, y: L >> 1 }, worldX: site.x, worldY: site.y,
   };
-  layoutVillage(map, data, rng);
+  layoutVillage(map, data, rng, pop);
   computeCost(map);
   map.exit = findExit(map);
   return map;
@@ -217,7 +222,7 @@ function roadDistance(m: LocalMap, occupied: Uint8Array): Int32Array {
 
 const DIRS4: readonly [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
-function layoutVillage(m: LocalMap, data: GameData, rng: RngState): void {
+function layoutVillage(m: LocalMap, data: GameData, rng: RngState, pop: number): void {
   const cfg = data.mundo.local;
   const L = m.size;
   const c = m.center;
@@ -257,7 +262,7 @@ function layoutVillage(m: LocalMap, data: GameData, rng: RngState): void {
   cands.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
 
   let dist = roadDistance(m, occupied);
-  for (const req of villageRequests(data)) {
+  for (const req of villageRequests(data, pop)) {
     const [w, h] = SIZES[req.kind];
     let placed = false;
     // 1ª tentativa: perto do centro e de frente para a rua; depois, cada vez mais longe.

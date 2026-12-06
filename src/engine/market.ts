@@ -236,7 +236,7 @@ export function lordBuysStale(state: SimState, ctx: Ctx, s: Settlement): void {
       cleanLots(s, item);
     }
   }
-  if (qty > 0) emit(state, 'encalhe', [], { qtd: qty, valor: paid });
+  if (qty > 0) emit(state, 'encalhe', [], { qtd: qty, valor: paid }, s.id);
 }
 
 /** Passa para o senhor tudo o que uma família tinha à venda (família que acabou). */

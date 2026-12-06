@@ -7,8 +7,10 @@ export function emit(
   type: string,
   actors: number[],
   data: Record<string, string | number> = {},
+  settlement?: number,
 ): SimEvent {
   const ev: SimEvent = { id: state.eventCount, tick: state.tick, type, actors, data };
+  if (settlement !== undefined) ev.s = settlement;
   state.eventCount++;
   state.eventsByType[type] = (state.eventsByType[type] ?? 0) + 1;
   state.events.push(ev);

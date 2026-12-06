@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createSimulation, runTicks } from './sim';
 
+/** Um vilarejo só: os testes de mecânica não precisam do mundo inteiro (e ficam rápidos). */
+const ONE = { oneVillage: true };
+
 describe('troca de ofício pelo ganho', () => {
   it('gente parada muda para ofícios com falta, sem largar a paixão nem trocar de novo antes de uma estação', () => {
-    const sim = createSimulation('oficios');
+    const sim = createSimulation('oficios', undefined, ONE);
     const { state, ctx } = sim;
     const tpd = ctx.data.config.tempo.ticksPorDia;
     const before = new Map(state.civs.map((c) => [c.id, { prof: c.profession, passion: c.passion }]));

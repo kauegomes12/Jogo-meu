@@ -7,6 +7,7 @@ import { modsOf, type Ctx } from './context';
 import type { ImpostoId } from './data/schema';
 import { emit } from './events';
 import { lordFamily, transfer } from './market';
+import { lawValue } from './realm';
 import type { Civ, Family, Settlement, SimState } from './types';
 
 export const TAXES: readonly ImpostoId[] = ['feira', 'talha', 'dizimo'];
@@ -31,8 +32,11 @@ export function lordCiv(ctx: Ctx, s: Settlement): Civ | undefined {
   return undefined;
 }
 
-/** O nível que o senhor prefere para um imposto: normal, mudado pela personalidade e pelo cofre. */
-function preferredLevel(ctx: Ctx, key: ImpostoId, lord: Civ | undefined, money: number): number {
+/**
+ * O nível que o senhor prefere para um imposto: normal, mudado pela personalidade e pelo cofre,
+ * sem passar do teto que o reino permite (`cap`; o dízimo é da igreja e não tem teto).
+ */
+function preferredLevel(ctx: Ctx, key: ImpostoId, lord: Civ | undefined, money: number, cap = 2): number {
   const p = ctx.data.politicas.senhor;
   const reserve = ctx.data.config.dinheiro.reservaSenhor;
   const m = lord ? modsOf(ctx, lord).lord : { imposto: 0, dizimo: 0, esmola: 1 };
@@ -40,26 +44,30 @@ function preferredLevel(ctx: Ctx, key: ImpostoId, lord: Civ | undefined, money: 
   if (key !== 'dizimo') {
     if (money < reserve * p.cofreBaixo) level++;
     else if (money > reserve * p.cofreAlto) level--;
+    level = Math.min(level, cap);
   }
   return Math.max(0, Math.min(2, level));
 }
 
 /** Os níveis com que o vilarejo começa (sem olhar o cofre). */
-export function initialPolicy(ctx: Ctx, s: Settlement): void {
+export function initialPolicy(state: SimState, ctx: Ctx, s: Settlement): void {
   const lord = lordCiv(ctx, s);
   const reserve = ctx.data.config.dinheiro.reservaSenhor;
-  for (const k of TAXES) s.policy[k] = preferredLevel(ctx, k, lord, reserve);
+  const cap = lawValue(ctx, state, s, 'teto');
+  for (const k of TAXES) s.policy[k] = preferredLevel(ctx, k, lord, reserve, cap);
 }
 
 /** Uma vez por dia: o senhor ajusta um imposto (um passo de cada vez, sem mexer no que o jogador fixou). */
 export function updateLordPolicy(state: SimState, ctx: Ctx, s: Settlement): void {
+  enforceCap(state, ctx, s);
   const tpd = ctx.data.config.tempo.ticksPorDia;
   if (state.tick - s.policyChanged < ctx.data.politicas.senhor.diasEntreMudancas * tpd) return;
   const lord = lordCiv(ctx, s);
   const money = lordFamily(ctx, s).money;
+  const cap = lawValue(ctx, state, s, 'teto');
   for (const k of TAXES) {
     if (s.policyByPlayer[k]) continue;
-    const want = preferredLevel(ctx, k, lord, money);
+    const want = preferredLevel(ctx, k, lord, money, cap);
     if (want === s.policy[k]) continue;
     const step = want > s.policy[k] ? 1 : -1;
     s.policy[k] += step;
@@ -69,8 +77,24 @@ export function updateLordPolicy(state: SimState, ctx: Ctx, s: Settlement): void
       nivel: ctx.data.politicas.niveis[s.policy[k]]!,
       motivo: money < ctx.data.config.dinheiro.reservaSenhor * ctx.data.politicas.senhor.cofreBaixo ? 'cofre_vazio'
         : money > ctx.data.config.dinheiro.reservaSenhor * ctx.data.politicas.senhor.cofreAlto ? 'cofre_cheio' : 'gosto_senhor',
-    });
+    }, s.id);
     return;
+  }
+}
+
+/**
+ * A lei do reino vale na hora: imposto acima do teto (do senhor ou fixado pelo jogador) desce
+ * para o teto (ex.: o rei baixou o teto, ou o vilarejo passou a um reino mais brando).
+ */
+function enforceCap(state: SimState, ctx: Ctx, s: Settlement): void {
+  const cap = lawValue(ctx, state, s, 'teto');
+  for (const k of TAXES) {
+    if (k === 'dizimo' || s.policy[k] <= cap) continue;
+    s.policy[k] = cap;
+    const lord = lordCiv(ctx, s);
+    emit(state, 'imposto_desce', lord ? [lord.id] : [], {
+      imposto: taxLabel(ctx, k), nivel: ctx.data.politicas.niveis[cap]!, motivo: 'lei_reino',
+    }, s.id);
   }
 }
 
@@ -81,13 +105,14 @@ export function setPolicy(state: SimState, ctx: Ctx, s: Settlement, key: Imposto
     delete s.policyByPlayer[key];
     return;
   }
-  const lv = Math.max(0, Math.min(2, Math.round(level)));
+  const cap = key === 'dizimo' ? 2 : lawValue(ctx, state, s, 'teto');
+  const lv = Math.max(0, Math.min(cap, Math.round(level)));
   s.policyByPlayer[key] = true;
   if (s.policy[key] === lv) return;
   s.policy[key] = lv;
   emit(state, 'imposto_jogador', [], {
     imposto: taxLabel(ctx, key), nivel: ctx.data.politicas.niveis[lv]!,
-  });
+  }, s.id);
 }
 
 /** Família do sacerdote vivo do vilarejo (recebe o dízimo). */

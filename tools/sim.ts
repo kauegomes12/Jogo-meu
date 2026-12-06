@@ -2,10 +2,13 @@
  * Simulação headless: roda o motor sem interface e imprime o log e um resumo.
  *   npm run sim -- --seed 42 --minutos 10
  *   npm run sim -- --seeds 1-10 --minutos 10 --resumo
+ *   --uma-vila: só a capital do primeiro povo (compara com o balanceamento de antes dos reinos)
  */
 import { defaultGameData } from '../src/engine/data/bundle';
 import { CAT_FOOD, CAT_FUEL, economyReport } from '../src/engine/economy';
+import { LAWS, kingOf, realmOf } from '../src/engine/realm';
 import { createSimulation, step, type Simulation } from '../src/engine/sim';
+import type { Settlement } from '../src/engine/types';
 import { foodValue, fuelValue } from '../src/engine/stock';
 import { eventImportance, formatEvent, formatTime, itemName } from '../src/text/format';
 
@@ -29,32 +32,53 @@ const seeds = seedsArg
     })()
   : [arg('seed', '42')!];
 
-function summarize(sim: Simulation): string {
+const oneVillage = arg('uma-vila') !== undefined;
+
+function villageLines(sim: Simulation, s: Settlement): string[] {
   const { state, ctx } = sim;
-  const s = state.settlements[0]!;
-  const alive = state.civs.filter((c) => c.alive).length;
-  const deaths = state.civs.filter((c) => !c.alive);
+  const people = state.civs.filter((c) => c.settlement === s.id);
+  const alive = people.filter((c) => c.alive).length;
+  const deaths = people.filter((c) => !c.alive);
   const lines: string[] = [];
-  lines.push(`Vilarejo ${s.name} @ (${s.x},${s.y}) — ${formatTime(data, state.tick)}`);
-  lines.push(`Vivos: ${alive}/${state.civs.length}  Mortes: ${deaths.map((d) => `${d.name} (${d.departed !== undefined ? 'foi embora' : d.death?.cause})`).join(', ') || 'nenhuma'}`);
+  const realm = realmOf(state, s);
+  const role = realm.capital === s.id ? `capital do ${realm.name}` : `vassalo do ${realm.name}`;
+  const folk = Object.entries(s.folk).map(([p, n]) => `${p} ${n}`).join(', ');
+  lines.push(`Vilarejo ${s.name} @ (${s.x},${s.y}) — ${data.povo.get(s.povo)!.nome}, ${role}; moradores: ${folk}`);
+  lines.push(`Vivos: ${alive}/${people.length}  Mortes: ${deaths.map((d) => `${d.name} (${d.departed !== undefined ? 'foi embora' : d.death?.cause})`).join(', ') || 'nenhuma'}`);
   lines.push(`Comida: ${foodValue(s.stock, data).toFixed(0)}/${s.targets[CAT_FOOD]} nutrição   Combustível: ${fuelValue(s.stock, data).toFixed(0)}/${s.targets[CAT_FUEL]}`);
-  const fams = state.families.filter((f) => !f.gone && !f.lord);
-  const lord = state.families.find((f) => f.lord)!;
+  const mine = state.families.filter((f) => f.settlement === s.id);
+  const fams = mine.filter((f) => !f.gone && !f.lord);
+  const lord = mine.find((f) => f.lord)!;
   const money = fams.map((f) => f.money).sort((a, b) => a - b);
-  const total = state.families.reduce((a, f) => a + f.money, 0);
+  const total = mine.reduce((a, f) => a + f.money, 0);
   const broke = fams.filter((f) => f.money < 20).length;
-  lines.push(`Dinheiro: total ${total} (entrou ${state.moneyIn}, saiu ${state.moneyOut})  senhor ${lord.money}  famílias ${fams.length}: mín ${money[0] ?? 0} meio ${money[money.length >> 1] ?? 0} máx ${money[money.length - 1] ?? 0}, quase sem nada ${broke}  aluguel ${fams.filter((f) => f.rent).length}`);
+  lines.push(`Dinheiro: total ${total}  senhor ${lord.money}  famílias ${fams.length}: mín ${money[0] ?? 0} meio ${money[money.length >> 1] ?? 0} máx ${money[money.length - 1] ?? 0}, quase sem nada ${broke}  aluguel ${fams.filter((f) => f.rent).length}`);
+  const lvl = (k: 'feira' | 'talha' | 'dizimo') => data.politicas.niveis[s.policy[k]];
+  const houses = state.buildings.filter((b) => b.settlement === s.id);
+  lines.push(`Lei: impostos feira ${lvl('feira')} talha ${lvl('talha')} dízimo ${lvl('dizimo')}  tributo pago ${s.ledger.tributo ?? 0}  guardas ${people.filter((c) => c.alive && c.profession === 'guarda').length}  casas novas ${houses.filter((b) => b.lot !== undefined).length} vazias ${houses.filter((b) => b.kind === 'casa' && b.residents.length === 0).length}`);
   const price = (k: string) => (s.prices[k] ?? 0).toFixed(1);
-  const s0 = state.settlements[0]!;
-  const ev = (t: string) => state.eventsByType[t] ?? 0;
-  const lvl = (k: 'feira' | 'talha' | 'dizimo') => sim.ctx.data.politicas.niveis[s0.policy[k]];
-  lines.push(`Lei: impostos feira ${lvl('feira')} talha ${lvl('talha')} dízimo ${lvl('dizimo')}  guardas ${state.civs.filter((c) => c.alive && c.profession === 'guarda').length}  roubos ${ev('roubo') + ev('furto_armazem') + ev('crise_furto')} presos ${ev('preso')} subornos ${ev('suborno')} expulsos ${ev('expulso')}  trocas de ofício ${ev('troca_oficio')}`);
-  lines.push(`Obras: casas novas ${state.buildings.filter((b) => b.lot !== undefined).length} em andamento ${state.obras.length} encomendas ${ev('obra_encomendada')} hospedados ${ev('forasteiro_hospedado')} faltam_casas ${ev('faltam_casas')}  casas vazias ${state.buildings.filter((b) => b.kind === 'casa' && b.residents.length === 0).length}`);
   lines.push(`Preços: pão ${price('pao')} carne ${price('carne')} trigo ${price('trigo')} tora ${price('tora')} sabão ${price('sabao')} roupa ${price('roupa')} machado ${price('machado')}`);
-  const byType = Object.entries(state.eventsByType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' ');
-  lines.push(`Eventos: ${byType}`);
   const rows = economyReport(state, ctx, s).filter((r) => r.status !== 'ok');
   if (rows.length) lines.push('Faltas: ' + rows.map((r) => `${itemName(data, r.item)} ${r.stock}/${r.target} [${r.status}]`).join('; '));
+  return lines;
+}
+
+function summarize(sim: Simulation): string {
+  const { state } = sim;
+  const lines: string[] = [];
+  const alive = state.civs.filter((c) => c.alive).length;
+  const total = state.families.reduce((a, f) => a + f.money, 0);
+  lines.push(`Mundo — ${formatTime(data, state.tick)}: ${state.settlements.length} vilarejos, ${state.realms.length} reinos, vivos ${alive}/${state.civs.length}, dinheiro ${total} (entrou ${state.moneyIn}, saiu ${state.moneyOut})`);
+  for (const r of state.realms) {
+    const laws = LAWS.map((k) => `${data.politicas.reino.leis[k].nome.toLowerCase()} ${data.politicas.reino.leis[k].nomesNiveis[r.laws[k]]}`).join(', ');
+    const king = kingOf(sim.ctx, r);
+    lines.push(`${r.name} (${data.povo.get(r.povo)!.nome}): rei ${king?.name ?? '—'}; ${laws}; tributo recebido ${r.ledger.tributo ?? 0}`);
+  }
+  const ev = (t: string) => state.eventsByType[t] ?? 0;
+  lines.push(`Lei (todos): roubos ${ev('roubo') + ev('furto_armazem') + ev('crise_furto')} presos ${ev('preso')} subornos ${ev('suborno')} expulsos ${ev('expulso')}  trocas de ofício ${ev('troca_oficio')}  obras ${ev('obra_encomendada')} faltam_casas ${ev('faltam_casas')}`);
+  for (const s of state.settlements) lines.push('', ...villageLines(sim, s));
+  const byType = Object.entries(state.eventsByType).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' ');
+  lines.push('', `Eventos: ${byType}`);
   const prod = Object.entries(state.produced).map(([k, v]) => `${k}:${v}`).join(' ');
   lines.push(`Produzido: ${prod}`);
   return lines.join('\n');
@@ -62,7 +86,7 @@ function summarize(sim: Simulation): string {
 
 for (const seed of seeds) {
   const t0 = performance.now();
-  const sim = createSimulation(seed, data);
+  const sim = createSimulation(seed, data, { oneVillage });
   const name = (id: number) => sim.ctx.civById.get(id)?.name ?? '?';
   let printed = 0;
   for (let i = 0; i < ticks; i++) {

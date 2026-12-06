@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { applyTreatment, infect } from './health';
 import { moodTarget, remember } from './mood';
 import { createSimulation, runTicks, step } from './sim';
+
 import { modsOf } from './context';
+
+/** Um vilarejo só: os testes de mecânica não precisam do mundo inteiro (e ficam rápidos). */
+const ONE = { oneVillage: true };
 
 describe('humor, crises e doenças', () => {
   it('lembranças se somam até o limite e somem no prazo', () => {
-    const sim = createSimulation('lembra');
+    const sim = createSimulation('lembra', undefined, ONE);
     const c = sim.state.civs[0]!;
     const base = moodTarget(sim.ctx.data, modsOf(sim.ctx, c), c);
     for (let i = 0; i < 5; i++) remember(sim.state, sim.ctx, c, 'foi_roubado');
@@ -18,7 +22,7 @@ describe('humor, crises e doenças', () => {
   });
 
   it('humor muito baixo leva a uma crise, que vira evento com o motivo', () => {
-    const sim = createSimulation('crise');
+    const sim = createSimulation('crise', undefined, ONE);
     const c = sim.state.civs.find((x) => x.traits.includes('preguicoso')) ?? sim.state.civs[0]!;
     const tpd = sim.ctx.data.config.tempo.ticksPorDia;
     for (let d = 0; d < 6 && !c.crisis; d++) {
@@ -36,7 +40,7 @@ describe('humor, crises e doenças', () => {
   });
 
   it('remédio para o dano da doença e encurta o tempo', () => {
-    const sim = createSimulation('doenca');
+    const sim = createSimulation('doenca', undefined, ONE);
     const c = sim.state.civs[0]!;
     infect(sim.state, sim.ctx, c, sim.ctx.data.doenca.get('disenteria')!);
     const left = c.disease!.until - sim.state.tick;
@@ -46,7 +50,7 @@ describe('humor, crises e doenças', () => {
   });
 
   it('quem vai embora libera a cama e deixa saudade em casa', () => {
-    const sim = createSimulation('embora');
+    const sim = createSimulation('embora', undefined, ONE);
     const c = sim.state.civs.find((x) => sim.ctx.buildingById.get(x.home)!.residents.length > 1)!;
     const home = sim.ctx.buildingById.get(c.home)!;
     c.crisis = { id: 'ir_embora', until: sim.state.tick + 10000, started: false, reason: 'teste' };
@@ -60,7 +64,7 @@ describe('humor, crises e doenças', () => {
   });
 
   it('forasteiros chegam quando o vilarejo vai bem', () => {
-    const sim = createSimulation('forasteiro');
+    const sim = createSimulation('forasteiro', undefined, ONE);
     const n = sim.state.civs.length;
     const tpd = sim.ctx.data.config.tempo.ticksPorDia;
     for (let d = 0; d < 20 && sim.state.civs.length === n; d++) {

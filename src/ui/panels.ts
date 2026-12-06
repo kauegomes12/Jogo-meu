@@ -101,7 +101,9 @@ export function personBody(data: GameData, state: SimState, c: Civ): string {
     flags.push(`<div class="flag good">Guarda do senhor: ${data.config.lei.salarioGuarda} moedas por dia${was ? ` (era ${esc(was)})` : ''}</div>`);
   }
   if ((c.crimes ?? 0) > 0) {
-    flags.push(`<div class="flag bad">Pego roubando ${c.crimes} ${c.crimes === 1 ? 'vez' : 'vezes'} (na ${data.config.lei.vezesExpulsao}ª, é expulso)</div>`);
+    const realm = state.realms.find((r) => r.id === state.settlements.find((s) => s.id === c.settlement)?.realm);
+    const limit = realm ? data.politicas.reino.leis.justica.niveis[realm.laws.justica] : undefined;
+    flags.push(`<div class="flag bad">Pego roubando ${c.crimes} ${c.crimes === 1 ? 'vez' : 'vezes'}${limit ? ` (na ${limit}ª, é expulso)` : ''}</div>`);
   }
   const house = state.buildings.find((b) => b.id === c.home);
   const fam = state.families.find((f) => f.id === c.family);
