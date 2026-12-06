@@ -106,6 +106,10 @@
       "texto": "{a} agora é {profissao}.",
       "importancia": 2
     },
+    "troca_oficio": {
+      "texto": "{a} largou o ofício de {de} e virou {profissao}: rendia {antes} moedas por hora, agora pode render {depois}.",
+      "importancia": 2
+    },
     "trancado": {
       "texto": "{a} se trancou em casa: sem sabão, tem pavor de germes.",
       "importancia": 2

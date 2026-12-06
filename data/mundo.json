@@ -18,7 +18,8 @@
     "raioNucleo": 6,
     "raioCampos": 14,
     "raioRecursos": 32,
-    "sitiosPorLocal": 40
+    "sitiosPorLocal": 40,
+    "candidatos": 8
   },
   "local": {
     "tamanho": 128,
@@ -35,6 +36,7 @@
     "sitiosPorLocal": 250,
     "diasRebrotaArvore": 20,
     "anelRuas": 12,
-    "pocos": 4
+    "pocos": 4,
+    "pastoMinimo": 200
   }
 }

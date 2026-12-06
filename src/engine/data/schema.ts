@@ -64,6 +64,8 @@ export const MundoSchema = z.object({
     raioCampos: z.number().int().positive(),
     raioRecursos: z.number().int().positive(),
     sitiosPorLocal: z.number().int().positive(),
+    /** Quantos dos melhores lugares do mundo a fundação experimenta no mapa de perto. */
+    candidatos: z.number().int().positive(),
   }),
   /** Mapa de perto do vilarejo (1 tile ≈ 2 m). */
   local: z.object({
@@ -82,6 +84,8 @@ export const MundoSchema = z.object({
     canteiros: z.number().int().positive(),
     casasSobrando: z.number().int().nonnegative(),
     sitiosPorLocal: z.number().int().positive(),
+    /** Pasto mínimo (tiles de grama livre) no mapa de perto para a fundação aceitar o lugar. */
+    pastoMinimo: z.number().int().nonnegative(),
     diasRebrotaArvore: z.number().positive(),
     pocos: z.number().int().nonnegative(),
   }),
@@ -220,6 +224,8 @@ export const EfeitoSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('semNecessidade'), necessidade: id }),
   /** Multiplica a chance de uma conversa virar discussão. */
   z.object({ tipo: z.literal('multDiscussao'), valor: z.number().nonnegative() }),
+  /** Multiplica o ganho que a pessoa exige para trocar de ofício. */
+  z.object({ tipo: z.literal('resistenciaTroca'), valor: z.number().positive() }),
 ]);
 
 export const TracoSchema = z.object({
@@ -265,11 +271,29 @@ export const ConfigSchema = z.object({
     permitirBico: z.boolean(),
     limiarBico: z.number().min(0).max(1),
   }),
+  /** Troca de ofício pelo ganho. */
+  oficio: z.object({
+    diasMinimos: z.number().nonnegative(),
+    ocupacaoBaixa: z.number().nonnegative(),
+    ocupacaoAlta: z.number().nonnegative(),
+    faltaMinima: z.number().min(0).max(1),
+    limiarTroca: z.number().positive(),
+    ganhoMinimo: z.number().nonnegative(),
+    /** Horas de trabalho de verdade num dia (o resto vai em andar, comer, dormir). */
+    horasDia: z.number().positive(),
+    /** Em quantos dias a falta de um produto deve ser coberta (divide o ganho da falta). */
+    diasHorizonte: z.number().positive(),
+    maxTrocasPorDia: z.number().int().nonnegative(),
+    suavizacao: z.number().min(0).max(1),
+    multSemFerramenta: z.number().positive(),
+  }),
   economia: z.object({
     ticksEntreMetas: z.number().int().positive(),
     diasReservaComida: z.number().nonnegative(),
     diasReservaInverno: z.number().nonnegative(),
     diasReservaCombustivel: z.number().nonnegative(),
+    /** Dias de lenha empilhados para o inverno (com o mesmo fator da estação que a comida). */
+    diasReservaInvernoLenha: z.number().nonnegative(),
     diasReservaConsumo: z.number().nonnegative(),
     lotesReservaInsumo: z.number().nonnegative(),
     reservaDuraveis: z.number().nonnegative(),

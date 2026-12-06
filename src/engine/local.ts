@@ -6,7 +6,7 @@
  */
 import type { GameData } from './data/load';
 import type { Local } from './data/schema';
-import { chooseVillageSite } from './site';
+import { rankVillageSites, type Site } from './site';
 import { fbm } from './noise';
 import { createRng, hashString, nextFloat, type RngState } from './rng';
 import { Biome, type World } from './world';
@@ -88,10 +88,32 @@ export function villageRequests(data: GameData): PlanRequest[] {
   return out;
 }
 
+/**
+ * Mapa de perto do vilarejo. Quem funda uma vila escolhe terra que dê comida: dos melhores lugares
+ * do mapa do mundo, fica o primeiro cujo mapa de perto comporta as lavouras e o pasto.
+ */
 export function generateLocalMap(world: World, data: GameData, seed: string): LocalMap {
   const cfg = data.mundo.local;
+  const plots = cfg.canteiros * 24;
+  let best: { map: LocalMap; q: number } | undefined;
+  for (const site of rankVillageSites(world, data, data.mundo.vilarejo.candidatos)) {
+    const map = localMapAt(world, data, seed, site);
+    let fields = 0;
+    let pasture = 0;
+    for (let i = 0; i < map.ground.length; i++) {
+      if (map.ground[i] === Chao.Lavoura) fields++;
+      else if (map.ground[i] === Chao.Grama && map.obj[i] === Obj.Nada) pasture++;
+    }
+    if (fields >= plots * 0.75 && pasture >= cfg.pastoMinimo) return map;
+    const q = fields + Math.min(pasture, cfg.pastoMinimo);
+    if (!best || q > best.q) best = { map, q };
+  }
+  return best!.map;
+}
+
+function localMapAt(world: World, data: GameData, seed: string, site: Site): LocalMap {
+  const cfg = data.mundo.local;
   const L = cfg.tamanho;
-  const site = chooseVillageSite(world, data);
   const s = hashString('local:' + seed);
   const ground = new Uint8Array(L * L);
   const obj = new Uint8Array(L * L);

@@ -55,15 +55,27 @@ export function scoreSite(world: World, data: GameData, cx: number, cy: number):
   return score;
 }
 
-export function chooseVillageSite(world: World, data: GameData): Site {
+/**
+ * Os melhores lugares para fundar o vilarejo, do melhor ao pior, afastados entre si
+ * (para que o segundo não seja o vizinho do primeiro).
+ */
+export function rankVillageSites(world: World, data: GameData, n: number): Site[] {
   const margin = data.mundo.vilarejo.margemBorda;
-  let best: Site = { x: world.width >> 1, y: world.height >> 1, score: -Infinity };
+  const all: Site[] = [];
   for (let y = margin; y < world.height - margin; y += 6) {
     for (let x = margin; x < world.width - margin; x += 6) {
       const sc = scoreSite(world, data, x, y);
-      if (sc > best.score) best = { x, y, score: sc };
+      if (sc > -Infinity) all.push({ x, y, score: sc });
     }
   }
-  return best;
+  all.sort((a, b) => b.score - a.score || a.y - b.y || a.x - b.x);
+  const out: Site[] = [];
+  const minD2 = (data.mundo.vilarejo.raioRecursos) ** 2;
+  for (const c of all) {
+    if (out.length >= n) break;
+    if (out.some((o) => (o.x - c.x) ** 2 + (o.y - c.y) ** 2 < minD2)) continue;
+    out.push(c);
+  }
+  if (out.length === 0) out.push({ x: world.width >> 1, y: world.height >> 1, score: -Infinity });
+  return out;
 }
-

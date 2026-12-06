@@ -60,11 +60,25 @@
     "permitirBico": true,
     "limiarBico": 0.15
   },
+  "oficio": {
+    "diasMinimos": 10,
+    "ocupacaoBaixa": 0.3,
+    "ocupacaoAlta": 0.7,
+    "faltaMinima": 0.3,
+    "limiarTroca": 1.3,
+    "ganhoMinimo": 10,
+    "horasDia": 5,
+    "diasHorizonte": 5,
+    "maxTrocasPorDia": 2,
+    "suavizacao": 0.3,
+    "multSemFerramenta": 0.75
+  },
   "economia": {
     "ticksEntreMetas": 60,
     "diasReservaComida": 5,
     "diasReservaInverno": 14,
     "diasReservaCombustivel": 4,
+    "diasReservaInvernoLenha": 8,
     "diasReservaConsumo": 4,
     "lotesReservaInsumo": 3,
     "reservaDuraveis": 3,

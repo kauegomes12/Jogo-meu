@@ -22,8 +22,9 @@ export function formatEvent(data: GameData, ev: SimEvent, name: NameLookup): str
         return ev.actors[1] !== undefined ? name(ev.actors[1]) : '?';
       case 'item':
         return itemName(data, String(ev.data.item ?? '?'));
-      case 'profissao': {
-        const p = String(ev.data.profissao ?? '');
+      case 'profissao':
+      case 'de': {
+        const p = String(ev.data[key] ?? '');
         return data.profissao.get(p)?.nome.toLowerCase() ?? p;
       }
       case 'traco': {

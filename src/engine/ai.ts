@@ -412,6 +412,9 @@ export function decide(state: SimState, ctx: Ctx, civ: Civ): Task | null {
   // --- Trabalho ---
   if (!night) {
     const own = chooseRecipe(state, ctx, s, civ.profession, true);
+    // Amostra para a troca de ofício: havia trabalho no ofício quando a pessoa foi decidir?
+    s.occ.staff[civ.profession] = (s.occ.staff[civ.profession] ?? 0) + 1;
+    if (own.ok) s.occ.busy[civ.profession] = (s.occ.busy[civ.profession] ?? 0) + 1;
     if (own.ok) {
       const r = own.recipe;
       add('trabalhar', 0.55, 'demanda', true, () => workPlan(state, ctx, civ, s, r, 'trabalhar', 'demanda'));

@@ -104,6 +104,9 @@ export function createInitialState(seed: string, data: GameData, local: LocalMap
     sites: findSites(data, local, local.plans[store.plan]!.spot),
     workers: {},
     lastShortageEvent: {},
+    earnings: {},
+    occupation: {},
+    occ: { busy: {}, staff: {} },
   };
   state.settlements.push(settlement);
 

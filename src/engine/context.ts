@@ -38,6 +38,8 @@ export interface Mods {
   noNeeds: string[];
   /** Multiplicador da chance de uma conversa virar discussão. */
   quarrel: number;
+  /** Multiplica o ganho que a pessoa exige para trocar de ofício (preguiçoso resiste, curioso topa). */
+  careerResist: number;
 }
 
 export interface Ctx {
@@ -94,7 +96,7 @@ export function computeMods(traits: string[], data: GameData): Mods {
     requires: [], health: 1, speed: 1, learn: 1, wear: 1, waste: 0,
     pantryDays: data.config.economia.despensaDias, hoardItems: 0, durability: 1, impulses: [],
     moodBase: 0, moodTraits: [], crisisThreshold: 0, crisisWeight: {},
-    noNeeds: [], quarrel: 1,
+    noNeeds: [], quarrel: 1, careerResist: 1,
   };
   for (const tid of traits) {
     const t = data.traco.get(tid);
@@ -168,6 +170,9 @@ export function computeMods(traits: string[], data: GameData): Mods {
           break;
         case 'multDiscussao':
           m.quarrel *= e.valor;
+          break;
+        case 'resistenciaTroca':
+          m.careerResist *= e.valor;
           break;
       }
     }

@@ -108,6 +108,8 @@ export interface Civ {
   departed?: number;
   /** Laços com outras pessoas: positivo = amizade, negativo = rivalidade. */
   ties: Tie[];
+  /** Tick da última troca de ofício (não troca de novo antes de uma estação). */
+  careerSince?: number;
 }
 
 export interface Tie {
@@ -183,6 +185,12 @@ export interface Settlement {
   sites: Record<string, number[]>;
   /** Quantos civis estão trabalhando em cada receita agora. */
   workers: Record<string, number>;
+  /** Moedas por hora que cada ofício rende (suavizado, para a troca de ofício). */
+  earnings: Record<string, number>;
+  /** Fração das vezes em que havia trabalho no ofício quando alguém dele foi decidir (suavizada). */
+  occupation: Record<string, number>;
+  /** Amostras do dia para a ocupação: decisões com trabalho no ofício e decisões ao todo. */
+  occ: { busy: Record<string, number>; staff: Record<string, number> };
   /** Último tick em que a falta de cada item foi anunciada. */
   lastShortageEvent: Record<string, number>;
 }

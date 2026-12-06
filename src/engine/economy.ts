@@ -117,9 +117,10 @@ export function recomputeTargets(state: SimState, ctx: Ctx, s: Settlement): void
   targets[CAT_FOOD] = foodTarget;
 
   const houses = state.buildings.filter((b) => isHome(b) && b.settlement === s.id && b.residents.length > 0).length;
-  const fuelTarget =
-    houses * data.config.clima.combustivelCasaPorDia * Math.max(0.15, coldAhead(state.tick, data.config)) *
-    eco.diasReservaCombustivel;
+  // Lenha: a de agora, mais uma pilha para o inverno (feita no verão e no outono, como a comida).
+  const fuelTarget = houses * data.config.clima.combustivelCasaPorDia *
+    (Math.max(0.15, coldAhead(state.tick, data.config)) * eco.diasReservaCombustivel +
+      eco.diasReservaInvernoLenha * winterReserveFactor(state, ctx));
   targets[CAT_FUEL] = fuelTarget;
 
   // Reserva de duráveis.
@@ -191,6 +192,17 @@ export function recomputeTargets(state: SimState, ctx: Ctx, s: Settlement): void
   }
   s.workers = workers;
   updatePrices(ctx, s);
+}
+
+/** Quanto falta de um item para a meta, em unidades (comida e lenha pela falta da categoria). */
+export function deficitOf(ctx: Ctx, s: Settlement, item: string): number {
+  const def = ctx.data.item.get(item);
+  if (def?.categoria === 'comida') {
+    return ((s.shortage[CAT_FOOD] ?? 0) * (s.targets[CAT_FOOD] ?? 0)) / (def.nutricao ?? 1) / 2;
+  }
+  const own = Math.max(0, (s.targets[item] ?? 0) - get(s.stock, item));
+  if (def?.combustivel && item === 'tora') return Math.max(own, (s.shortage[CAT_FUEL] ?? 0) * (s.targets[CAT_FUEL] ?? 0));
+  return own;
 }
 
 export function seasonMult(ctx: Ctx, state: SimState, r: ReceitaDef): number {

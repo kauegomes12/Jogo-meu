@@ -3,6 +3,7 @@
  * Mesma seed + mesmos comandos nos mesmos ticks => mesmo estado (ver hashState).
  */
 import { decide } from './ai';
+import { changeProfession, updateCareers } from './career';
 import { coldNow, dayOf, isNight, seasonOf } from './calendar';
 import { createContext, refusingTrait, type Ctx } from './context';
 import { defaultGameData } from './data/bundle';
@@ -11,7 +12,6 @@ import { CAT_FOOD, CAT_FUEL, recomputeTargets } from './economy';
 import { emit } from './events';
 import { executeTask } from './exec';
 import { createInitialState } from './init';
-import { remember } from './mood';
 import { afraidToGoOut, burnHouseFuel, rollImpulses, updateNeeds } from './needs';
 import { checkImmigration } from './population';
 import { familyOf, updateFamilies } from './family';
@@ -55,9 +55,7 @@ export function applyCommand(sim: Simulation, cmd: Command): void {
         emit(state, 'recusa', [civ.id], { profissao: cmd.profession, traco: trait });
         return;
       }
-      if (civ.profession === civ.passion) remember(state, ctx, civ, 'tiraram_oficio');
-      civ.profession = cmd.profession;
-      if (civ.task?.action === 'trabalhar' || civ.task?.action === 'bico') civ.task = null;
+      changeProfession(state, ctx, civ, cmd.profession);
       emit(state, 'mudou_profissao', [civ.id], { profissao: cmd.profession });
       return;
     }
@@ -137,6 +135,7 @@ export function step(sim: Simulation, commands: readonly Command[] = []): void {
   }
   burnHouseFuel(state, ctx);
   updateFamilies(state, ctx);
+  updateCareers(state, ctx);
   // Ao fim da tarde o senhor compra o encalhe da feira.
   if (state.tick % tpd === Math.round(cfg.tempo.horaDormir * tpd) - 30) for (const s of state.settlements) lordBuysStale(state, ctx, s);
   checkImmigration(state, ctx);
